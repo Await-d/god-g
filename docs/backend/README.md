@@ -24,23 +24,10 @@ GodApi 是一个高度可配置的API模拟和代理系统，允许用户创建�
 
 ### 核心框架和库
 
-- **运行时环境**: Node.js (v16+)
-- **Web框架**: Express.js
-- **数据库ORM**: Sequelize / TypeORM
-- **缓存**: Redis
-- **日志**: Winston
-- **任务队列**: Bull
-- **API文档**: Swagger / OpenAPI
-- **测试框架**: Jest
-- **代码质量**: ESLint, Prettier
+
 
 ### 开发工具
 
-- **语言**: TypeScript
-- **构建工具**: Webpack / Rollup
-- **版本控制**: Git
-- **CI/CD**: GitHub Actions / Jenkins
-- **Docker**: 容器化部署
 
 ## 架构设计
 

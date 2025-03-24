@@ -1,3 +1,10 @@
+/*
+ * @Author: Await
+ * @Date: 2025-03-20 20:43:06
+ * @LastEditors: Await
+ * @LastEditTime: 2025-03-21 20:05:29
+ * @Description: 请填写简介
+ */
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -10,16 +17,16 @@ export default defineConfig({
             '@': path.resolve(__dirname, './src'),
         },
     },
-    server: {
-        port: 3010,
-        proxy: {
-            '/api': {
-                target: 'http://localhost:8080',
-                changeOrigin: true,
-                rewrite: (path) => path.replace(/^\/api/, ''),
-            },
-        },
-    },
+    // server: {
+    //     port: 3010,
+    //     proxy: {
+    //         '/api': {
+    //             target: 'http://localhost:8080',
+    //             changeOrigin: true,
+    //             rewrite: (path) => path.replace(/^\/api/, ''),
+    //         },
+    //     },
+    // },
     build: {
         outDir: 'dist',
         sourcemap: true,

@@ -108,6 +108,114 @@ const hasPermission = (route) => {
 };
 ```
 
+## API配置与请求工具
+
+项目使用`public/config.js`文件配置API请求参数，该文件在打包后可直接修改，无需重新构建应用。
+
+### 全局配置项
+
+```javascript
+window.GODAPI_CONFIG = {
+  // API基础路径
+  baseURL: 'http://localhost:8080/api/v1',
+  
+  // 请求超时时间(毫秒)
+  timeout: 10000,
+  
+  // 上传文件大小限制(MB)
+  uploadLimit: 50,
+  
+  // 是否显示接口调试信息
+  showApiDebug: false,
+  
+  // 是否启用请求加密
+  enableEncryption: false,
+  
+  // 默认分页大小
+  defaultPageSize: 10,
+  
+  // 最大缓存页数
+  maxCachePage: 5,
+  
+  // 是否使用本地存储缓存接口数据
+  enableAPICache: true,
+  
+  // 接口数据缓存过期时间(秒)
+  apiCacheExpire: 300
+};
+```
+
+### 统一响应类型
+
+所有API请求返回统一的响应格式：
+
+```typescript
+interface ApiResponse<T> {
+  code: number;    // 状态码，0表示成功
+  message: string; // 状态信息
+  data: T;         // 响应数据
+  timestamp?: string; // 时间戳
+  path?: string;      // 请求路径
+}
+
+// 分页数据接口
+interface PaginatedData<T> {
+  items: T[];       // 数据列表
+  total: number;    // 总记录数
+  page: number;     // 当前页码
+  pageSize: number; // 每页大小
+  totalPages: number; // 总页数
+}
+```
+
+### 请求工具使用
+
+项目封装了基于Axios的请求工具，支持请求拦截、响应拦截、错误处理和本地缓存等功能。
+
+#### 基础请求方法
+
+```typescript
+import { get, post, put, del } from '@/services/api';
+
+// GET请求，返回类型为 ApiResponse<RouteData>
+const getData = async () => {
+  const response = await get<RouteData>('/routes', { page: 1, pageSize: 10 });
+  return response;
+};
+
+// POST请求，返回类型为 ApiResponse<{ id: number }>
+const createData = async (data: RouteForm) => {
+  return await post<{ id: number }>('/routes', data);
+};
+```
+
+#### 带缓存的请求方法
+
+```typescript
+import { getWithCache, clearRequestCache } from '@/services/api';
+
+// 带缓存的GET请求
+const getDataWithCache = async () => {
+  // 参数说明: URL, 参数, 是否使用缓存, 是否强制刷新
+  const response = await getWithCache<RouteData>('/routes', { page: 1 }, true, false);
+  return response;
+};
+
+// 清除特定URL的缓存
+clearRequestCache('/routes', { page: 1 });
+```
+
+#### 自动清除缓存的修改请求
+
+```typescript
+import { postWithCacheManager } from '@/services/api';
+
+// 发送POST请求并自动清除关联的GET请求缓存
+const createAndClearCache = async (data: RouteForm) => {
+  return await postWithCacheManager<{ id: number }>('/routes', data, '/routes');
+};
+```
+
 ## 服务接口
 
 ### API服务

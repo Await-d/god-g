@@ -1,0 +1,36 @@
+/**
+ * GodApi前端配置文件示例
+ * 
+ * 部署说明:
+ * 1. 将此文件复制为config.js
+ * 2. 根据实际环境修改配置值
+ * 3. 确保config.js在打包后的根目录中
+ */
+window.GODAPI_CONFIG = {
+  // API基础路径
+  baseURL: 'http://api.example.com/api/v1',
+  
+  // 请求超时时间(毫秒)
+  timeout: 10000,
+  
+  // 上传文件大小限制(MB)
+  uploadLimit: 50,
+  
+  // 是否显示接口调试信息
+  showApiDebug: false,
+  
+  // 是否启用请求加密
+  enableEncryption: false,
+  
+  // 默认分页大小
+  defaultPageSize: 10,
+  
+  // 最大缓存页数
+  maxCachePage: 5,
+  
+  // 是否使用本地存储缓存接口数据
+  enableAPICache: true,
+  
+  // 接口数据缓存过期时间(秒)
+  apiCacheExpire: 300
+}; 

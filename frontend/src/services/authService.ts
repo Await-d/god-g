@@ -1,4 +1,4 @@
-import api from './api';
+import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
 
 export interface TokenData {
     id: string;
@@ -44,60 +44,74 @@ export interface TokenQueryParams {
     isActive?: boolean;
 }
 
+export interface TokenCreateResponseData {
+    id: string;
+    token: string;
+}
+
+export interface TokenUsageData {
+    date: string;
+    requests: number;
+}
+
+export interface EmptyResponseData {
+    success: boolean;
+}
+
 const authService = {
     // 获取API令牌列表
-    getTokens: async (params?: TokenQueryParams) => {
-        return api.get('/tokens', { params });
+    getTokens: async (params?: TokenQueryParams): Promise<PaginatedData<TokenData> | null> => {
+        return get<PaginatedData<TokenData>>('/tokens', { params });
     },
 
     // 获取单个API令牌详情
-    getToken: async (id: string) => {
-        return api.get(`/tokens/${id}`);
+    getToken: async (id: string): Promise<TokenData | null> => {
+        return get<TokenData>(`/tokens/${id}`);
     },
 
     // 创建新API令牌
-    createToken: async (tokenData: TokenCreateData) => {
-        return api.post('/tokens', tokenData);
+    createToken: async (tokenData: TokenCreateData): Promise<TokenCreateResponseData | null> => {
+        return post<TokenCreateResponseData>('/tokens', tokenData);
     },
 
     // 更新API令牌
-    updateToken: async (id: string, tokenData: TokenUpdateData) => {
-        return api.put(`/tokens/${id}`, tokenData);
+    updateToken: async (id: string, tokenData: TokenUpdateData): Promise<TokenData | null> => {
+        return put<TokenData>(`/tokens/${id}`, tokenData);
     },
 
     // 删除API令牌
-    deleteToken: async (id: string) => {
-        return api.delete(`/tokens/${id}`);
+    deleteToken: async (id: string): Promise<EmptyResponseData | null> => {
+        return del<EmptyResponseData>(`/tokens/${id}`);
     },
 
     // 激活API令牌
-    activateToken: async (id: string) => {
-        return api.patch(`/tokens/${id}/activate`);
+    activateToken: async (id: string): Promise<TokenData | null> => {
+        return patch<TokenData>(`/tokens/${id}/activate`);
     },
 
     // 禁用API令牌
-    deactivateToken: async (id: string) => {
-        return api.patch(`/tokens/${id}/deactivate`);
+    deactivateToken: async (id: string): Promise<TokenData | null> => {
+        return patch<TokenData>(`/tokens/${id}/deactivate`);
     },
 
     // 重置API令牌
-    resetToken: async (id: string) => {
-        return api.post(`/tokens/${id}/reset`);
+    resetToken: async (id: string): Promise<TokenCreateResponseData | null> => {
+        return post<TokenCreateResponseData>(`/tokens/${id}/reset`);
     },
 
     // 添加路由权限
-    addPermission: async (id: string, routePath: string, httpMethod: string) => {
-        return api.post(`/tokens/${id}/permissions`, { routePath, httpMethod });
+    addPermission: async (id: string, routePath: string, httpMethod: string): Promise<TokenPermission | null> => {
+        return post<TokenPermission>(`/tokens/${id}/permissions`, { routePath, httpMethod });
     },
 
     // 移除路由权限
-    removePermission: async (id: string, permissionId: string) => {
-        return api.delete(`/tokens/${id}/permissions/${permissionId}`);
+    removePermission: async (id: string, permissionId: string): Promise<EmptyResponseData | null> => {
+        return del<EmptyResponseData>(`/tokens/${id}/permissions/${permissionId}`);
     },
 
     // 获取令牌使用记录
-    getTokenUsage: async (id: string, startDate?: string, endDate?: string) => {
-        return api.get(`/tokens/${id}/usage`, { params: { startDate, endDate } });
+    getTokenUsage: async (id: string, startDate?: string, endDate?: string): Promise<TokenUsageData[] | null> => {
+        return get<TokenUsageData[]>(`/tokens/${id}/usage`, { params: { startDate, endDate } });
     }
 };
 

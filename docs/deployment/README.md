@@ -15,6 +15,7 @@
 - [高可用部署](#高可用部署)
 - [系统更新](#系统更新)
 - [故障排除](#故障排除)
+- [前端部署配置](#前端部署配置)
 
 ## 环境要求
 
@@ -441,3 +442,79 @@ netstat -tuln
 
 - 技术支持邮箱: support@example.com
 - 提交 Issue: https://github.com/yourusername/godapi/issues 
+
+## 前端部署配置
+
+### 配置文件调整
+
+前端项目使用`config.js`文件进行配置，该文件位于构建后的根目录，可以在部署后直接修改而无需重新构建应用。
+
+1. 构建前端项目
+```bash
+cd frontend
+pnpm build
+```
+
+2. 在生成的dist目录中找到config.js文件
+```
+frontend/dist/config.js
+```
+
+3. 根据部署环境修改配置项，特别是API地址
+```javascript
+window.GODAPI_CONFIG = {
+  // 修改为实际的API地址
+  baseURL: 'https://your-api-domain.com/api/v1',
+  
+  // 其他配置项...
+};
+```
+
+### Nginx部署示例
+
+```nginx
+server {
+    listen 80;
+    server_name god.example.com;
+    
+    root /path/to/frontend/dist;
+    index index.html;
+    
+    # 处理前端资源
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+    
+    # API代理
+    location /api/ {
+        proxy_pass http://backend-api-server:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### 多环境部署
+
+对于多环境部署(开发、测试、生产)，可以为每个环境准备不同的config.js文件:
+
+1. 创建环境特定的配置文件
+```
+config.dev.js
+config.test.js
+config.prod.js
+```
+
+2. 部署时根据环境复制对应的配置文件
+```bash
+# 开发环境
+cp config.dev.js dist/config.js
+
+# 测试环境
+cp config.test.js dist/config.js
+
+# 生产环境
+cp config.prod.js dist/config.js
+``` 

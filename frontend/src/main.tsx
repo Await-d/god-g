@@ -1,0 +1,47 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+// 加载全局配置
+const loadConfig = async () => {
+    // 检查是否已经加载配置
+    if (!(window as any).GODAPI_CONFIG) {
+        try {
+            // 动态加载配置文件
+            console.log('加载全局配置...');
+            await new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = '/config.js';
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+            });
+            console.log('全局配置加载完成');
+        } catch (error) {
+            console.error('加载全局配置失败', error);
+            // 设置默认配置
+            (window as any).GODAPI_CONFIG = {
+                baseURL: '/api/v1',
+                timeout: 10000,
+                uploadLimit: 50,
+                showApiDebug: false,
+                enableEncryption: false,
+                defaultPageSize: 10,
+                maxCachePage: 5,
+                enableAPICache: true,
+                apiCacheExpire: 300
+            };
+        }
+    }
+
+    // 渲染应用
+    ReactDOM.createRoot(document.getElementById('root')!).render(
+        <React.StrictMode>
+            <App />
+        </React.StrictMode>
+    );
+};
+
+// 启动应用
+loadConfig(); 
