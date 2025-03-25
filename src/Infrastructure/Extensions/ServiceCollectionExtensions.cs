@@ -23,6 +23,8 @@ using Microsoft.Extensions.DependencyInjection;
 using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
+// using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
 namespace GodApi.Infrastructure.Extensions;
 
@@ -64,6 +66,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContentService, ContentService>();
         services.AddScoped<ICreativeService, CreativeService>();
         services.AddScoped<IRouteService, RouteService>();
+        // 注册认证服务
+        services.AddScoped<GodApi.Domain.Services.Access.IAuthService, GodApi.Domain.Services.Access.AuthService>();
         
         return services;
     }
@@ -77,7 +81,9 @@ public static class ServiceCollectionExtensions
     {
         // 注册各个应用服务
         services.AddScoped<IContentApplicationService, ContentApplicationService>();
-        
+
+        // 注册认证应用服务
+        services.AddScoped<GodApi.Application.Auth.IAuthApplicationService, GodApi.Application.Auth.AuthApplicationService>();
         return services;
     }
     
@@ -89,21 +95,203 @@ public static class ServiceCollectionExtensions
     /// <returns>服务集合</returns>
     public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
     {
-        // 注册DbContext
-        services.AddDbContext<GodApiDbContext>(options =>
+        // 获取数据库提供程序配置
+        var dbConfig = new DbProviderConfiguration();
+        configuration.GetSection("Database").Bind(dbConfig);
+        
+        // 获取连接字符串
+        var connectionString = configuration.GetConnectionString(dbConfig.ConnectionStringName);
+        if (string.IsNullOrEmpty(connectionString))
         {
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 5,
-                        maxRetryDelay: TimeSpan.FromSeconds(30),
-                        errorNumbersToAdd: null);
-                });
+            throw new InvalidOperationException($"未找到名为 {dbConfig.ConnectionStringName} 的连接字符串");
+        }
+        
+        dbConfig.ConnectionString = connectionString;
+        
+        // 注册DbContext
+        services.AddDbContext<GodApiDbContext>((serviceProvider, options) =>
+        {
+            ConfigureDbContext(options, dbConfig, serviceProvider);
         });
         
         return services;
+    }
+    
+    /// <summary>
+    /// 配置数据库上下文
+    /// </summary>
+    /// <param name="options">DbContext配置选项</param>
+    /// <param name="dbConfig">数据库提供程序配置</param>
+    /// <param name="serviceProvider">服务提供程序</param>
+    private static void ConfigureDbContext(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig, IServiceProvider serviceProvider)
+    {
+        // 启用敏感数据日志（如果配置为启用）
+        if (dbConfig.EnableSensitiveDataLogging)
+        {
+            options.EnableSensitiveDataLogging();
+        }
+
+        // 启用详细错误（如果配置为启用）
+        if (dbConfig.EnableDetailedErrors)
+        {
+            options.EnableDetailedErrors();
+        }
+
+        // 获取日志工厂
+        var loggerFactory = serviceProvider.GetService<ILoggerFactory>();
+        if (loggerFactory != null)
+        {
+            options.UseLoggerFactory(loggerFactory);
+        }
+
+        // 根据提供程序类型配置数据库
+        switch (dbConfig.ProviderType)
+        {
+            case DbProviderType.SQLite:
+                ConfigureSqlite(options, dbConfig);
+                break;
+            case DbProviderType.SqlServer:
+                ConfigureSqlServer(options, dbConfig);
+                break;
+            case DbProviderType.PostgreSQL:
+                ConfigurePostgreSql(options, dbConfig);
+                break;
+            case DbProviderType.MySQL:
+                ConfigureMySql(options, dbConfig);
+                break;
+            case DbProviderType.InMemory:
+                ConfigureInMemory(options, dbConfig);
+                break;
+            default:
+                throw new NotSupportedException($"不支持的数据库提供程序类型：{dbConfig.ProviderType}");
+        }
+    }
+    
+    /// <summary>
+    /// 配置SQLite数据库
+    /// </summary>
+    private static void ConfigureSqlite(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig)
+    {
+        var sqliteOptions = options.UseSqlite(
+            dbConfig.ConnectionString,
+            sqliteOptionsBuilder =>
+            {
+                // 设置迁移程序集
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
+                {
+                    sqliteOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
+                }
+
+                // 设置命令超时
+                if (dbConfig.CommandTimeout.HasValue)
+                {
+                    sqliteOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
+                }
+            });
+    }
+    
+    /// <summary>
+    /// 配置SQL Server数据库
+    /// </summary>
+    private static void ConfigureSqlServer(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig)
+    {
+        options.UseSqlServer(
+            dbConfig.ConnectionString,
+            sqlServerOptionsBuilder =>
+            {
+                // 设置迁移程序集
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
+                {
+                    sqlServerOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
+                }
+
+                // 设置命令超时
+                if (dbConfig.CommandTimeout.HasValue)
+                {
+                    sqlServerOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
+                }
+
+                // 启用自动重试
+                sqlServerOptionsBuilder.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(30),
+                    errorNumbersToAdd: null);
+            });
+    }
+    
+    /// <summary>
+    /// 配置PostgreSQL数据库
+    /// </summary>
+    private static void ConfigurePostgreSql(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig)
+    {
+        options.UseNpgsql(
+            dbConfig.ConnectionString,
+            npgsqlOptionsBuilder =>
+            {
+                // 设置迁移程序集
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
+                {
+                    npgsqlOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
+                }
+
+                // 设置命令超时
+                if (dbConfig.CommandTimeout.HasValue)
+                {
+                    npgsqlOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
+                }
+
+                // 启用自动重试
+                npgsqlOptionsBuilder.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(30),
+                    errorCodesToAdd: null);
+            });
+    }
+    
+    /// <summary>
+    /// 配置MySQL数据库
+    /// </summary>
+    private static void ConfigureMySql(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig)
+    {
+        // MySQL支持暂未实现，由于版本兼容性问题
+        throw new NotSupportedException("由于版本兼容性问题，MySQL数据库提供程序暂不支持");
+        
+        /*
+        var serverVersion = ServerVersion.Parse(dbConfig.MySqlServerVersion);
+        
+        options.UseMySql(
+            dbConfig.ConnectionString,
+            serverVersion,
+            mySqlOptionsBuilder =>
+            {
+                // 设置迁移程序集
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
+                {
+                    mySqlOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
+                }
+
+                // 设置命令超时
+                if (dbConfig.CommandTimeout.HasValue)
+                {
+                    mySqlOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
+                }
+
+                // 启用自动重试
+                mySqlOptionsBuilder.EnableRetryOnFailure(
+                    maxRetryCount: 5,
+                    maxRetryDelay: TimeSpan.FromSeconds(30),
+                    errorNumbersToAdd: null);
+            });
+        */
+    }
+    
+    /// <summary>
+    /// 配置内存数据库
+    /// </summary>
+    private static void ConfigureInMemory(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig)
+    {
+        // 使用内存数据库，主要用于测试
+        options.UseInMemoryDatabase(dbConfig.ConnectionString ?? "GodApi");
     }
     
     /// <summary>
@@ -121,6 +309,12 @@ public static class ServiceCollectionExtensions
         
         // 注册特定仓储
         services.AddScoped<IContentRepository, ContentRepository>();
+        
+        // 添加内容仓储
+        services.AddScoped<IContentRepository, ContentRepository>();
+
+        // 添加用户仓储
+        services.AddScoped<IUserRepository, UserRepository>();
         
         return services;
     }

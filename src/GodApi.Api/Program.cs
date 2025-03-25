@@ -1,11 +1,48 @@
 using GodApi.Infrastructure.Extensions;
 using GodApi.Api.Middlewares;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using GodApi.Api.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+// 使用自定义扩展方法添加OpenAPI服务
+GodApi.Api.Extensions.ServiceCollectionExtensions.AddOpenApi(builder.Services);
+
+// 添加API控制器服务
+builder.Services.AddControllers();
+
+// 配置JWT认证
+builder.Services.Configure<GodApi.Application.Auth.JwtSettings>(builder.Configuration.GetSection("Jwt"));
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    var jwtSettings = builder.Configuration.GetSection("Jwt").Get<GodApi.Application.Auth.JwtSettings>();
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(jwtSettings.Secret)),
+        ValidateIssuer = true,
+        ValidIssuer = jwtSettings.Issuer,
+        ValidateAudience = true,
+        ValidAudience = jwtSettings.Audience,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.Zero
+    };
+});
+
+// 添加授权策略
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("RequireAdminRole", policy => policy.RequireRole("Admin"));
+    options.AddPolicy("RequireUserRole", policy => policy.RequireRole("User"));
+});
 
 // 添加领域事件服务
 builder.Services.AddDomainEvents(
@@ -26,6 +63,9 @@ builder.Services.AddRepositories();
 // 添加缓存服务
 builder.Services.AddCacheServices();
 
+// 添加文件存储服务
+builder.Services.AddFileStorage(builder.Configuration);
+
 // 添加CQRS服务
 builder.Services.AddCqrs(
     typeof(GodApi.Domain.Class1).Assembly,  // 领域层程序集
@@ -41,7 +81,7 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    GodApi.Api.Extensions.ApplicationBuilderExtensions.MapOpenApi(app);
 }
 
 // 添加全局异常处理中间件
@@ -49,28 +89,20 @@ app.UseGlobalExceptionHandling();
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// 添加静态文件支持
+app.UseStaticFiles();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+// 添加路由中间件
+app.UseRouting();
+
+// 初始化数据库（自动执行迁移）
+app.InitializeDatabase();
+
+// 添加认证和授权中间件
+app.UseAuthentication();
+app.UseAuthorization();
+
+// 映射控制器路由
+app.MapControllers();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

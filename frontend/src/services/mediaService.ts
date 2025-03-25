@@ -1,19 +1,40 @@
 import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
 
-export interface MediaItem {
+export interface MediaFile {
     id: string;
-    name: string;
-    description?: string;
-    type: string;
-    contentPath: string;
-    mimeType: string;
+    fileName: string;
     fileSize: number;
-    sourceType: string;
-    sourceId?: string;
-    isActive: boolean;
-    tags: string[];
-    createdAt: string;
-    updatedAt?: string;
+    fileType: string;
+    mimeType: string;
+    url: string;
+    thumbnailUrl?: string;
+    metadata?: Record<string, any>;
+    tags?: string[];
+    isPublic: boolean;
+    uploadedAt: string;
+    uploadedBy?: string;
+}
+
+export interface MediaUploadResult {
+    id: string;
+    fileName: string;
+    url: string;
+}
+
+export interface MediaQueryParams {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    fileType?: string;
+    tags?: string[];
+    isPublic?: boolean;
+}
+
+export interface MediaUpdateData {
+    fileName?: string;
+    tags?: string[];
+    metadata?: Record<string, any>;
+    isPublic?: boolean;
 }
 
 export interface MediaCreateData {
@@ -22,23 +43,6 @@ export interface MediaCreateData {
     file: File;
     sourceType: string;
     tags?: string[];
-}
-
-export interface MediaUpdateData {
-    name?: string;
-    description?: string;
-    isActive?: boolean;
-    tags?: string[];
-}
-
-export interface MediaQueryParams {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    type?: string;
-    tags?: string[];
-    sourceType?: string;
-    isActive?: boolean;
 }
 
 export interface MediaCreateResponseData {
@@ -57,14 +61,62 @@ export interface EmptyResponseData {
 }
 
 const mediaService = {
-    // 获取媒体列表
-    getMediaItems: async (params?: MediaQueryParams): Promise<PaginatedData<MediaItem> | null> => {
-        return get<PaginatedData<MediaItem>>('/media', { params });
+    // 获取媒体文件列表
+    getMediaFiles: async (params?: MediaQueryParams): Promise<PaginatedData<MediaFile> | null> => {
+        return get<PaginatedData<MediaFile>>('/media', params);
     },
 
-    // 获取单个媒体详情
-    getMediaItem: async (id: string): Promise<MediaItem | null> => {
-        return get<MediaItem>(`/media/${id}`);
+    // 获取单个媒体文件详情
+    getMediaFile: async (id: string): Promise<MediaFile | null> => {
+        return get<MediaFile>(`/media/${id}`);
+    },
+
+    // 上传媒体文件
+    uploadMediaFile: async (formData: FormData): Promise<MediaUploadResult | null> => {
+        return post<MediaUploadResult>('/media/upload', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+    },
+
+    // 更新媒体文件信息
+    updateMediaFile: async (id: string, data: MediaUpdateData): Promise<MediaFile | null> => {
+        return put<MediaFile>(`/media/${id}`, data);
+    },
+
+    // 删除媒体文件
+    deleteMediaFile: async (id: string): Promise<boolean | null> => {
+        return del<boolean>(`/media/${id}`);
+    },
+
+    // 获取所有标签
+    getAllTags: async (): Promise<string[] | null> => {
+        return get<string[]>('/media/tags');
+    },
+
+    // 公开/私有切换
+    toggleVisibility: async (id: string, isPublic: boolean): Promise<MediaFile | null> => {
+        return put<MediaFile>(`/media/${id}/visibility`, { isPublic });
+    },
+
+    // 批量上传
+    bulkUpload: async (formData: FormData): Promise<MediaUploadResult[] | null> => {
+        return post<MediaUploadResult[]>('/media/bulk-upload', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+    },
+
+    // 根据标签获取文件
+    getMediaByTag: async (tag: string, params?: MediaQueryParams): Promise<PaginatedData<MediaFile> | null> => {
+        return get<PaginatedData<MediaFile>>('/media/by-tag', { ...params, tag });
+    },
+
+    // 获取媒体列表
+    getMediaItems: async (params?: MediaQueryParams): Promise<PaginatedData<MediaFile> | null> => {
+        return get<PaginatedData<MediaFile>>('/media', { params });
     },
 
     // 上传媒体文件
@@ -90,8 +142,8 @@ const mediaService = {
     },
 
     // 更新媒体信息
-    updateMedia: async (id: string, mediaData: MediaUpdateData): Promise<MediaItem | null> => {
-        return put<MediaItem>(`/media/${id}`, mediaData);
+    updateMedia: async (id: string, mediaData: MediaUpdateData): Promise<MediaFile | null> => {
+        return put<MediaFile>(`/media/${id}`, mediaData);
     },
 
     // 删除媒体
@@ -100,48 +152,23 @@ const mediaService = {
     },
 
     // 激活媒体
-    activateMedia: async (id: string): Promise<MediaItem | null> => {
-        return patch<MediaItem>(`/media/${id}/activate`);
+    activateMedia: async (id: string): Promise<MediaFile | null> => {
+        return patch<MediaFile>(`/media/${id}/activate`);
     },
 
     // 禁用媒体
-    deactivateMedia: async (id: string): Promise<MediaItem | null> => {
-        return patch<MediaItem>(`/media/${id}/deactivate`);
+    deactivateMedia: async (id: string): Promise<MediaFile | null> => {
+        return patch<MediaFile>(`/media/${id}/deactivate`);
     },
 
     // 添加标签
-    addTag: async (id: string, tag: string): Promise<MediaItem | null> => {
-        return post<MediaItem>(`/media/${id}/tags`, { tag });
+    addTag: async (id: string, tag: string): Promise<MediaFile | null> => {
+        return post<MediaFile>(`/media/${id}/tags`, { tag });
     },
 
     // 删除标签
-    removeTag: async (id: string, tag: string): Promise<MediaItem | null> => {
-        return del<MediaItem>(`/media/${id}/tags/${encodeURIComponent(tag)}`);
-    },
-
-    // 获取所有标签
-    getAllTags: async (): Promise<string[] | null> => {
-        return get<string[]>('/media/tags');
-    },
-
-    // 批量上传
-    batchUpload: async (files: File[], sourceType: string, tags?: string[]): Promise<MediaBatchUploadResponseData | null> => {
-        const formData = new FormData();
-        files.forEach(file => {
-            formData.append('files', file);
-        });
-        formData.append('sourceType', sourceType);
-        if (tags && tags.length > 0) {
-            tags.forEach(tag => {
-                formData.append('tags', tag);
-            });
-        }
-
-        return post<MediaBatchUploadResponseData>('/media/batch', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
+    removeTag: async (id: string, tag: string): Promise<MediaFile | null> => {
+        return del<MediaFile>(`/media/${id}/tags/${encodeURIComponent(tag)}`);
     },
 
     // 获取媒体内容

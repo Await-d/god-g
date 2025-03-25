@@ -1,3 +1,4 @@
+// 这个文件已被main.tsx替代，保留以兼容旧代码
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ConfigProvider } from 'antd';
@@ -6,16 +7,22 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 
-const root = ReactDOM.createRoot(
-    document.getElementById('root') as HTMLElement
-);
+// 重定向到main.tsx
+console.warn('index.tsx被废弃，请使用main.tsx作为入口文件');
 
-root.render(
-    <React.StrictMode>
-        <ConfigProvider locale={zhCN}>
-            <BrowserRouter>
-                <App />
-            </BrowserRouter>
-        </ConfigProvider>
-    </React.StrictMode>
-); 
+// 避免重复渲染
+if (!window.GODAPI_CONFIG) {
+    const root = ReactDOM.createRoot(
+        document.getElementById('root') as HTMLElement
+    );
+
+    root.render(
+        <React.StrictMode>
+            <ConfigProvider locale={zhCN}>
+                <BrowserRouter>
+                    <App />
+                </BrowserRouter>
+            </ConfigProvider>
+        </React.StrictMode>
+    );
+} 

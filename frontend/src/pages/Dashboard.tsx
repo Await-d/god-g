@@ -1,39 +1,54 @@
-import React from 'react';
-import { Row, Col, Card, Statistic, Typography, Table } from 'antd';
+import React, { useState, useEffect } from 'react';
+import { Row, Col, Card, Statistic, Typography, Table, Spin, Alert } from 'antd';
 import {
     ApiOutlined,
     PictureOutlined,
     UserOutlined,
     LineChartOutlined
 } from '@ant-design/icons';
+import dashboardService, { DashboardStats, PopularRoute } from '../services/dashboardService';
 
 const { Title } = Typography;
 
 const Dashboard: React.FC = () => {
-    // 模拟数据
-    const recentRoutesData = [
-        {
-            key: '1',
-            name: '图片API',
-            path: '/api/images/random',
-            method: 'GET',
-            hits: 1254,
-        },
-        {
-            key: '2',
-            name: '视频API',
-            path: '/api/videos/featured',
-            method: 'GET',
-            hits: 876,
-        },
-        {
-            key: '3',
-            name: '文本API',
-            path: '/api/texts/quote',
-            method: 'GET',
-            hits: 543,
-        },
-    ];
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string | null>(null);
+    const [stats, setStats] = useState<DashboardStats | null>(null);
+    const [popularRoutes, setPopularRoutes] = useState<PopularRoute[]>([]);
+
+    // 加载数据
+    useEffect(() => {
+        const fetchData = async () => {
+            setLoading(true);
+            setError(null);
+            try {
+                // 并行获取统计数据和热门路由
+                const [statsData, routesData] = await Promise.all([
+                    dashboardService.getStats(),
+                    dashboardService.getPopularRoutes(5)
+                ]);
+
+                if (statsData) {
+                    setStats(statsData);
+                } else {
+                    setError('获取统计数据失败');
+                }
+
+                if (routesData) {
+                    setPopularRoutes(routesData);
+                } else {
+                    setError('获取热门路由数据失败');
+                }
+            } catch (err) {
+                console.error('仪表盘数据加载失败', err);
+                setError('仪表盘数据加载失败，请刷新重试');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchData();
+    }, []);
 
     const columns = [
         {
@@ -58,6 +73,14 @@ const Dashboard: React.FC = () => {
         },
     ];
 
+    if (loading) {
+        return <Spin tip="加载中..." size="large" style={{ display: 'flex', justifyContent: 'center', margin: '100px 0' }} />;
+    }
+
+    if (error) {
+        return <Alert message="错误" description={error} type="error" showIcon />;
+    }
+
     return (
         <div>
             <Title level={2}>控制台</Title>
@@ -66,7 +89,7 @@ const Dashboard: React.FC = () => {
                     <Card>
                         <Statistic
                             title="动态路由总数"
-                            value={42}
+                            value={stats?.routeCount || 0}
                             prefix={<ApiOutlined />}
                         />
                     </Card>
@@ -75,7 +98,7 @@ const Dashboard: React.FC = () => {
                     <Card>
                         <Statistic
                             title="媒体资源总数"
-                            value={1328}
+                            value={stats?.mediaCount || 0}
                             prefix={<PictureOutlined />}
                         />
                     </Card>
@@ -84,7 +107,7 @@ const Dashboard: React.FC = () => {
                     <Card>
                         <Statistic
                             title="活跃API令牌"
-                            value={16}
+                            value={stats?.activeTokenCount || 0}
                             prefix={<UserOutlined />}
                         />
                     </Card>
@@ -93,7 +116,7 @@ const Dashboard: React.FC = () => {
                     <Card>
                         <Statistic
                             title="本周API调用"
-                            value={8846}
+                            value={stats?.weeklyApiCalls || 0}
                             prefix={<LineChartOutlined />}
                         />
                     </Card>
@@ -102,10 +125,15 @@ const Dashboard: React.FC = () => {
 
             <div style={{ marginTop: 20 }}>
                 <Title level={4}>热门API路由</Title>
-                <Table dataSource={recentRoutesData} columns={columns} />
+                <Table
+                    dataSource={popularRoutes}
+                    columns={columns}
+                    rowKey="id"
+                    pagination={false}
+                />
             </div>
         </div>
     );
 };
 
-export default Dashboard; 
+export default Dashboard;

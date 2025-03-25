@@ -10,18 +10,16 @@ namespace GodApi.Infrastructure.Data.EntityConfigurations;
 public class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
     /// <summary>
-    /// 配置实体
+    /// 配置角色实体
     /// </summary>
     /// <param name="builder">实体类型构建器</param>
     public void Configure(EntityTypeBuilder<Role> builder)
     {
-        // 表名
+        // 表名和主键
         builder.ToTable("Roles");
-        
-        // 主键
         builder.HasKey(r => r.Id);
         
-        // 属性配置
+        // 基本属性
         builder.Property(r => r.Name)
             .IsRequired()
             .HasMaxLength(50);
@@ -37,12 +35,17 @@ public class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(r => r.CreatedAt)
             .IsRequired();
         
-        // 索引
-        builder.HasIndex(r => r.Name)
-            .IsUnique();
+        builder.Property(r => r.UpdatedAt);
         
-        // 关系
+        // 索引
+        builder.HasIndex(r => r.Name).IsUnique();
+        
+        // 多对多关系：角色-权限
         builder.HasMany(r => r.Permissions)
-            .WithMany();
+            .WithMany()
+            .UsingEntity(j => j.ToTable("RolePermissions"));
+        
+        // 忽略不映射的属性
+        builder.Ignore(r => r.DomainEvents);
     }
 } 

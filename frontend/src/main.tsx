@@ -1,5 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/lib/locale/zh_CN';
+import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 
@@ -38,7 +41,11 @@ const loadConfig = async () => {
     // 渲染应用
     ReactDOM.createRoot(document.getElementById('root')!).render(
         <React.StrictMode>
-            <App />
+            <ConfigProvider locale={zhCN}>
+                <BrowserRouter>
+                    <App />
+                </BrowserRouter>
+            </ConfigProvider>
         </React.StrictMode>
     );
 };

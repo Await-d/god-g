@@ -1,4 +1,11 @@
-import React, { useState } from 'react';
+/*
+ * @Author: Await
+ * @Date: 2025-03-20 19:00:34
+ * @LastEditors: Await
+ * @LastEditTime: 2025-03-25 21:03:11
+ * @Description: 请填写简介
+ */
+import React, { useState, useEffect } from 'react';
 import {
     Typography,
     Button,
@@ -9,7 +16,9 @@ import {
     Form,
     Input,
     Select,
-    Tabs
+    Tabs,
+    message,
+    Spin
 } from 'antd';
 import {
     PlusOutlined,
@@ -18,61 +27,65 @@ import {
     CopyOutlined,
     HistoryOutlined
 } from '@ant-design/icons';
+import routeService, { Route, RouteCreateData, RouteUpdateData, RouteVersion } from '../services/routeService';
 
 const { Title } = Typography;
 const { Option } = Select;
 const { TabPane } = Tabs;
 
-interface RouteData {
-    key: string;
-    name: string;
-    path: string;
-    method: string;
-    responseType: string;
-    isActive: boolean;
-}
-
 const RouteManagement: React.FC = () => {
+    const [loading, setLoading] = useState(false);
+    const [routes, setRoutes] = useState<Route[]>([]);
     const [visible, setVisible] = useState(false);
+    const [editMode, setEditMode] = useState(false);
+    const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
     const [form] = Form.useForm();
     const [activeTab, setActiveTab] = useState('list');
+    const [routeVersions, setRouteVersions] = useState<RouteVersion[]>([]);
+    const [versionLoading, setVersionLoading] = useState(false);
 
-    // 模拟数据
-    const routesData: RouteData[] = [
-        {
-            key: '1',
-            name: '随机图片',
-            path: '/api/images/random',
-            method: 'GET',
-            responseType: 'Image',
-            isActive: true,
-        },
-        {
-            key: '2',
-            name: '每日视频',
-            path: '/api/videos/daily',
-            method: 'GET',
-            responseType: 'Video',
-            isActive: true,
-        },
-        {
-            key: '3',
-            name: '随机名言',
-            path: '/api/quotes/random',
-            method: 'GET',
-            responseType: 'JSON',
-            isActive: false,
-        },
-        {
-            key: '4',
-            name: '上传图片',
-            path: '/api/images/upload',
-            method: 'POST',
-            responseType: 'JSON',
-            isActive: true,
-        },
-    ];
+    // 加载路由列表
+    const loadRoutes = async () => {
+        setLoading(true);
+        try {
+            const response = await routeService.getRoutes();
+            if (response) {
+                setRoutes(response.items || []);
+            } else {
+                message.error('加载路由数据失败');
+            }
+        } catch (error) {
+            console.error('加载路由数据失败', error);
+            message.error('加载路由数据失败');
+        } finally {
+            setLoading(false);
+        }
+    };
 
+    // 加载特定路由的版本历史
+    const loadVersions = async (routeId: string) => {
+        setVersionLoading(true);
+        try {
+            const versions = await routeService.getRouteVersions(routeId);
+            if (versions) {
+                setRouteVersions(versions);
+            } else {
+                message.error('加载版本历史失败');
+            }
+        } catch (error) {
+            console.error('加载版本历史失败', error);
+            message.error('加载版本历史失败');
+        } finally {
+            setVersionLoading(false);
+        }
+    };
+
+    // 初始加载
+    useEffect(() => {
+        loadRoutes();
+    }, []);
+
+    // 表格列定义
     const columns = [
         {
             title: '名称',
@@ -112,35 +125,231 @@ const RouteManagement: React.FC = () => {
         {
             title: '操作',
             key: 'action',
-            render: (_: any, record: RouteData) => (
+            render: (_: any, record: Route) => (
                 <Space size="middle">
-                    <Button type="text" icon={<EditOutlined />} title="编辑" />
-                    <Button type="text" icon={<DeleteOutlined />} title="删除" />
-                    <Button type="text" icon={<CopyOutlined />} title="复制" />
-                    <Button type="text" icon={<HistoryOutlined />} title="历史版本" />
+                    <Button
+                        type="text"
+                        icon={<EditOutlined />}
+                        title="编辑"
+                        onClick={() => handleEdit(record)}
+                    />
+                    <Button
+                        type="text"
+                        icon={<DeleteOutlined />}
+                        title="删除"
+                        onClick={() => handleDelete(record.id)}
+                    />
+                    <Button
+                        type="text"
+                        icon={<CopyOutlined />}
+                        title="复制"
+                        onClick={() => handleDuplicate(record.id)}
+                    />
+                    <Button
+                        type="text"
+                        icon={<HistoryOutlined />}
+                        title="历史版本"
+                        onClick={() => handleViewVersions(record.id)}
+                    />
                 </Space>
             ),
         },
     ];
 
+    const versionColumns = [
+        {
+            title: '版本',
+            dataIndex: 'version',
+            key: 'version',
+        },
+        {
+            title: '创建时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+            render: (date: string) => new Date(date).toLocaleString('zh-CN'),
+        },
+        {
+            title: '创建者',
+            dataIndex: 'createdBy',
+            key: 'createdBy',
+        },
+        {
+            title: '操作',
+            key: 'action',
+            render: (_: any, record: RouteVersion) => (
+                <Space size="middle">
+                    <Button
+                        size="small"
+                        onClick={() => handleRollback(record.routeId, record.version)}
+                    >
+                        回滚至此版本
+                    </Button>
+                </Space>
+            ),
+        },
+    ];
+
+    // 处理添加新路由
     const handleAdd = () => {
+        setEditMode(false);
+        setCurrentRoute(null);
+        form.resetFields();
         setVisible(true);
     };
 
+    // 处理编辑路由
+    const handleEdit = (route: Route) => {
+        setEditMode(true);
+        setCurrentRoute(route);
+        form.setFieldsValue({
+            name: route.name,
+            path: route.path,
+            method: route.method,
+            responseType: route.responseType,
+            responseTemplate: route.responseTemplate || '',
+            description: route.description || '',
+        });
+        setVisible(true);
+    };
+
+    // 处理删除路由
+    const handleDelete = async (id: string) => {
+        Modal.confirm({
+            title: '确认删除',
+            content: '确定要删除该路由吗？此操作不可恢复。',
+            okText: '删除',
+            okType: 'danger',
+            cancelText: '取消',
+            onOk: async () => {
+                try {
+                    const success = await routeService.deleteRoute(id);
+                    if (success) {
+                        message.success('路由删除成功');
+                        loadRoutes();
+                    } else {
+                        message.error('路由删除失败');
+                    }
+                } catch (error) {
+                    console.error('路由删除失败', error);
+                    message.error('路由删除失败');
+                }
+            },
+        });
+    };
+
+    // 处理复制路由
+    const handleDuplicate = async (id: string) => {
+        try {
+            const newRoute = await routeService.duplicateRoute(id);
+            if (newRoute) {
+                message.success('路由复制成功');
+                loadRoutes();
+            } else {
+                message.error('路由复制失败');
+            }
+        } catch (error) {
+            console.error('路由复制失败', error);
+            message.error('路由复制失败');
+        }
+    };
+
+    // 处理查看版本历史
+    const handleViewVersions = (id: string) => {
+        loadVersions(id);
+        setActiveTab('versions');
+    };
+
+    // 处理回滚版本
+    const handleRollback = async (routeId: string, version: number) => {
+        Modal.confirm({
+            title: '确认回滚',
+            content: `确定要回滚到版本 ${version} 吗？`,
+            okText: '回滚',
+            cancelText: '取消',
+            onOk: async () => {
+                try {
+                    const result = await routeService.rollbackToVersion(routeId, version);
+                    if (result) {
+                        message.success('版本回滚成功');
+                        loadRoutes();
+                        loadVersions(routeId);
+                    } else {
+                        message.error('版本回滚失败');
+                    }
+                } catch (error) {
+                    console.error('版本回滚失败', error);
+                    message.error('版本回滚失败');
+                }
+            },
+        });
+    };
+
+    // 处理取消
     const handleCancel = () => {
         setVisible(false);
         form.resetFields();
     };
 
+    // 处理表单提交
     const handleSubmit = () => {
         form.validateFields()
-            .then(values => {
-                console.log('提交的表单数据: ', values);
+            .then(async values => {
+                // 提交表单
+                if (editMode && currentRoute) {
+                    // 更新路由
+                    const routeData: RouteUpdateData = {
+                        name: values.name,
+                        path: values.path,
+                        method: values.method,
+                        responseType: values.responseType,
+                        responseTemplate: values.responseTemplate,
+                        description: values.description,
+                    };
+
+                    try {
+                        const updated = await routeService.updateRoute(currentRoute.id, routeData);
+                        if (updated) {
+                            message.success('路由更新成功');
+                            loadRoutes();
+                        } else {
+                            message.error('路由更新失败');
+                        }
+                    } catch (error) {
+                        console.error('路由更新失败', error);
+                        message.error('路由更新失败');
+                    }
+                } else {
+                    // 创建新路由
+                    const routeData: RouteCreateData = {
+                        name: values.name,
+                        path: values.path,
+                        method: values.method,
+                        responseType: values.responseType,
+                        responseTemplate: values.responseTemplate,
+                        description: values.description,
+                        isActive: true,
+                    };
+
+                    try {
+                        const created = await routeService.createRoute(routeData);
+                        if (created) {
+                            message.success('路由创建成功');
+                            loadRoutes();
+                        } else {
+                            message.error('路由创建失败');
+                        }
+                    } catch (error) {
+                        console.error('路由创建失败', error);
+                        message.error('路由创建失败');
+                    }
+                }
+
+                // 关闭弹窗并重置表单
                 setVisible(false);
                 form.resetFields();
             })
-            .catch(info => {
-                console.log('验证失败: ', info);
+            .catch(error => {
+                console.error('表单验证失败', error);
             });
     };
 
@@ -155,18 +364,27 @@ const RouteManagement: React.FC = () => {
                             添加路由
                         </Button>
                     </div>
-                    <Table columns={columns} dataSource={routesData} />
-                </TabPane>
-                <TabPane tab="路由规则" key="rules">
-                    <p>路由规则配置</p>
+                    <Spin spinning={loading}>
+                        <Table
+                            columns={columns}
+                            dataSource={routes}
+                            rowKey="id"
+                        />
+                    </Spin>
                 </TabPane>
                 <TabPane tab="版本历史" key="versions">
-                    <p>版本历史记录</p>
+                    <Spin spinning={versionLoading}>
+                        <Table
+                            columns={versionColumns}
+                            dataSource={routeVersions}
+                            rowKey="id"
+                        />
+                    </Spin>
                 </TabPane>
             </Tabs>
 
             <Modal
-                title="添加新路由"
+                title={editMode ? "编辑路由" : "添加新路由"}
                 open={visible}
                 onOk={handleSubmit}
                 onCancel={handleCancel}

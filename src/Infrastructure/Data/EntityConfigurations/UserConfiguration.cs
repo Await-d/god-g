@@ -10,18 +10,16 @@ namespace GodApi.Infrastructure.Data.EntityConfigurations;
 public class UserConfiguration : IEntityTypeConfiguration<User>
 {
     /// <summary>
-    /// 配置实体
+    /// 配置用户实体
     /// </summary>
     /// <param name="builder">实体类型构建器</param>
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        // 表名
+        // 表名和主键
         builder.ToTable("Users");
-        
-        // 主键
         builder.HasKey(u => u.Id);
         
-        // 属性配置
+        // 基本属性
         builder.Property(u => u.Username)
             .IsRequired()
             .HasMaxLength(50);
@@ -31,7 +29,8 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(100);
         
         builder.Property(u => u.PasswordHash)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(200);
         
         builder.Property(u => u.IsEmailVerified)
             .IsRequired()
@@ -39,21 +38,27 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         
         builder.Property(u => u.Status)
             .IsRequired()
+            .HasDefaultValue(UserStatus.Active)
             .HasConversion<string>();
         
         builder.Property(u => u.CreatedAt)
             .IsRequired();
         
+        builder.Property(u => u.UpdatedAt);
+        
+        builder.Property(u => u.LastLoginAt);
+        
         // 索引
-        builder.HasIndex(u => u.Username)
-            .IsUnique();
+        builder.HasIndex(u => u.Username).IsUnique();
+        builder.HasIndex(u => u.Email).IsUnique();
         
-        builder.HasIndex(u => u.Email)
-            .IsUnique();
-        
-        // 关系
+        // 多对多关系：用户-角色
         builder.HasMany(u => u.Roles)
-            .WithMany();
+            .WithMany()
+            .UsingEntity(j => j.ToTable("UserRoles"));
+        
+        // 忽略不映射的属性
+        builder.Ignore(u => u.DomainEvents);
     }
 }
  

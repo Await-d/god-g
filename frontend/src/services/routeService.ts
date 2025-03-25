@@ -1,53 +1,46 @@
-import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
+import { get, post, put, del, patch, PaginatedData } from './api';
 
-export interface RouteData {
+export interface Route {
     id: string;
     name: string;
     path: string;
-    httpMethod: string;
-    description?: string;
+    method: string;
     responseType: string;
-    responseTemplate: string;
+    responseTemplate?: string;
+    description?: string;
     isActive: boolean;
     createdAt: string;
     updatedAt?: string;
 }
 
+export interface RouteVersion {
+    id: string;
+    routeId: string;
+    version: number;
+    responseTemplate: string;
+    description?: string;
+    createdAt: string;
+    createdBy: string;
+}
+
 export interface RouteCreateData {
     name: string;
     path: string;
-    httpMethod: string;
-    description?: string;
+    method: string;
     responseType: string;
     responseTemplate: string;
+    description?: string;
+    isActive?: boolean;
 }
 
 export interface RouteUpdateData {
     name?: string;
     path?: string;
-    httpMethod?: string;
-    description?: string;
+    method?: string;
     responseType?: string;
     responseTemplate?: string;
+    description?: string;
     isActive?: boolean;
-}
-
-export interface RouteRuleData {
-    id: string;
-    routeId: string;
-    condition: string;
-    responseOverride: string;
-}
-
-export interface RouteVersionData {
-    id: string;
-    routeId: string;
-    versionNumber: number;
-    path: string;
-    httpMethod: string;
-    responseType: string;
-    responseTemplate: string;
-    createdAt: string;
 }
 
 export interface RouteQueryParams {
@@ -55,81 +48,64 @@ export interface RouteQueryParams {
     pageSize?: number;
     search?: string;
     method?: string;
+    responseType?: string;
     isActive?: boolean;
-}
-
-export interface CreateResponseData {
-    id: string;
-}
-
-export interface EmptyResponseData {
-    success: boolean;
 }
 
 const routeService = {
     // 获取路由列表
-    getRoutes: async (params?: RouteQueryParams): Promise<PaginatedData<RouteData> | null> => {
-        return get<PaginatedData<RouteData>>('/routes', { params });
+    getRoutes: async (params?: RouteQueryParams): Promise<PaginatedData<Route> | null> => {
+        return get<PaginatedData<Route>>('/routes', params);
     },
 
     // 获取单个路由详情
-    getRoute: async (id: string): Promise<RouteData | null> => {
-        return get<RouteData>(`/routes/${id}`);
+    getRoute: async (id: string): Promise<Route | null> => {
+        return get<Route>(`/routes/${id}`);
     },
 
     // 创建新路由
-    createRoute: async (routeData: RouteCreateData): Promise<CreateResponseData | null> => {
-        return post<CreateResponseData>('/routes', routeData);
+    createRoute: async (routeData: RouteCreateData): Promise<Route | null> => {
+        return post<Route>('/routes', routeData);
     },
 
     // 更新路由
-    updateRoute: async (id: string, routeData: RouteUpdateData): Promise<RouteData | null> => {
-        return put<RouteData>(`/routes/${id}`, routeData);
+    updateRoute: async (id: string, routeData: RouteUpdateData): Promise<Route | null> => {
+        return put<Route>(`/routes/${id}`, routeData);
     },
 
     // 删除路由
-    deleteRoute: async (id: string): Promise<EmptyResponseData | null> => {
-        return del<EmptyResponseData>(`/routes/${id}`);
+    deleteRoute: async (id: string): Promise<boolean | null> => {
+        return del<boolean>(`/routes/${id}`);
     },
 
     // 激活路由
-    activateRoute: async (id: string): Promise<RouteData | null> => {
-        return patch<RouteData>(`/routes/${id}/activate`);
+    activateRoute: async (id: string): Promise<Route | null> => {
+        return patch<Route>(`/routes/${id}/activate`);
     },
 
     // 禁用路由
-    deactivateRoute: async (id: string): Promise<RouteData | null> => {
-        return patch<RouteData>(`/routes/${id}/deactivate`);
-    },
-
-    // 获取路由规则
-    getRouteRules: async (routeId: string): Promise<RouteRuleData[] | null> => {
-        return get<RouteRuleData[]>(`/routes/${routeId}/rules`);
-    },
-
-    // 添加路由规则
-    addRouteRule: async (routeId: string, condition: string, responseOverride: string): Promise<RouteRuleData | null> => {
-        return post<RouteRuleData>(`/routes/${routeId}/rules`, { condition, responseOverride });
-    },
-
-    // 删除路由规则
-    deleteRouteRule: async (ruleId: string): Promise<EmptyResponseData | null> => {
-        return del<EmptyResponseData>(`/rules/${ruleId}`);
+    deactivateRoute: async (id: string): Promise<Route | null> => {
+        return patch<Route>(`/routes/${id}/deactivate`);
     },
 
     // 获取路由版本历史
-    getRouteVersions: async (routeId: string): Promise<RouteVersionData[] | null> => {
-        return get<RouteVersionData[]>(`/routes/${routeId}/versions`);
+    getRouteVersions: async (id: string): Promise<RouteVersion[] | null> => {
+        return get<RouteVersion[]>(`/routes/${id}/versions`);
     },
 
-    // 创建新版本
-    createRouteVersion: async (routeId: string): Promise<RouteVersionData | null> => {
-        return post<RouteVersionData>(`/routes/${routeId}/versions`);
+    // 获取特定版本的路由
+    getRouteVersion: async (id: string, version: number): Promise<RouteVersion | null> => {
+        return get<RouteVersion>(`/routes/${id}/versions/${version}`);
     },
 
-    // 恢复到特定版本
-    restoreRouteVersion: async (routeId: string, versionId: string): Promise<RouteData | null> => {
-        return post<RouteData>(`/routes/${routeId}/restore`, { versionId });
+    // 回滚到特定版本
+    rollbackToVersion: async (id: string, version: number): Promise<Route | null> => {
+        return post<Route>(`/routes/${id}/rollback`, { version });
+    },
+
+    // 复制路由
+    duplicateRoute: async (id: string, newName?: string): Promise<Route | null> => {
+        return post<Route>(`/routes/${id}/duplicate`, { newName });
     }
 };
 

@@ -2,7 +2,7 @@
  * @Author: Await
  * @Date: 2025-03-21 20:25:24
  * @LastEditors: Await
- * @LastEditTime: 2025-03-24 19:58:13
+ * @LastEditTime: 2025-03-25 20:38:24
  * @Description: 请填写简介
  */
 /**
@@ -11,7 +11,7 @@
  */
 window.GODAPI_CONFIG = {
     // API基础路径
-    baseURL: 'http://localhost:8080/api/v1',
+    baseURL: 'http://localhost:5101/api',
 
     // 请求超时时间(毫秒)
     timeout: 10000,

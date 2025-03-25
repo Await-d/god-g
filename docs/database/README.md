@@ -191,4 +191,99 @@ Media --|< MediaTags
 2. 每周完整备份
 3. 备份文件保留30天
 
-备份文件使用AES-256加密并存储在安全位置。 
+备份文件使用AES-256加密并存储在安全位置。
+
+# 数据库支持
+
+GodApi支持多种数据库，默认配置为使用SQLite数据库。项目设计支持在不同的环境中轻松切换数据库提供程序。
+
+## 支持的数据库
+
+- **SQLite**：默认配置，适合开发和小型部署
+- **SQL Server**：适合Windows环境和企业应用
+- **PostgreSQL**：适合需要高级功能的生产环境
+- **MySQL**：适合Web应用和中小型部署
+- **InMemory**：仅用于测试
+
+## 配置数据库
+
+在`appsettings.json`文件中，通过修改`Database`部分来配置数据库：
+
+```json
+"ConnectionStrings": {
+  "SqliteConnection": "Data Source=GodApi.db",
+  "SqlServerConnection": "Server=(localdb)\\mssqllocaldb;Database=GodApi;Trusted_Connection=True;MultipleActiveResultSets=true",
+  "PostgreSqlConnection": "Host=localhost;Database=GodApi;Username=postgres;Password=postgres",
+  "MySqlConnection": "Server=localhost;Database=GodApi;User=root;Password=root;"
+},
+"Database": {
+  "ProviderType": "SQLite",
+  "ConnectionStringName": "SqliteConnection",
+  "EnableSensitiveDataLogging": false,
+  "EnableDetailedErrors": false,
+  "CommandTimeout": 30,
+  "MySqlServerVersion": "8.0.0"
+}
+```
+
+### 配置选项
+
+- **ProviderType**：数据库提供程序类型，可选值：`SQLite`、`SqlServer`、`PostgreSQL`、`MySQL`、`InMemory`
+- **ConnectionStringName**：连接字符串名称，对应于`ConnectionStrings`中的键
+- **EnableSensitiveDataLogging**：是否启用敏感数据日志记录，仅推荐在开发环境中使用
+- **EnableDetailedErrors**：是否启用详细错误信息
+- **CommandTimeout**：命令超时时间（秒）
+- **MySqlServerVersion**：MySQL服务器版本（仅对MySQL有效）
+
+## 切换数据库提供程序
+
+要切换到不同的数据库提供程序，只需修改`Database.ProviderType`和`Database.ConnectionStringName`即可：
+
+```json
+"Database": {
+  "ProviderType": "PostgreSQL",
+  "ConnectionStringName": "PostgreSqlConnection"
+}
+```
+
+## 数据库迁移
+
+GodApi会在应用程序启动时自动执行以下操作：
+
+1. 尝试应用数据库迁移（使用EF Core的Migration功能）
+2. 如果迁移失败，尝试创建数据库（适用于SQLite等简单数据库）
+3. 可以通过实现`SeedData`方法来初始化基础数据
+
+### 手动执行迁移
+
+开发过程中，可以使用EF Core CLI工具手动执行迁移：
+
+```bash
+# 添加新迁移
+dotnet ef migrations add <迁移名称> -p src/Infrastructure -s src/GodApi.Api
+
+# 更新数据库
+dotnet ef database update -p src/Infrastructure -s src/GodApi.Api
+```
+
+## 数据库提供程序特定配置
+
+### SQLite
+
+SQLite数据库文件会默认创建在应用程序根目录，通过修改连接字符串可以改变其位置：
+
+```json
+"SqliteConnection": "Data Source=Data/GodApi.db"
+```
+
+### SQL Server
+
+SQL Server连接支持完整的连接字符串选项，并配置了自动重试以提高可靠性。
+
+### PostgreSQL
+
+PostgreSQL配置支持所有Npgsql参数，包括自动重试功能。
+
+### MySQL
+
+MySQL配置使用Pomelo.EntityFrameworkCore.MySql库，需要指定服务器版本。 
