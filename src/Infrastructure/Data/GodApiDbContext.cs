@@ -37,6 +37,11 @@ public class GodApiDbContext : DbContext
     public DbSet<Content> Contents { get; set; }
     
     /// <summary>
+    /// VIP订阅
+    /// </summary>
+    public DbSet<VipSubscription> VipSubscriptions { get; set; }
+    
+    /// <summary>
     /// 初始化数据库上下文
     /// </summary>
     /// <param name="options">数据库上下文选项</param>

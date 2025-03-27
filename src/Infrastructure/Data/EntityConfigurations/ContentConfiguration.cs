@@ -48,7 +48,8 @@ public class ContentConfiguration : IEntityTypeConfiguration<Content>
                 v => string.Join(',', v),
                 v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList())
             .HasColumnType("nvarchar(max)");
-        
+        // 忽略不映射的属性
+        builder.Ignore(p => p.DomainEvents);
         // 索引
         builder.HasIndex(c => c.Title);
         builder.HasIndex(c => c.AuthorId);

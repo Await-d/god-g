@@ -22,6 +22,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
+using GodApi.Infrastructure.Services;
+using GodApi.Infrastructure.Services.Access;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
@@ -69,6 +71,9 @@ public static class ServiceCollectionExtensions
         // 注册认证服务
         services.AddScoped<GodApi.Domain.Services.Access.IAuthService, GodApi.Domain.Services.Access.AuthService>();
         
+        // 注册VIP服务
+        services.AddScoped<IVipService, VipService>();
+        
         return services;
     }
     
@@ -81,7 +86,8 @@ public static class ServiceCollectionExtensions
     {
         // 注册各个应用服务
         services.AddScoped<IContentApplicationService, ContentApplicationService>();
-
+        // 注册各种服务
+        services.AddScoped<IResourceQuotaService, ResourceQuotaService>();
         // 注册认证应用服务
         services.AddScoped<GodApi.Application.Auth.IAuthApplicationService, GodApi.Application.Auth.AuthApplicationService>();
         return services;
@@ -315,6 +321,9 @@ public static class ServiceCollectionExtensions
 
         // 添加用户仓储
         services.AddScoped<IUserRepository, UserRepository>();
+        
+        // 添加VIP订阅仓储
+        services.AddScoped<IVipSubscriptionRepository, VipSubscriptionRepository>();
         
         return services;
     }

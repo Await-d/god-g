@@ -1,8 +1,16 @@
+/*
+ * @Author: Await
+ * @Date: 2025-03-21 20:26:49
+ * @LastEditors: Await
+ * @LastEditTime: 2025-03-27 19:47:53
+ * @Description: 请填写简介
+ */
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/lib/locale/zh_CN';
 import { BrowserRouter } from 'react-router-dom';
+import '@ant-design/v5-patch-for-react-19';
 import App from './App';
 import './index.css';
 

@@ -12,6 +12,12 @@
     <ProjectReference Include="..\Domain\GodApi.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Services\" />
+  </ItemGroup>
+
+  
+
  
 
   
