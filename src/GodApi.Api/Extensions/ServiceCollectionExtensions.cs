@@ -4,9 +4,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using GodApi.Domain.Services;
-using GodApi.Infrastructure.Services;
 using GodApi.Domain.Services.Access;
-using GodApi.Infrastructure.Services.Access;
 
 namespace GodApi.Api.Extensions
 {
@@ -75,7 +73,7 @@ namespace GodApi.Api.Extensions
                 {
                     options.IncludeXmlComments(xmlPath);
                 }
-                
+
                 // 确保Swagger生成操作ID
                 options.CustomOperationIds(apiDesc =>
                 {
@@ -83,7 +81,7 @@ namespace GodApi.Api.Extensions
                     var actionName = apiDesc.ActionDescriptor.RouteValues["action"];
                     return $"{controllerName}_{actionName}";
                 });
-                
+
                 // 支持从多个XML文件中读取注释
                 var applicationXmlFile = "GodApi.Application.xml";
                 var applicationXmlPath = Path.Combine(AppContext.BaseDirectory, applicationXmlFile);
@@ -91,7 +89,7 @@ namespace GodApi.Api.Extensions
                 {
                     options.IncludeXmlComments(applicationXmlPath);
                 }
-                
+
                 var domainXmlFile = "GodApi.Domain.xml";
                 var domainXmlPath = Path.Combine(AppContext.BaseDirectory, domainXmlFile);
                 if (File.Exists(domainXmlPath))
@@ -103,4 +101,4 @@ namespace GodApi.Api.Extensions
             return services;
         }
     }
-} 
+}

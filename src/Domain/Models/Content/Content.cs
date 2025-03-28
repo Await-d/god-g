@@ -14,42 +14,42 @@ namespace GodApi.Domain.Models.Content;
 public class Content : ValidationEntity
 {
     private List<string> _tags;
-    
+
     /// <summary>
     /// 标题
     /// </summary>
     public string Title { get; private set; }
-    
+
     /// <summary>
     /// 内容主体
     /// </summary>
     public string Body { get; private set; }
-    
+
     /// <summary>
     /// 作者ID
     /// </summary>
     public Guid AuthorId { get; private set; }
-    
+
     /// <summary>
     /// 标签列表
     /// </summary>
     public IReadOnlyCollection<string> Tags => _tags.AsReadOnly();
-    
+
     /// <summary>
     /// 发布日期
     /// </summary>
     public DateTime? PublishDate { get; private set; }
-    
+
     /// <summary>
     /// 是否已发布
     /// </summary>
     public bool IsPublished => PublishDate.HasValue && PublishDate <= DateTime.UtcNow;
-    
+
     /// <summary>
     /// 创建日期
     /// </summary>
     public DateTime CreatedAt { get; private set; }
-    
+
     /// <summary>
     /// 更新日期
     /// </summary>
@@ -67,7 +67,7 @@ public class Content : ValidationEntity
     {
         _tags = new List<string>();
     }
-    
+
     /// <summary>
     /// 创建内容
     /// </summary>
@@ -84,9 +84,9 @@ public class Content : ValidationEntity
         _tags = tags?.ToList() ?? new List<string>();
         CreatedAt = DateTime.UtcNow;
         Status = ContentStatus.Draft;
-        
+
         ValidateAndThrow("创建内容失败，请检查输入数据");
-        
+
         // 检查标题是否重复
         if (checkTitleExists != null)
         {
@@ -107,19 +107,19 @@ public class Content : ValidationEntity
         {
             throw new BusinessRuleViolationException("已撤回的内容不能更新");
         }
-        
+
         Title = title;
         Body = body;
-        
+
         if (tags != null)
         {
             _tags = tags.ToList();
         }
-        
+
         UpdatedAt = DateTime.UtcNow;
-        
+
         ValidateAndThrow("更新内容失败，请检查输入数据");
-        
+
         // 检查标题是否重复
         if (checkTitleExists != null)
         {
@@ -137,17 +137,17 @@ public class Content : ValidationEntity
         {
             throw new BusinessRuleViolationException("已撤回的内容不能发布");
         }
-        
+
         // 验证是否已填写必要信息
         if (string.IsNullOrEmpty(Title) || string.IsNullOrEmpty(Body))
         {
             throw new BusinessRuleViolationException("内容必须填写标题和内容主体才能发布");
         }
-        
+
         PublishDate = publishDate ?? DateTime.UtcNow;
         Status = ContentStatus.Published;
         UpdatedAt = DateTime.UtcNow;
-        
+
         ValidateAndThrow("发布内容失败");
     }
 
@@ -161,10 +161,10 @@ public class Content : ValidationEntity
         {
             throw new BusinessRuleViolationException("撤回内容必须提供原因");
         }
-        
+
         Status = ContentStatus.Withdrawn;
         UpdatedAt = DateTime.UtcNow;
-        
+
         // 添加撤回事件
         var contentWithdrawnEvent = new ContentWithdrawnEvent(Id, reason);
         AddDomainEvent(contentWithdrawnEvent);
@@ -180,7 +180,7 @@ public class Content : ValidationEntity
         {
             throw new BusinessRuleViolationException("标签不能为空");
         }
-        
+
         if (!_tags.Contains(tag))
         {
             _tags.Add(tag);
@@ -207,7 +207,7 @@ public class Content : ValidationEntity
     public override ValidationResult Validate()
     {
         var result = new ValidationResult();
-        
+
         // 验证标题
         if (string.IsNullOrEmpty(Title))
         {
@@ -217,19 +217,19 @@ public class Content : ValidationEntity
         {
             result.AddError(nameof(Title), "标题不能超过200个字符");
         }
-        
+
         // 验证内容主体
         if (string.IsNullOrEmpty(Body))
         {
             result.AddError(nameof(Body), "内容主体不能为空");
         }
-        
+
         // 验证作者ID
         if (AuthorId == Guid.Empty)
         {
             result.AddError(nameof(AuthorId), "作者ID不能为空");
         }
-        
+
         // 验证标签
         if (_tags != null)
         {
@@ -245,7 +245,7 @@ public class Content : ValidationEntity
                 }
             }
         }
-        
+
         return result;
     }
 }
@@ -259,7 +259,7 @@ public class ContentWithdrawnEvent : DomainEvent
     /// 内容ID
     /// </summary>
     public Guid ContentId { get; }
-    
+
     /// <summary>
     /// 撤回原因
     /// </summary>
@@ -286,14 +286,14 @@ public enum ContentStatus
     /// 草稿
     /// </summary>
     Draft = 0,
-    
+
     /// <summary>
     /// 已发布
     /// </summary>
     Published = 1,
-    
+
     /// <summary>
     /// 已撤回
     /// </summary>
     Withdrawn = 2
-} 
+}

@@ -20,7 +20,7 @@ public interface IContentService : IDomainService
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>内容ID</returns>
     Task<Guid> CreateContentAsync(string title, string body, Guid authorId, IEnumerable<string> tags, CancellationToken cancellationToken = default);
-    
+
     /// <summary>
     /// 更新内容
     /// </summary>
@@ -30,7 +30,7 @@ public interface IContentService : IDomainService
     /// <param name="tags">标签列表</param>
     /// <param name="cancellationToken">取消令牌</param>
     Task UpdateContentAsync(Guid contentId, string title, string body, IEnumerable<string> tags, CancellationToken cancellationToken = default);
-    
+
     /// <summary>
     /// 发布内容
     /// </summary>
@@ -38,7 +38,7 @@ public interface IContentService : IDomainService
     /// <param name="publishDate">发布日期</param>
     /// <param name="cancellationToken">取消令牌</param>
     Task PublishContentAsync(Guid contentId, DateTime publishDate, CancellationToken cancellationToken = default);
-    
+
     /// <summary>
     /// 撤回内容
     /// </summary>
@@ -46,4 +46,4 @@ public interface IContentService : IDomainService
     /// <param name="reason">撤回原因</param>
     /// <param name="cancellationToken">取消令牌</param>
     Task WithdrawContentAsync(Guid contentId, string reason, CancellationToken cancellationToken = default);
-} 
+}

@@ -1,7 +1,6 @@
-using System;
 using GodApi.Domain.Models.Technical;
 
-namespace GodApi.Domain.Models.Access;
+namespace GodApi.Domain.Events.Access;
 
 /// <summary>
 /// 自定义路由配额即将用尽事件

@@ -4,69 +4,80 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using GodApi.Domain.Models.Technical;
 using GodApi.Domain.Models.Technical.Validation;
+using GodApi.Domain.Events.Access;
 
 namespace GodApi.Domain.Models.Access;
 
 /// <summary>
 /// 用户实体
 /// </summary>
-public class User : ValidationEntity
+public class User : ValidationEntity, IAuditableEntity
 {
     private List<Role> _roles;
-    
+
     /// <summary>
     /// 用户名
     /// </summary>
     public string Username { get; private set; }
-    
+
     /// <summary>
     /// 邮箱
     /// </summary>
     public string Email { get; private set; }
-    
+
     /// <summary>
     /// 是否已验证邮箱
     /// </summary>
     public bool IsEmailVerified { get; private set; }
-    
+
     /// <summary>
     /// 密码哈希
     /// </summary>
     public string PasswordHash { get; private set; }
-    
+
+    /// <summary>
+    /// VIP等级
+    /// </summary>
+    public int VipLevel { get; private set; }
+
     /// <summary>
     /// 角色列表
     /// </summary>
     public IReadOnlyCollection<Role> Roles => _roles.AsReadOnly();
-    
+
     /// <summary>
     /// 最后登录时间
     /// </summary>
     public DateTime? LastLoginAt { get; private set; }
-    
+
     /// <summary>
     /// 用户状态
     /// </summary>
     public UserStatus Status { get; private set; }
-    
+
+    /// <summary>
+    /// 禁用原因
+    /// </summary>
+    public string DisabledReason { get; private set; }
+
     /// <summary>
     /// 创建时间
     /// </summary>
-    public DateTime CreatedAt { get; private set; }
-    
+    public DateTime CreatedAt { get; set; }
+
     /// <summary>
     /// 更新时间
     /// </summary>
-    public DateTime? UpdatedAt { get; private set; }
+    public DateTime? UpdatedAt { get; set; }
 
     /// <summary>
     /// 创建用户（供ORM使用）
     /// </summary>
-    protected User()
+    private User()
     {
         _roles = new List<Role>();
     }
-    
+
     /// <summary>
     /// 创建用户
     /// </summary>
@@ -83,24 +94,26 @@ public class User : ValidationEntity
         IsEmailVerified = false;
         Status = UserStatus.Active;
         CreatedAt = DateTime.UtcNow;
-        
+
         ValidateAndThrow("创建用户失败，请检查输入数据");
     }
 
     /// <summary>
     /// 更新用户信息
     /// </summary>
+    /// <param name="username">用户名</param>
     /// <param name="email">邮箱</param>
-    public void Update(string email)
+    public void Update(string username, string email)
     {
         if (Status != UserStatus.Active)
         {
             throw new InvalidOperationException("用户状态不是活跃状态，无法更新信息");
         }
-        
+
+        Username = username;
         Email = email;
         UpdatedAt = DateTime.UtcNow;
-        
+
         ValidateAndThrow("更新用户信息失败，请检查输入数据");
     }
 
@@ -114,12 +127,12 @@ public class User : ValidationEntity
         {
             throw new InvalidOperationException("用户状态不是活跃状态，无法更新密码");
         }
-        
+
         if (string.IsNullOrEmpty(passwordHash))
         {
             throw new ArgumentException("密码哈希不能为空", nameof(passwordHash));
         }
-        
+
         PasswordHash = passwordHash;
         UpdatedAt = DateTime.UtcNow;
     }
@@ -143,7 +156,7 @@ public class User : ValidationEntity
         {
             throw new ArgumentNullException(nameof(role));
         }
-        
+
         if (!_roles.Any(r => r.Name == role.Name))
         {
             _roles.Add(role);
@@ -171,17 +184,16 @@ public class User : ValidationEntity
     /// <param name="reason">禁用原因</param>
     public void Disable(string reason)
     {
-        if (string.IsNullOrEmpty(reason))
+        if (Status == UserStatus.Deleted)
         {
-            throw new ArgumentException("禁用原因不能为空", nameof(reason));
+            throw new InvalidOperationException("已删除的用户无法禁用");
         }
-        
+
         Status = UserStatus.Disabled;
+        DisabledReason = reason;
         UpdatedAt = DateTime.UtcNow;
-        
-        // 添加用户禁用事件
-        var userDisabledEvent = new UserDisabledEvent(Id, reason);
-        AddDomainEvent(userDisabledEvent);
+
+        AddDomainEvent(new UserStatusChangedDomainEvent(Id, Status));
     }
 
     /// <summary>
@@ -189,12 +201,28 @@ public class User : ValidationEntity
     /// </summary>
     public void Enable()
     {
+        if (Status == UserStatus.Deleted)
+        {
+            throw new InvalidOperationException("已删除的用户无法启用");
+        }
+
         Status = UserStatus.Active;
+        DisabledReason = null;
         UpdatedAt = DateTime.UtcNow;
-        
-        // 添加用户启用事件
-        var userEnabledEvent = new UserEnabledEvent(Id);
-        AddDomainEvent(userEnabledEvent);
+
+        AddDomainEvent(new UserStatusChangedDomainEvent(Id, Status));
+    }
+
+    /// <summary>
+    /// 删除用户
+    /// </summary>
+    public void Delete()
+    {
+        Status = UserStatus.Deleted;
+        DisabledReason = "用户已删除";
+        UpdatedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new UserStatusChangedDomainEvent(Id, Status));
     }
 
     /// <summary>
@@ -207,48 +235,43 @@ public class User : ValidationEntity
     }
 
     /// <summary>
-    /// 验证用户
+    /// 验证实体
     /// </summary>
     /// <returns>验证结果</returns>
     public override ValidationResult Validate()
     {
         var result = new ValidationResult();
-        
-        // 验证用户名
-        if (string.IsNullOrEmpty(Username))
-        {
+
+        if (string.IsNullOrWhiteSpace(Username))
             result.AddError(nameof(Username), "用户名不能为空");
-        }
-        else if (Username.Length < 3)
-        {
-            result.AddError(nameof(Username), "用户名不能少于3个字符");
-        }
-        else if (Username.Length > 50)
-        {
-            result.AddError(nameof(Username), "用户名不能超过50个字符");
-        }
-        else if (!Regex.IsMatch(Username, @"^[a-zA-Z0-9_-]+$"))
-        {
-            result.AddError(nameof(Username), "用户名只能包含字母、数字、下划线和连字符");
-        }
-        
-        // 验证邮箱
-        if (string.IsNullOrEmpty(Email))
-        {
-            result.AddError(nameof(Email), "邮箱不能为空");
-        }
-        else if (!Regex.IsMatch(Email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
-        {
-            result.AddError(nameof(Email), "邮箱格式不正确");
-        }
-        
-        // 验证密码哈希
-        if (string.IsNullOrEmpty(PasswordHash))
-        {
+
+        if (string.IsNullOrWhiteSpace(Email))
+            result.AddError(nameof(Email), "电子邮件不能为空");
+
+        if (string.IsNullOrWhiteSpace(PasswordHash))
             result.AddError(nameof(PasswordHash), "密码哈希不能为空");
-        }
-        
+
+        if (VipLevel < 0)
+            result.AddError(nameof(VipLevel), "VIP等级不能为负数");
+
         return result;
+    }
+
+    /// <summary>
+    /// 更新VIP等级
+    /// </summary>
+    /// <param name="level">VIP等级</param>
+    public void UpdateVipLevel(int level)
+    {
+        if (level < 0)
+        {
+            throw new ArgumentException("VIP等级不能为负数", nameof(level));
+        }
+
+        VipLevel = level;
+        UpdatedAt = DateTime.UtcNow;
+
+        AddDomainEvent(new UserVipLevelChangedDomainEvent(Id, level));
     }
 }
 
@@ -261,7 +284,7 @@ public class UserDisabledEvent : DomainEvent
     /// 用户ID
     /// </summary>
     public Guid UserId { get; }
-    
+
     /// <summary>
     /// 禁用原因
     /// </summary>
@@ -308,14 +331,14 @@ public enum UserStatus
     /// 活跃
     /// </summary>
     Active = 0,
-    
+
     /// <summary>
     /// 禁用
     /// </summary>
     Disabled = 1,
-    
+
     /// <summary>
     /// 已删除
     /// </summary>
     Deleted = 2
-} 
+}

@@ -22,10 +22,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
-using GodApi.Infrastructure.Services;
-using GodApi.Infrastructure.Services.Access;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using Application.Auth;
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
 namespace GodApi.Infrastructure.Extensions;
@@ -45,16 +43,16 @@ public static class ServiceCollectionExtensions
     {
         // 注册领域事件服务
         services.AddScoped<IDomainEventService, DomainEventService>();
-        
+
         // 自动注册领域事件处理程序
         if (assemblies != null && assemblies.Length > 0)
         {
             RegisterDomainEventHandlers(services, assemblies);
         }
-        
+
         return services;
     }
-    
+
     /// <summary>
     /// 添加领域服务
     /// </summary>
@@ -70,13 +68,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRouteService, RouteService>();
         // 注册认证服务
         services.AddScoped<GodApi.Domain.Services.Access.IAuthService, GodApi.Domain.Services.Access.AuthService>();
-        
+
         // 注册VIP服务
         services.AddScoped<IVipService, VipService>();
-        
+
         return services;
     }
-    
+
     /// <summary>
     /// 添加应用服务
     /// </summary>
@@ -88,11 +86,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContentApplicationService, ContentApplicationService>();
         // 注册各种服务
         services.AddScoped<IResourceQuotaService, ResourceQuotaService>();
+
+        // 注册用户服务
+        services.AddScoped<IUserService, UserService>();
         // 注册认证应用服务
-        services.AddScoped<GodApi.Application.Auth.IAuthApplicationService, GodApi.Application.Auth.AuthApplicationService>();
+        services.AddScoped<IAuthApplicationService, AuthApplicationService>();
         return services;
     }
-    
+
     /// <summary>
     /// 添加数据库服务
     /// </summary>
@@ -104,25 +105,25 @@ public static class ServiceCollectionExtensions
         // 获取数据库提供程序配置
         var dbConfig = new DbProviderConfiguration();
         configuration.GetSection("Database").Bind(dbConfig);
-        
+
         // 获取连接字符串
         var connectionString = configuration.GetConnectionString(dbConfig.ConnectionStringName);
         if (string.IsNullOrEmpty(connectionString))
         {
             throw new InvalidOperationException($"未找到名为 {dbConfig.ConnectionStringName} 的连接字符串");
         }
-        
+
         dbConfig.ConnectionString = connectionString;
-        
+
         // 注册DbContext
         services.AddDbContext<GodApiDbContext>((serviceProvider, options) =>
         {
             ConfigureDbContext(options, dbConfig, serviceProvider);
         });
-        
+
         return services;
     }
-    
+
     /// <summary>
     /// 配置数据库上下文
     /// </summary>
@@ -172,7 +173,7 @@ public static class ServiceCollectionExtensions
                 throw new NotSupportedException($"不支持的数据库提供程序类型：{dbConfig.ProviderType}");
         }
     }
-    
+
     /// <summary>
     /// 配置SQLite数据库
     /// </summary>
@@ -195,7 +196,7 @@ public static class ServiceCollectionExtensions
                 }
             });
     }
-    
+
     /// <summary>
     /// 配置SQL Server数据库
     /// </summary>
@@ -224,7 +225,7 @@ public static class ServiceCollectionExtensions
                     errorNumbersToAdd: null);
             });
     }
-    
+
     /// <summary>
     /// 配置PostgreSQL数据库
     /// </summary>
@@ -253,7 +254,7 @@ public static class ServiceCollectionExtensions
                     errorCodesToAdd: null);
             });
     }
-    
+
     /// <summary>
     /// 配置MySQL数据库
     /// </summary>
@@ -261,7 +262,7 @@ public static class ServiceCollectionExtensions
     {
         // MySQL支持暂未实现，由于版本兼容性问题
         throw new NotSupportedException("由于版本兼容性问题，MySQL数据库提供程序暂不支持");
-        
+
         /*
         var serverVersion = ServerVersion.Parse(dbConfig.MySqlServerVersion);
         
@@ -290,7 +291,7 @@ public static class ServiceCollectionExtensions
             });
         */
     }
-    
+
     /// <summary>
     /// 配置内存数据库
     /// </summary>
@@ -299,7 +300,7 @@ public static class ServiceCollectionExtensions
         // 使用内存数据库，主要用于测试
         options.UseInMemoryDatabase(dbConfig.ConnectionString ?? "GodApi");
     }
-    
+
     /// <summary>
     /// 添加仓储服务
     /// </summary>
@@ -309,25 +310,25 @@ public static class ServiceCollectionExtensions
     {
         // 注册工作单元
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-        
+
         // 注册通用仓储
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
-        
+
         // 注册特定仓储
         services.AddScoped<IContentRepository, ContentRepository>();
-        
+
         // 添加内容仓储
         services.AddScoped<IContentRepository, ContentRepository>();
 
         // 添加用户仓储
         services.AddScoped<IUserRepository, UserRepository>();
-        
+
         // 添加VIP订阅仓储
         services.AddScoped<IVipSubscriptionRepository, VipSubscriptionRepository>();
-        
+
         return services;
     }
-    
+
     /// <summary>
     /// 添加CQRS服务
     /// </summary>
@@ -339,16 +340,16 @@ public static class ServiceCollectionExtensions
         // 注册命令和查询分发器
         services.AddScoped<ICommandDispatcher, CommandDispatcher>();
         services.AddScoped<IQueryDispatcher, QueryDispatcher>();
-        
+
         // 自动注册命令和查询处理程序
         if (assemblies != null && assemblies.Length > 0)
         {
             RegisterCommandAndQueryHandlers(services, assemblies);
         }
-        
+
         return services;
     }
-    
+
     /// <summary>
     /// 添加缓存服务
     /// </summary>
@@ -359,10 +360,10 @@ public static class ServiceCollectionExtensions
         // 注册内存缓存服务
         services.AddMemoryCache();
         services.AddScoped<ICacheService, MemoryCacheService>();
-        
+
         return services;
     }
-    
+
     /// <summary>
     /// 注册领域事件处理程序
     /// </summary>
@@ -372,7 +373,7 @@ public static class ServiceCollectionExtensions
         var handlerTypes = assemblies
             .SelectMany(a => a.GetTypes())
             .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i => 
+            .Where(t => t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>)));
 
         foreach (var handlerType in handlerTypes)
@@ -388,7 +389,7 @@ public static class ServiceCollectionExtensions
             }
         }
     }
-    
+
     /// <summary>
     /// 注册命令和查询处理程序
     /// </summary>
@@ -396,11 +397,11 @@ public static class ServiceCollectionExtensions
     {
         // 注册命令处理程序
         RegisterCommandHandlers(services, assemblies);
-        
+
         // 注册查询处理程序
         RegisterQueryHandlers(services, assemblies);
     }
-    
+
     /// <summary>
     /// 注册命令处理程序
     /// </summary>
@@ -410,7 +411,7 @@ public static class ServiceCollectionExtensions
         var commandHandlerTypes = assemblies
             .SelectMany(a => a.GetTypes())
             .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i => 
+            .Where(t => t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<>)));
 
         foreach (var handlerType in commandHandlerTypes)
@@ -423,12 +424,12 @@ public static class ServiceCollectionExtensions
                 services.AddScoped(handlerInterface, handlerType);
             }
         }
-        
+
         // 查找所有带返回值的命令处理程序
         var commandWithResultHandlerTypes = assemblies
             .SelectMany(a => a.GetTypes())
             .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i => 
+            .Where(t => t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)));
 
         foreach (var handlerType in commandWithResultHandlerTypes)
@@ -442,7 +443,7 @@ public static class ServiceCollectionExtensions
             }
         }
     }
-    
+
     /// <summary>
     /// 注册查询处理程序
     /// </summary>
@@ -452,7 +453,7 @@ public static class ServiceCollectionExtensions
         var queryHandlerTypes = assemblies
             .SelectMany(a => a.GetTypes())
             .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i => 
+            .Where(t => t.GetInterfaces().Any(i =>
                 i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>)));
 
         foreach (var handlerType in queryHandlerTypes)
@@ -466,4 +467,4 @@ public static class ServiceCollectionExtensions
             }
         }
     }
-} 
+}

@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using GodApi.Domain.Models.Access;
 
 namespace GodApi.Domain.Services.Access;
@@ -7,6 +10,13 @@ namespace GodApi.Domain.Services.Access;
 /// </summary>
 public interface IVipService:IDomainService
 {
+    /// <summary>
+    /// 根据ID获取VIP订阅
+    /// </summary>
+    /// <param name="id">订阅ID</param>
+    /// <returns>VIP订阅</returns>
+    Task<VipSubscription> GetByIdAsync(Guid id);
+    
     /// <summary>
     /// 创建VIP订阅
     /// </summary>

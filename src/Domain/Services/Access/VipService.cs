@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using GodApi.Domain.Models.Access;
 using GodApi.Domain.Repositories;
 using Microsoft.Extensions.Logging;
@@ -22,6 +25,25 @@ public class VipService: DomainServiceBase, IVipService
     {
         _subscriptionRepository = subscriptionRepository ?? throw new ArgumentNullException(nameof(subscriptionRepository));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+    
+    /// <summary>
+    /// 根据ID获取VIP订阅
+    /// </summary>
+    /// <param name="id">订阅ID</param>
+    /// <returns>VIP订阅</returns>
+    public async Task<VipSubscription> GetByIdAsync(Guid id)
+    {
+        _logger.LogInformation("获取VIP订阅: SubscriptionId={SubscriptionId}", id);
+        
+        var subscription = await _subscriptionRepository.GetByIdAsync(id);
+        
+        if (subscription == null)
+        {
+            _logger.LogWarning("找不到VIP订阅: SubscriptionId={SubscriptionId}", id);
+        }
+        
+        return subscription;
     }
     
     /// <summary>

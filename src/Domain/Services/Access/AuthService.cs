@@ -18,7 +18,7 @@ public class AuthService : DomainServiceBase, IAuthService
 {
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
-    
+
     /// <summary>
     /// 构造函数
     /// </summary>
@@ -26,9 +26,9 @@ public class AuthService : DomainServiceBase, IAuthService
     /// <param name="unitOfWork">工作单元</param>
     /// <param name="domainEventService">领域事件服务</param>
     public AuthService(
-        IUserRepository userRepository, 
+        IUserRepository userRepository,
         IUnitOfWork unitOfWork,
-        IDomainEventService domainEventService) 
+        IDomainEventService domainEventService)
         : base(domainEventService)
     {
         _userRepository = userRepository;
@@ -49,21 +49,21 @@ public class AuthService : DomainServiceBase, IAuthService
         {
             return null;
         }
-        
+
         if (user.Status != UserStatus.Active)
         {
             return null;
         }
-        
+
         if (!VerifyPassword(password, user.PasswordHash))
         {
             return null;
         }
-        
+
         // 记录登录
         user.RecordLogin();
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-        
+
         return user;
     }
 
@@ -141,18 +141,18 @@ public class AuthService : DomainServiceBase, IAuthService
         {
             throw new InvalidOperationException($"用户名 {username} 已存在");
         }
-        
+
         if (await _userRepository.ExistsByEmailAsync(email, cancellationToken))
         {
             throw new InvalidOperationException($"邮箱 {email} 已被注册");
         }
-        
+
         // 生成密码哈希
         string passwordHash = HashPassword(password);
-        
+
         // 创建用户
         var user = new User(username, email, passwordHash);
-        
+
         // 分配角色（如果有）
         if (roles != null && roles.Any())
         {
@@ -160,11 +160,11 @@ public class AuthService : DomainServiceBase, IAuthService
             // 实际应用中可能需要注入角色仓储
             // 为了简化，这里略过
         }
-        
+
         // 保存用户
         await _userRepository.AddAsync(user, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-        
+
         return user;
     }
 
@@ -180,6 +180,17 @@ public class AuthService : DomainServiceBase, IAuthService
     }
 
     /// <summary>
+    /// 根据用户ID获取用户
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>用户</returns>
+    public async Task<User> GetUserByIdAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await _userRepository.GetByIdAsync(userId, cancellationToken);
+    }
+
+    /// <summary>
     /// 用户是否拥有权限
     /// </summary>
     /// <param name="user">用户</param>
@@ -191,7 +202,7 @@ public class AuthService : DomainServiceBase, IAuthService
         {
             return false;
         }
-        
+
         return user.Roles.Any(role => role.HasPermission(permission));
     }
-} 
+}

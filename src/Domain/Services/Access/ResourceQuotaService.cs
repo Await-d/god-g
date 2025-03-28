@@ -1,14 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using GodApi.Domain.Events.Access;
 using GodApi.Domain.Models.Access;
 using GodApi.Domain.Repositories;
-using GodApi.Domain.Services;
-using GodApi.Domain.Services.Access;
 using Microsoft.Extensions.Logging;
 
-namespace GodApi.Infrastructure.Services.Access
+namespace GodApi.Domain.Services.Access
 {
     /// <summary>
     /// 资源配额服务实现
@@ -30,7 +25,7 @@ namespace GodApi.Infrastructure.Services.Access
             ICustomRouteRepository customRouteRepository,
             IMediaFileRepository mediaFileRepository,
             IDomainEventService domainEventService,
-            ILogger<ResourceQuotaService> logger) 
+            ILogger<ResourceQuotaService> logger)
             : base(domainEventService)
         {
             _resourceUsageRepository = resourceUsageRepository ?? throw new ArgumentNullException(nameof(resourceUsageRepository));
@@ -119,24 +114,24 @@ namespace GodApi.Infrastructure.Services.Access
                 usage = await _resourceUsageRepository.IncrementCustomRouteCountAsync(userId, count);
 
                 var quotaInformation = await GetQuotaInformationAsync(userId);
-                
+
                 // 检查是否接近配额限制
                 if (quotaInformation.CustomRouteUsagePercentage >= 80)
                 {
                     // 发布接近配额限制事件
                     PublishDomainEvent(new CustomRouteQuotaNearLimitEvent(
-                        userId, 
-                        quotaInformation.CustomRouteUsed, 
+                        userId,
+                        quotaInformation.CustomRouteUsed,
                         quotaInformation.CustomRouteQuota));
                 }
-                
+
                 // 检查是否已达到配额限制
                 if (quotaInformation.CustomRouteUsagePercentage >= 100)
                 {
                     // 发布配额已用尽事件
                     PublishDomainEvent(new CustomRouteQuotaExceededEvent(
-                        userId, 
-                        quotaInformation.CustomRouteUsed, 
+                        userId,
+                        quotaInformation.CustomRouteUsed,
                         quotaInformation.CustomRouteQuota));
                 }
 
@@ -164,24 +159,24 @@ namespace GodApi.Infrastructure.Services.Access
                 usage = await _resourceUsageRepository.IncrementMediaStorageUsageAsync(userId, sizeInMB);
 
                 var quotaInformation = await GetQuotaInformationAsync(userId);
-                
+
                 // 检查是否接近配额限制
                 if (quotaInformation.MediaStorageUsagePercentage >= 80)
                 {
                     // 发布接近配额限制事件
                     PublishDomainEvent(new MediaStorageQuotaNearLimitEvent(
-                        userId, 
-                        quotaInformation.MediaStorageUsed, 
+                        userId,
+                        quotaInformation.MediaStorageUsed,
                         quotaInformation.MediaStorageQuota));
                 }
-                
+
                 // 检查是否已达到配额限制
                 if (quotaInformation.MediaStorageUsagePercentage >= 100)
                 {
                     // 发布配额已用尽事件
                     PublishDomainEvent(new MediaStorageQuotaExceededEvent(
-                        userId, 
-                        quotaInformation.MediaStorageUsed, 
+                        userId,
+                        quotaInformation.MediaStorageUsed,
                         quotaInformation.MediaStorageQuota));
                 }
 
@@ -355,49 +350,49 @@ namespace GodApi.Infrastructure.Services.Access
                     try
                     {
                         var usage = await _resourceUsageRepository.GetByUserIdAsync(userId);
-                        
+
                         // 检查上次警告时间，避免频繁警告
                         if (usage.LastWarningDate == null || (DateTime.UtcNow - usage.LastWarningDate.Value).TotalDays >= 1)
                         {
                             if (quotaType == "CustomRoute")
                             {
                                 var quotaInfo = await GetQuotaInformationAsync(userId);
-                                
+
                                 // 发布接近配额限制事件
                                 PublishDomainEvent(new CustomRouteQuotaNearLimitEvent(
-                                    userId, 
-                                    quotaInfo.CustomRouteUsed, 
+                                    userId,
+                                    quotaInfo.CustomRouteUsed,
                                     quotaInfo.CustomRouteQuota));
-                                
+
                                 if (usagePercentage >= 100)
                                 {
                                     // 发布配额已用尽事件
                                     PublishDomainEvent(new CustomRouteQuotaExceededEvent(
-                                        userId, 
-                                        quotaInfo.CustomRouteUsed, 
+                                        userId,
+                                        quotaInfo.CustomRouteUsed,
                                         quotaInfo.CustomRouteQuota));
                                 }
                             }
                             else if (quotaType == "MediaStorage")
                             {
                                 var quotaInfo = await GetQuotaInformationAsync(userId);
-                                
+
                                 // 发布接近配额限制事件
                                 PublishDomainEvent(new MediaStorageQuotaNearLimitEvent(
-                                    userId, 
-                                    quotaInfo.MediaStorageUsed, 
+                                    userId,
+                                    quotaInfo.MediaStorageUsed,
                                     quotaInfo.MediaStorageQuota));
-                                
+
                                 if (usagePercentage >= 100)
                                 {
                                     // 发布配额已用尽事件
                                     PublishDomainEvent(new MediaStorageQuotaExceededEvent(
-                                        userId, 
-                                        quotaInfo.MediaStorageUsed, 
+                                        userId,
+                                        quotaInfo.MediaStorageUsed,
                                         quotaInfo.MediaStorageQuota));
                                 }
                             }
-                            
+
                             usage.UpdateLastWarningDate();
                             await _resourceUsageRepository.UpdateAsync(usage);
                             notificationsCount++;
@@ -425,7 +420,7 @@ namespace GodApi.Infrastructure.Services.Access
             {
                 // 确保资源使用情况记录存在
                 await EnsureUserResourceUsageExistsAsync(userId);
-                
+
                 // 这里不需要特别的逻辑，因为配额是在GetQuotaInformationAsync中根据订阅动态计算的
                 // 只需要确保资源使用记录存在，并返回成功
                 return true;
@@ -437,4 +432,4 @@ namespace GodApi.Infrastructure.Services.Access
             }
         }
     }
-} 
+}
