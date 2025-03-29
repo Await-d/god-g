@@ -82,6 +82,8 @@ builder.Services.AddCqrs(
 // 添加Application层服务
 builder.Services.AddApplication();
 
+builder.Services.RegisterApplicationServices();
+
 // 添加应用服务
 builder.Services.AddApplicationServices();
 
@@ -106,6 +108,9 @@ app.UseStaticFiles();
 
 // 添加路由中间件
 app.UseRouting();
+
+// 添加免费路由使用中间件
+app.UseFreeRouteUsage();
 
 // 初始化数据库（自动执行迁移）
 app.InitializeDatabase();

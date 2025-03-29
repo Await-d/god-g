@@ -166,6 +166,15 @@ public class RouteTemplate : ValidationEntity
     }
 
     /// <summary>
+    /// 清空所有参数
+    /// </summary>
+    public void ClearParameters()
+    {
+        _parameters.Clear();
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// 验证实体
     /// </summary>
     public override ValidationResult Validate()

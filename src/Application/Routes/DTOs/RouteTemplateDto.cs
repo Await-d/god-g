@@ -57,4 +57,9 @@ public class RouteTemplateDto
     /// 创建日期
     /// </summary>
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// 更新日期
+    /// </summary>
+    public DateTime? UpdatedAt { get; set; }
 }

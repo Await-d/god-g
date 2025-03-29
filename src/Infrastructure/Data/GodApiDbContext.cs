@@ -7,6 +7,7 @@ using GodApi.Infrastructure.Data.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using GodApi.Domain.Models.Analytics;
+using GodApi.Domain.Models.Route;
 
 namespace GodApi.Infrastructure.Data;
 
@@ -51,6 +52,36 @@ public class GodApiDbContext : DbContext
     /// 系统指标
     /// </summary>
     public DbSet<SystemMetric> SystemMetrics { get; set; }
+
+    /// <summary>
+    /// 免费路由信息
+    /// </summary>
+    public DbSet<FreeRouteInfo> FreeRouteInfos { get; set; }
+
+    /// <summary>
+    /// 免费路由配额
+    /// </summary>
+    public DbSet<FreeRouteQuota> FreeRouteQuotas { get; set; }
+
+    /// <summary>
+    /// 免费路由IP白名单
+    /// </summary>
+    public DbSet<FreeRouteIpWhitelist> FreeRouteIpWhitelists { get; set; }
+
+    /// <summary>
+    /// 免费路由使用记录
+    /// </summary>
+    public DbSet<FreeRouteUsage> FreeRouteUsages { get; set; }
+
+    /// <summary>
+    /// 路由模板
+    /// </summary>
+    public DbSet<RouteTemplate> RouteTemplates { get; set; }
+
+    /// <summary>
+    /// 路由审核记录
+    /// </summary>
+    public DbSet<RouteReview> RouteReviews { get; set; }
 
     /// <summary>
     /// 初始化数据库上下文

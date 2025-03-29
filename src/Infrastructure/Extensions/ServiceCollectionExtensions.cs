@@ -74,6 +74,15 @@ public static class ServiceCollectionExtensions
         // 注册VIP服务
         services.AddScoped<IVipService, VipService>();
 
+        // 添加免费路由服务
+        services.AddScoped<IFreeRouteService, FreeRouteService>();
+
+        // 注册资源配额服务
+        services.AddScoped<GodApi.Domain.Services.IResourceQuotaService, GodApi.Domain.Services.ResourceQuotaService>();
+
+        // 注册路由模板服务
+        services.AddScoped<GodApi.Application.Routes.Interfaces.IRouteTemplateService, GodApi.Application.Routes.Services.RouteTemplateService>();
+
         return services;
     }
 
@@ -82,7 +91,7 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">服务集合</param>
     /// <returns>服务集合</returns>
-    public static IServiceCollection AddApplicationServices(this IServiceCollection services)
+    public static IServiceCollection RegisterApplicationServices(this IServiceCollection services)
     {
         // 注册各个应用服务
         services.AddScoped<IContentApplicationService, ContentApplicationService>();
@@ -304,7 +313,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// 注册仓储
+    /// 添加仓储
     /// </summary>
     /// <param name="services">服务集合</param>
     /// <returns>服务集合</returns>
@@ -339,6 +348,15 @@ public static class ServiceCollectionExtensions
 
         // 注册媒体分类仓储
         services.AddScoped<IMediaCategoryRepository, GodApi.Infrastructure.Data.Repositories.MediaCategoryRepository>();
+
+        // 注册路由模板仓储
+        services.AddScoped<IRouteTemplateRepository, RouteTemplateRepository>();
+
+        // 注册免费路由仓储
+        services.AddScoped<IFreeRouteRepository, FreeRouteRepository>();
+
+        // 注册路由审核仓储
+        services.AddScoped<IRouteReviewRepository, RouteReviewRepository>();
 
         return services;
     }

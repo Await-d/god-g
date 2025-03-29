@@ -75,6 +75,16 @@ public class CustomRoute : ValidationEntity
     public bool IsApproved => ReviewStatus == RouteReviewStatus.Approved;
 
     /// <summary>
+    /// 是否为免费路由
+    /// </summary>
+    public bool IsFreeRoute { get; private set; }
+
+    /// <summary>
+    /// 免费路由信息ID
+    /// </summary>
+    public Guid? FreeRouteInfoId { get; private set; }
+
+    /// <summary>
     /// 创建日期
     /// </summary>
     public DateTime CreatedAt { get; private set; }
@@ -384,5 +394,31 @@ public class CustomRoute : ValidationEntity
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// 设置为免费路由
+    /// </summary>
+    /// <param name="freeRouteInfoId">免费路由信息ID</param>
+    public void SetAsFreeRoute(Guid freeRouteInfoId)
+    {
+        if (freeRouteInfoId == Guid.Empty)
+        {
+            throw new ArgumentException("免费路由信息ID不能为空", nameof(freeRouteInfoId));
+        }
+
+        IsFreeRoute = true;
+        FreeRouteInfoId = freeRouteInfoId;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// 取消免费路由
+    /// </summary>
+    public void CancelFreeRoute()
+    {
+        IsFreeRoute = false;
+        FreeRouteInfoId = null;
+        UpdatedAt = DateTime.UtcNow;
     }
 }
