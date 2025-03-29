@@ -1,7 +1,7 @@
 using GodApi.Api.Models.Requests.Auth;
-using GodApi.Api.Results;
 using Application.Auth;
 using Application.Auth.Dtos;
+using GodApi.Api.Models.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

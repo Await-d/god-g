@@ -87,7 +87,6 @@ public class ApiResult
     /// 详细信息
     /// </summary>
     public object? Details { get; set; }
-    
     /// <summary>
     /// 创建成功结果
     /// </summary>

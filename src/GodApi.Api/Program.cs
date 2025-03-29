@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using GodApi.Api.Extensions;
+using GodApi.Api.BackgroundServices;
+using GodApi.Application;
+using GodApi.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,6 +47,15 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("RequireUserRole", policy => policy.RequireRole("User"));
 });
 
+// 添加数据库服务
+builder.Services.AddDatabase(builder.Configuration);
+
+// 添加仓储服务
+builder.Services.AddRepositories();
+
+// 添加基础设施服务
+builder.Services.AddInfrastructure(builder.Configuration);
+
 // 添加领域事件服务
 builder.Services.AddDomainEvents(
     typeof(GodApi.Domain.Class1).Assembly,  // 领域层程序集
@@ -53,12 +65,6 @@ builder.Services.AddDomainEvents(
 
 // 添加领域服务
 builder.Services.AddDomainServices();
-
-// 添加数据库服务
-builder.Services.AddDatabase(builder.Configuration);
-
-// 添加仓储服务
-builder.Services.AddRepositories();
 
 // 添加缓存服务
 builder.Services.AddCacheServices();
@@ -73,8 +79,14 @@ builder.Services.AddCqrs(
     typeof(GodApi.Infrastructure.Class1).Assembly  // 基础设施层程序集
 );
 
+// 添加Application层服务
+builder.Services.AddApplication();
+
 // 添加应用服务
 builder.Services.AddApplicationServices();
+
+// 注册后台服务
+builder.Services.AddHostedService<SystemMetricsCollectorService>();
 
 var app = builder.Build();
 

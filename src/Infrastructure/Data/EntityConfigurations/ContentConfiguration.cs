@@ -19,35 +19,34 @@ public class ContentConfiguration : IEntityTypeConfiguration<Content>
     {
         // 表名
         builder.ToTable("Contents");
-        
+
         // 主键
         builder.HasKey(c => c.Id);
-        
+
         // 属性配置
         builder.Property(c => c.Title)
             .IsRequired()
             .HasMaxLength(200);
-        
+
         builder.Property(c => c.Body)
-            .IsRequired()
-            .HasColumnType("nvarchar(max)");
-        
+            .IsRequired();
+
         builder.Property(c => c.AuthorId)
             .IsRequired();
-        
+
         builder.Property(c => c.Status)
             .IsRequired()
             .HasConversion<string>();
-        
+
         builder.Property(c => c.CreatedAt)
             .IsRequired();
-        
+
         // 标签存储为JSON
         builder.Property(c => c.Tags)
             .HasConversion(
                 v => string.Join(',', v),
-                v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList())
-            .HasColumnType("nvarchar(max)");
+                v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList());
+
         // 忽略不映射的属性
         builder.Ignore(p => p.DomainEvents);
         // 索引
@@ -56,4 +55,4 @@ public class ContentConfiguration : IEntityTypeConfiguration<Content>
         builder.HasIndex(c => c.Status);
         builder.HasIndex(c => c.PublishDate);
     }
-} 
+}

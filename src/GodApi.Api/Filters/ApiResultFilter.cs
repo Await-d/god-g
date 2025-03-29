@@ -1,7 +1,7 @@
-using GodApi.Api.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using System.Net;
+using GodApi.Api.Models.Responses;
 
 namespace GodApi.Api.Filters
 {
@@ -40,8 +40,8 @@ namespace GodApi.Api.Filters
                 }
 
                 // 创建包含验证错误的ApiResult
-                var result = ApiResult.CreateFail("请求参数验证失败", "VALIDATION_ERROR");
-                result.Error.ValidationErrors = errors;
+                var result = ApiResult.CreateFail("请求参数验证失败");
+                result.Details= errors;
 
                 // 设置响应结果
                 context.Result = new BadRequestObjectResult(result);
@@ -106,7 +106,7 @@ namespace GodApi.Api.Filters
                 // 错误状态码
                 else
                 {
-                    context.Result = new ObjectResult(ApiResult.CreateFail("请求处理失败", $"HTTP_{statusCode}"))
+                    context.Result = new ObjectResult(ApiResult.CreateFail("请求处理失败", statusCode))
                     {
                         StatusCode = statusCode
                     };
@@ -128,7 +128,7 @@ namespace GodApi.Api.Filters
                 // 错误状态码
                 else
                 {
-                    context.Result = new ObjectResult(ApiResult.CreateFail("请求处理失败", $"HTTP_{statusCode}"))
+                    context.Result = new ObjectResult(ApiResult.CreateFail("请求处理失败", statusCode))
                     {
                         StatusCode = statusCode
                     };

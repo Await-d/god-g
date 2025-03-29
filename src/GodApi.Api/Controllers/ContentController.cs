@@ -8,7 +8,11 @@ using GodApi.Application.Content.Commands.CreateContent;
 using GodApi.Application.Content.Commands.UpdateContent;
 using GodApi.Application.Content.Queries.GetContent;
 using GodApi.Application.Content.Queries.GetContent.Models;
+using GodApi.Application.Content.DTOs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using System.Threading;
+using System.Linq;
 
 namespace GodApi.Api.Controllers;
 
@@ -72,11 +76,11 @@ public class ContentController : ControllerBase
     public async Task<ApiResult<Guid>> CreateContent([FromBody] CreateContentRequestVo request)
     {
         var result = await _contentService.CreateContentAsync(
-            request.Title, 
-            request.Content, 
-            request.AuthorId, 
+            request.Title,
+            request.Content,
+            request.AuthorId,
             request.Tags);
-        
+
         return ApiResult<Guid>.CreateSuccess(result, "内容创建成功");
     }
 
@@ -94,7 +98,7 @@ public class ContentController : ControllerBase
             request.Title,
             request.Content,
             request.Tags);
-            
+
         return ApiResult.CreateSuccess("内容更新成功");
     }
 
@@ -122,6 +126,94 @@ public class ContentController : ControllerBase
     {
         await _contentService.WithdrawContentAsync(id, request.Reason);
         return ApiResult.CreateSuccess("内容已撤回");
+    }
+
+    /// <summary>
+    /// 随机获取一个内容
+    /// </summary>
+    /// <param name="request">请求参数</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>随机内容</returns>
+    [HttpPost("random")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ContentDto>> GetRandomContentAsync(
+        [FromBody] RandomContentRequestVo request,
+        CancellationToken cancellationToken)
+    {
+        var filter = request.Filter?.ToDto();
+        var content = await _contentService.GetRandomContentAsync(
+            filter, request.ExcludedIds, cancellationToken);
+
+        if (content == null)
+        {
+            return NotFound("没有找到符合条件的内容");
+        }
+
+        return Ok(content);
+    }
+
+    /// <summary>
+    /// 加权随机获取一个内容
+    /// </summary>
+    /// <param name="request">请求参数</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>随机内容</returns>
+    [HttpPost("random/weighted")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ContentDto>> GetWeightedRandomContentAsync(
+        [FromBody] WeightedRandomContentRequestVo request,
+        CancellationToken cancellationToken)
+    {
+        var filter = request.Filter?.ToDto();
+        var content = await _contentService.GetWeightedRandomContentAsync(
+            request.WeightStrategy, filter, request.ExcludedIds, cancellationToken);
+
+        if (content == null)
+        {
+            return NotFound("没有找到符合条件的内容");
+        }
+
+        return Ok(content);
+    }
+
+    /// <summary>
+    /// 随机获取多个内容
+    /// </summary>
+    /// <param name="request">请求参数</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>随机内容列表</returns>
+    [HttpPost("random/multiple")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<ContentDto>>> GetRandomContentsAsync(
+        [FromBody] MultipleRandomContentRequestVo request,
+        CancellationToken cancellationToken)
+    {
+        var filter = request.Filter?.ToDto();
+        var contents = await _contentService.GetRandomContentsAsync(
+            request.Count, filter, request.ExcludedIds, request.EnsureDistinct, cancellationToken);
+
+        return Ok(contents);
+    }
+
+    /// <summary>
+    /// 加权随机获取多个内容
+    /// </summary>
+    /// <param name="request">请求参数</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>随机内容列表</returns>
+    [HttpPost("random/multiple/weighted")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<ContentDto>>> GetWeightedRandomContentsAsync(
+        [FromBody] MultipleWeightedRandomContentRequestVo request,
+        CancellationToken cancellationToken)
+    {
+        var filter = request.Filter?.ToDto();
+        var contents = await _contentService.GetWeightedRandomContentsAsync(
+            request.Count, request.WeightStrategy, filter, request.ExcludedIds, request.EnsureDistinct, cancellationToken);
+
+        return Ok(contents);
     }
 }
 

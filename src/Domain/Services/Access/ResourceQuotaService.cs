@@ -428,7 +428,22 @@ namespace GodApi.Domain.Services.Access
             catch (Exception ex)
             {
                 _logger.LogError(ex, "检查并升级用户配额失败。用户ID: {UserId}", userId);
-                return false;
+                throw;
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<long> GetMediaStorageQuotaAsync(Guid userId)
+        {
+            try
+            {
+                var quotaInfo = await GetQuotaInformationAsync(userId);
+                return quotaInfo.MediaStorageQuota;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "获取用户媒体存储配额失败。用户ID: {UserId}", userId);
+                throw;
             }
         }
     }

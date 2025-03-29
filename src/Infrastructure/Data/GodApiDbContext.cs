@@ -6,6 +6,7 @@ using GodApi.Domain.Models.Technical;
 using GodApi.Infrastructure.Data.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using GodApi.Domain.Models.Analytics;
 
 namespace GodApi.Infrastructure.Data;
 
@@ -15,32 +16,42 @@ namespace GodApi.Infrastructure.Data;
 public class GodApiDbContext : DbContext
 {
     private readonly ILoggerFactory _loggerFactory;
-    
+
     /// <summary>
     /// 用户
     /// </summary>
     public DbSet<User> Users { get; set; }
-    
+
     /// <summary>
     /// 角色
     /// </summary>
     public DbSet<Role> Roles { get; set; }
-    
+
     /// <summary>
     /// 权限
     /// </summary>
     public DbSet<Permission> Permissions { get; set; }
-    
+
     /// <summary>
     /// 内容
     /// </summary>
     public DbSet<Content> Contents { get; set; }
-    
+
     /// <summary>
     /// VIP订阅
     /// </summary>
     public DbSet<VipSubscription> VipSubscriptions { get; set; }
-    
+
+    /// <summary>
+    /// API访问日志
+    /// </summary>
+    public DbSet<ApiAccessLog> ApiAccessLogs { get; set; }
+
+    /// <summary>
+    /// 系统指标
+    /// </summary>
+    public DbSet<SystemMetric> SystemMetrics { get; set; }
+
     /// <summary>
     /// 初始化数据库上下文
     /// </summary>
@@ -51,7 +62,7 @@ public class GodApiDbContext : DbContext
     {
         _loggerFactory = loggerFactory;
     }
-    
+
     /// <summary>
     /// 配置模型
     /// </summary>
@@ -59,14 +70,79 @@ public class GodApiDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        
-        // 应用所有实体配置
-        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
-        
+
+        // 检测当前使用的数据库提供程序
+        var isSqlServer = Database.IsSqlServer();
+
+        // 应用所有实体配置，但可能需要手动定义一些实体配置
+        // 因为SQLite不支持SQL Server的一些特定类型
+        if (!isSqlServer)
+        {
+            // 对于可能使用SQL Server特有类型的实体，我们在这里手动配置
+            ConfigureEntitiesForSQLite(modelBuilder);
+        }
+        else
+        {
+            // 应用所有实体配置
+            modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        }
+
         // 应用软删除过滤器
         ApplySoftDeleteQueryFilter(modelBuilder);
+
+        // 分析模块实体配置
+        modelBuilder.Entity<ApiAccessLog>(entity =>
+        {
+            entity.ToTable("ApiAccessLogs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RoutePath).IsRequired().HasMaxLength(255);
+            entity.Property(e => e.HttpMethod).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.IpAddress).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.UserAgent).HasMaxLength(500);
+            entity.Property(e => e.Country).HasMaxLength(50);
+            entity.Property(e => e.City).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<SystemMetric>(entity =>
+        {
+            entity.ToTable("SystemMetrics");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Value).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Unit).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.Category).IsRequired().HasMaxLength(50);
+
+            // 创建复合索引以加快查询
+            entity.HasIndex(e => new { e.Name, e.Timestamp });
+            entity.HasIndex(e => e.Category);
+        });
     }
-    
+
+    /// <summary>
+    /// 为SQLite配置实体，避免使用不兼容的类型
+    /// </summary>
+    /// <param name="modelBuilder">模型构建器</param>
+    private void ConfigureEntitiesForSQLite(ModelBuilder modelBuilder)
+    {
+        // 配置内容实体
+        modelBuilder.Entity<GodApi.Domain.Models.Content.Content>(entity =>
+        {
+            entity.ToTable("Contents");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Body).IsRequired(); // 不指定类型，让EF Core自动映射为SQLite兼容类型
+            entity.Property(e => e.Tags).IsRequired(); // 不指定类型，让EF Core自动映射为SQLite兼容类型
+
+            // 创建索引
+            entity.HasIndex(e => e.Title);
+            entity.HasIndex(e => e.AuthorId);
+            entity.HasIndex(e => e.PublishDate);
+            entity.HasIndex(e => e.Status);
+        });
+
+        // 配置其他使用SQL Server特有类型的实体...
+    }
+
     /// <summary>
     /// 保存更改
     /// </summary>
@@ -76,7 +152,7 @@ public class GodApiDbContext : DbContext
         UpdateAuditableEntities();
         return base.SaveChanges();
     }
-    
+
     /// <summary>
     /// 异步保存更改
     /// </summary>
@@ -87,14 +163,14 @@ public class GodApiDbContext : DbContext
         UpdateAuditableEntities();
         return base.SaveChangesAsync(cancellationToken);
     }
-    
+
     /// <summary>
     /// 更新可审计实体
     /// </summary>
     private void UpdateAuditableEntities()
     {
         var now = DateTime.UtcNow;
-        
+
         foreach (var entry in ChangeTracker.Entries<Entity>())
         {
             if (entry.State == EntityState.Added)
@@ -115,7 +191,7 @@ public class GodApiDbContext : DbContext
             }
         }
     }
-    
+
     /// <summary>
     /// 应用软删除查询过滤器
     /// </summary>
@@ -131,9 +207,9 @@ public class GodApiDbContext : DbContext
                 var property = Expression.Property(parameter, nameof(ISoftDeleteEntity.IsDeleted));
                 var condition = Expression.Equal(property, Expression.Constant(false));
                 var lambda = Expression.Lambda(condition, parameter);
-                
+
                 modelBuilder.Entity(entityType.ClrType).HasQueryFilter(lambda);
             }
         }
     }
-} 
+}

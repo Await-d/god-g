@@ -19,7 +19,7 @@ public interface IAnalyticsService : IDomainService
     /// <param name="timestamp">时间戳</param>
     /// <param name="cancellationToken">取消令牌</param>
     Task TrackActivityAsync(Guid userId, string activityType, IDictionary<string, object> data, DateTime timestamp, CancellationToken cancellationToken = default);
-    
+
     /// <summary>
     /// 获取指定时间范围内的活动统计
     /// </summary>
@@ -29,7 +29,7 @@ public interface IAnalyticsService : IDomainService
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>活动统计数据</returns>
     Task<IDictionary<string, int>> GetActivityStatisticsAsync(string activityType, DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default);
-    
+
     /// <summary>
     /// 获取用户活动历史
     /// </summary>
@@ -40,4 +40,4 @@ public interface IAnalyticsService : IDomainService
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>用户活动历史</returns>
     Task<IEnumerable<object>> GetUserActivityHistoryAsync(Guid userId, DateTime startDate, DateTime endDate, IEnumerable<string> activityTypes, CancellationToken cancellationToken = default);
-} 
+}

@@ -24,6 +24,8 @@ using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
 using Microsoft.Extensions.Logging;
 using Application.Auth;
+using GodApi.Infrastructure.Repositories;
+
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
 namespace GodApi.Infrastructure.Extensions;
@@ -85,7 +87,7 @@ public static class ServiceCollectionExtensions
         // 注册各个应用服务
         services.AddScoped<IContentApplicationService, ContentApplicationService>();
         // 注册各种服务
-        services.AddScoped<IResourceQuotaService, ResourceQuotaService>();
+        services.AddScoped<GodApi.Domain.Services.Access.IResourceQuotaService, GodApi.Domain.Services.Access.ResourceQuotaService>();
 
         // 注册用户服务
         services.AddScoped<IUserService, UserService>();
@@ -302,7 +304,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// 添加仓储服务
+    /// 注册仓储
     /// </summary>
     /// <param name="services">服务集合</param>
     /// <returns>服务集合</returns>
@@ -311,20 +313,32 @@ public static class ServiceCollectionExtensions
         // 注册工作单元
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-        // 注册通用仓储
-        services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
-
-        // 注册特定仓储
+        // 注册内容仓储
         services.AddScoped<IContentRepository, ContentRepository>();
 
-        // 添加内容仓储
-        services.AddScoped<IContentRepository, ContentRepository>();
-
-        // 添加用户仓储
+        // 注册用户仓储
         services.AddScoped<IUserRepository, UserRepository>();
 
-        // 添加VIP订阅仓储
+        // 注册资源使用情况仓储
+        services.AddScoped<IUserResourceUsageRepository, UserResourceUsageRepository>();
+
+        // 注册VIP订阅仓储
         services.AddScoped<IVipSubscriptionRepository, VipSubscriptionRepository>();
+
+        // 注册自定义路由仓储
+        services.AddScoped<ICustomRouteRepository, CustomRouteRepository>();
+
+        // 注册媒体文件仓储
+        services.AddScoped<IMediaFileRepository, MediaFileRepository>();
+
+        // 注册系统指标仓储
+        services.AddScoped<ISystemMetricRepository, SystemMetricRepository>();
+
+        // 注册API访问日志仓储
+        services.AddScoped<IApiAccessLogRepository, ApiAccessLogRepository>();
+
+        // 注册媒体分类仓储
+        services.AddScoped<IMediaCategoryRepository, GodApi.Infrastructure.Data.Repositories.MediaCategoryRepository>();
 
         return services;
     }

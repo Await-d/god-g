@@ -1,9 +1,9 @@
-using GodApi.Api.Results;
 using Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using System.Net;
 using FluentValidation;
+using GodApi.Api.Models.Responses;
 
 namespace GodApi.Api.Filters
 {
@@ -80,8 +80,8 @@ namespace GodApi.Api.Filters
                     }
                 }
 
-                var result = ApiResult.CreateFail(message, errorCode);
-                result.Error.ValidationErrors = errors;
+                var result = ApiResult.CreateFail(message, 400);
+                result.Details = errors;
 
                 context.Result = new ObjectResult(result)
                 {
@@ -122,7 +122,7 @@ namespace GodApi.Api.Filters
             }
 
             // 创建API结果
-            var apiResult = ApiResult.CreateFail(message, errorCode, details);
+            var apiResult = ApiResult.CreateFail(message, (int)statusCode, details);
 
             // 设置响应
             context.Result = new ObjectResult(apiResult)
