@@ -1,137 +1,233 @@
-import React, { useState, useEffect } from 'react';
-import { Row, Col, Card, Statistic, Typography, Table, Spin, Alert } from 'antd';
-import {
-    ApiOutlined,
-    PictureOutlined,
-    UserOutlined,
-    LineChartOutlined
-} from '@ant-design/icons';
-import dashboardService, { DashboardStats, PopularRoute } from '../services/dashboardService';
+import React, { useEffect, useState } from 'react';
+import { Row, Col, Card, Spin, Table, Badge, Typography, Space, Alert } from 'antd';
+import { ApiOutlined, FileOutlined, CloudOutlined, AlertOutlined } from '@ant-design/icons';
+import dashboardService, { SystemOverview, RequestTrend, TopRoute, ResourceUsage } from '@/services/dashboardService';
+import StatCard from '@/components/Dashboard/StatCard';
+import OverviewChart from '@/components/Dashboard/OverviewChart';
+import { formatBytes } from '@/utils/format';
 
 const { Title } = Typography;
 
 const Dashboard: React.FC = () => {
     const [loading, setLoading] = useState<boolean>(true);
+    const [overview, setOverview] = useState<SystemOverview | null>(null);
+    const [requestTrends, setRequestTrends] = useState<RequestTrend[]>([]);
+    const [topRoutes, setTopRoutes] = useState<TopRoute[]>([]);
+    const [resourceUsage, setResourceUsage] = useState<ResourceUsage[]>([]);
+    const [selectedTimeRange, setSelectedTimeRange] = useState<string>('本周');
     const [error, setError] = useState<string | null>(null);
-    const [stats, setStats] = useState<DashboardStats | null>(null);
-    const [popularRoutes, setPopularRoutes] = useState<PopularRoute[]>([]);
 
-    // 加载数据
-    useEffect(() => {
-        const fetchData = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                // 并行获取统计数据和热门路由
-                const [statsData, routesData] = await Promise.all([
-                    dashboardService.getStats(),
-                    dashboardService.getPopularRoutes(5)
-                ]);
+    const fetchDashboardData = async () => {
+        setLoading(true);
+        setError(null);
 
-                if (statsData) {
-                    setStats(statsData);
-                } else {
-                    setError('获取统计数据失败');
-                }
-
-                if (routesData) {
-                    setPopularRoutes(routesData);
-                } else {
-                    setError('获取热门路由数据失败');
-                }
-            } catch (err) {
-                console.error('仪表盘数据加载失败', err);
-                setError('仪表盘数据加载失败，请刷新重试');
-            } finally {
-                setLoading(false);
+        try {
+            // 获取系统概览数据
+            const overviewData = await dashboardService.getSystemOverview();
+            if (overviewData) {
+                setOverview(overviewData);
             }
-        };
 
-        fetchData();
-    }, []);
+            // 获取请求趋势数据
+            const timeRangeMap: Record<string, string> = {
+                '今日': 'day',
+                '本周': 'week',
+                '本月': 'month',
+                '全年': 'year',
+            };
+            const trendsData = await dashboardService.getRequestTrends(timeRangeMap[selectedTimeRange]);
+            if (trendsData) {
+                setRequestTrends(trendsData);
+            }
 
-    const columns = [
-        {
-            title: '路由名称',
-            dataIndex: 'name',
-            key: 'name',
-        },
+            // 获取热门路由数据
+            const routesData = await dashboardService.getTopRoutes();
+            if (routesData) {
+                setTopRoutes(routesData);
+            }
+
+            // 获取资源使用数据
+            const resourceData = await dashboardService.getResourceUsage();
+            if (resourceData) {
+                setResourceUsage(resourceData);
+            }
+        } catch (err) {
+            console.error('获取仪表盘数据失败', err);
+            setError('获取仪表盘数据失败，请稍后重试');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchDashboardData();
+    }, [selectedTimeRange]);
+
+    const handleTimeRangeChange = (range: string) => {
+        setSelectedTimeRange(range);
+    };
+
+    const topRoutesColumns = [
         {
             title: '路径',
             dataIndex: 'path',
             key: 'path',
+            ellipsis: true,
         },
         {
             title: '方法',
             dataIndex: 'method',
             key: 'method',
+            width: 90,
+            render: (method: string) => {
+                const colorMap: Record<string, string> = {
+                    GET: 'green',
+                    POST: 'blue',
+                    PUT: 'orange',
+                    DELETE: 'red',
+                    PATCH: 'purple',
+                };
+                return <Badge color={colorMap[method] || 'default'} text={method} />;
+            },
         },
         {
-            title: '访问次数',
-            dataIndex: 'hits',
-            key: 'hits',
+            title: '请求数',
+            dataIndex: 'requests',
+            key: 'requests',
+            width: 100,
+            sorter: (a: TopRoute, b: TopRoute) => a.requests - b.requests,
+        },
+        {
+            title: '错误率',
+            dataIndex: 'errorRate',
+            key: 'errorRate',
+            width: 100,
+            render: (rate: number) => `${(rate * 100).toFixed(2)}%`,
+            sorter: (a: TopRoute, b: TopRoute) => a.errorRate - b.errorRate,
         },
     ];
 
-    if (loading) {
-        return <Spin tip="加载中..." size="large" style={{ display: 'flex', justifyContent: 'center', margin: '100px 0' }} />;
-    }
-
-    if (error) {
-        return <Alert message="错误" description={error} type="error" showIcon />;
+    if (loading && !overview) {
+        return <Spin size="large" style={{ display: 'flex', justifyContent: 'center', margin: '100px 0' }} />;
     }
 
     return (
-        <div>
-            <Title level={2}>控制台</Title>
-            <Row gutter={16}>
-                <Col span={6}>
-                    <Card>
-                        <Statistic
-                            title="动态路由总数"
-                            value={stats?.routeCount || 0}
-                            prefix={<ApiOutlined />}
-                        />
-                    </Card>
+        <div style={{ padding: '24px' }}>
+            <Title level={4} style={{ marginBottom: '24px' }}>系统概览</Title>
+
+            {error && (
+                <Alert
+                    message="错误"
+                    description={error}
+                    type="error"
+                    showIcon
+                    style={{ marginBottom: '24px' }}
+                    closable
+                />
+            )}
+
+            <Row gutter={[16, 16]}>
+                <Col xs={24} sm={12} md={6}>
+                    <StatCard
+                        title="总路由数"
+                        value={overview?.totalRoutes || 0}
+                        prefix={<ApiOutlined />}
+                        loading={loading}
+                    />
                 </Col>
-                <Col span={6}>
-                    <Card>
-                        <Statistic
-                            title="媒体资源总数"
-                            value={stats?.mediaCount || 0}
-                            prefix={<PictureOutlined />}
-                        />
-                    </Card>
+                <Col xs={24} sm={12} md={6}>
+                    <StatCard
+                        title="活跃路由"
+                        value={overview?.activeRoutes || 0}
+                        description="当前激活状态的路由数量"
+                        prefix={<ApiOutlined />}
+                        loading={loading}
+                        trend={overview ? ((overview.activeRoutes / overview.totalRoutes) * 100) - 50 : undefined}
+                    />
                 </Col>
-                <Col span={6}>
-                    <Card>
-                        <Statistic
-                            title="活跃API令牌"
-                            value={stats?.activeTokenCount || 0}
-                            prefix={<UserOutlined />}
-                        />
-                    </Card>
+                <Col xs={24} sm={12} md={6}>
+                    <StatCard
+                        title="媒体文件"
+                        value={overview?.totalMediaFiles || 0}
+                        prefix={<FileOutlined />}
+                        loading={loading}
+                    />
                 </Col>
-                <Col span={6}>
-                    <Card>
-                        <Statistic
-                            title="本周API调用"
-                            value={stats?.weeklyApiCalls || 0}
-                            prefix={<LineChartOutlined />}
+                <Col xs={24} sm={12} md={6}>
+                    <StatCard
+                        title="存储使用"
+                        value={overview?.storageUsed || 0}
+                        formatter={(value) => formatBytes(value)}
+                        suffix={`/ ${formatBytes(overview?.storageLimit || 0)}`}
+                        prefix={<CloudOutlined />}
+                        loading={loading}
+                        trend={overview ? ((overview.storageUsed / overview.storageLimit) * 100) - 50 : undefined}
+                    />
+                </Col>
+            </Row>
+
+            <Row gutter={[16, 16]} style={{ marginTop: '16px' }}>
+                <Col xs={24} md={12}>
+                    <StatCard
+                        title="总请求数"
+                        value={overview?.totalRequests || 0}
+                        loading={loading}
+                    />
+                </Col>
+                <Col xs={24} md={12}>
+                    <StatCard
+                        title="今日请求"
+                        value={overview?.requestsToday || 0}
+                        suffix={<span style={{ fontSize: '14px', color: 'rgba(0,0,0,0.45)' }}>
+                            {overview?.errorRatesToday ? ` (错误率: ${(overview.errorRatesToday * 100).toFixed(2)}%)` : ''}
+                        </span>}
+                        loading={loading}
+                        prefix={<AlertOutlined style={{ color: overview?.errorRatesToday && overview.errorRatesToday > 0.1 ? '#f5222d' : undefined }} />}
+                    />
+                </Col>
+            </Row>
+
+            <Row gutter={[16, 16]} style={{ marginTop: '24px' }}>
+                <Col xs={24} lg={16}>
+                    <OverviewChart
+                        title="请求趋势"
+                        data={requestTrends}
+                        loading={loading}
+                        timeRanges={['今日', '本周', '本月', '全年']}
+                        onTimeRangeChange={handleTimeRangeChange}
+                        selectedTimeRange={selectedTimeRange}
+                        height={320}
+                    />
+                </Col>
+                <Col xs={24} lg={8}>
+                    <Card title="热门路由" loading={loading}>
+                        <Table
+                            dataSource={topRoutes}
+                            columns={topRoutesColumns}
+                            rowKey="id"
+                            size="small"
+                            pagination={false}
                         />
                     </Card>
                 </Col>
             </Row>
 
-            <div style={{ marginTop: 20 }}>
-                <Title level={4}>热门API路由</Title>
-                <Table
-                    dataSource={popularRoutes}
-                    columns={columns}
-                    rowKey="id"
-                    pagination={false}
-                />
-            </div>
+            <Row gutter={[16, 16]} style={{ marginTop: '16px' }}>
+                <Col xs={24}>
+                    <OverviewChart
+                        title="资源使用"
+                        data={
+                            resourceUsage.flatMap(item => [
+                                { date: item.date, value: item.cpu, category: 'CPU使用率' },
+                                { date: item.date, value: item.memory, category: '内存使用率' },
+                                { date: item.date, value: item.storage, category: '存储使用率' }
+                            ])
+                        }
+                        loading={loading}
+                        height={300}
+                    />
+                </Col>
+            </Row>
         </div>
     );
 };

@@ -2,7 +2,7 @@
  * @Author: Await
  * @Date: 2025-03-21 20:26:49
  * @LastEditors: Await
- * @LastEditTime: 2025-03-27 19:47:53
+ * @LastEditTime: 2025-03-29 21:48:57
  * @Description: 请填写简介
  */
 import React from 'react';
@@ -13,6 +13,16 @@ import { BrowserRouter } from 'react-router-dom';
 import '@ant-design/v5-patch-for-react-19';
 import App from './App';
 import './index.css';
+
+// 类型定义扩展，支持React Router v7的future标志
+interface RouterV7FutureConfig {
+    v7_fetcherPersist?: boolean;
+    v7_normalizeFormMethod?: boolean;
+    v7_partialHydration?: boolean;
+    v7_relativeSplatPath?: boolean;
+    v7_skipActionErrorRevalidation?: boolean;
+    v7_startTransition?: boolean;
+}
 
 // 加载全局配置
 const loadConfig = async () => {
@@ -46,11 +56,23 @@ const loadConfig = async () => {
         }
     }
 
+    // React Router v7 future配置
+    const routerFutureConfig: RouterV7FutureConfig = {
+        v7_fetcherPersist: true,
+        v7_normalizeFormMethod: true,
+        v7_partialHydration: true,
+        v7_relativeSplatPath: true,
+        v7_skipActionErrorRevalidation: true,
+        v7_startTransition: true,
+    };
+
     // 渲染应用
     ReactDOM.createRoot(document.getElementById('root')!).render(
         <React.StrictMode>
             <ConfigProvider locale={zhCN}>
-                <BrowserRouter>
+                <BrowserRouter
+                    future={routerFutureConfig as any}
+                >
                     <App />
                 </BrowserRouter>
             </ConfigProvider>

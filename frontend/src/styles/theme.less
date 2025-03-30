@@ -1,0 +1,186 @@
+/* 自定义主题变量 */
+@primary-color: #1890ff;
+@link-color: #1890ff;
+@success-color: #52c41a;
+@warning-color: #faad14;
+@error-color: #f5222d;
+@font-size-base: 14px;
+@heading-color: rgba(0, 0, 0, 0.85);
+@text-color: rgba(0, 0, 0, 0.65);
+@text-color-secondary: rgba(0, 0, 0, 0.45);
+@disabled-color: rgba(0, 0, 0, 0.25);
+@border-radius-base: 6px;
+@border-color-base: #d9d9d9;
+@box-shadow-base: 0 2px 8px rgba(0, 0, 0, 0.15);
+
+/* 卡片组件样式增强 */
+.ant-card {
+    border-radius: @border-radius-base;
+    transition: all 0.3s ease;
+    overflow: hidden;
+
+    &:hover {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    .ant-card-head {
+        border-bottom: 1px solid #f0f0f0;
+
+        .ant-card-head-title {
+            font-weight: 600;
+        }
+    }
+}
+
+/* 按钮组件样式增强 */
+.ant-btn {
+    border-radius: @border-radius-base;
+    transition: all 0.3s ease;
+
+    &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+    }
+
+    &.ant-btn-primary {
+        &:hover {
+            background-color: darken(@primary-color, 5%);
+        }
+    }
+}
+
+/* 表格组件样式增强 */
+.ant-table {
+    border-radius: @border-radius-base;
+    overflow: hidden;
+
+    .ant-table-thead>tr>th {
+        background-color: #fafafa;
+        font-weight: 600;
+    }
+
+    .ant-table-row {
+        transition: all 0.3s ease;
+
+        &:hover {
+            background-color: #f5f5f5;
+            transform: translateY(-2px);
+        }
+    }
+}
+
+/* 表单组件样式增强 */
+.ant-form-item {
+    margin-bottom: 16px;
+
+    .ant-form-item-label>label {
+        font-weight: 500;
+    }
+
+    .ant-input,
+    .ant-select-selector {
+        border-radius: @border-radius-base;
+        transition: all 0.3s ease;
+
+        &:hover,
+        &:focus {
+            border-color: @primary-color;
+            box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.1);
+        }
+    }
+}
+
+/* 抽屉组件样式增强 */
+.ant-drawer {
+    .ant-drawer-content {
+        border-radius: 0 @border-radius-base @border-radius-base 0;
+    }
+
+    .ant-drawer-header {
+        padding: 16px 24px;
+        border-bottom: 1px solid #f0f0f0;
+
+        .ant-drawer-title {
+            font-weight: 600;
+            font-size: 16px;
+        }
+    }
+}
+
+/* 对话框组件样式增强 */
+.ant-modal {
+    .ant-modal-content {
+        border-radius: @border-radius-base;
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .ant-modal-header {
+        border-bottom: 1px solid #f0f0f0;
+
+        .ant-modal-title {
+            font-weight: 600;
+            font-size: 16px;
+        }
+    }
+
+    .ant-modal-footer {
+        border-top: 1px solid #f0f0f0;
+    }
+}
+
+/* 标签组件样式增强 */
+.ant-tag {
+    border-radius: 4px;
+    padding: 2px 8px;
+    transition: all 0.3s ease;
+
+    &:hover {
+        transform: scale(1.05);
+    }
+}
+
+/* 警告提示组件样式增强 */
+.ant-alert {
+    border-radius: @border-radius-base;
+
+    &.ant-alert-success {
+        border-color: lighten(@success-color, 30%);
+    }
+
+    &.ant-alert-warning {
+        border-color: lighten(@warning-color, 30%);
+    }
+
+    &.ant-alert-error {
+        border-color: lighten(@error-color, 30%);
+    }
+
+    &.ant-alert-info {
+        border-color: lighten(@primary-color, 30%);
+    }
+}
+
+/* 空状态组件样式增强 */
+.ant-empty {
+    padding: 40px 0;
+
+    .ant-empty-image {
+        margin-bottom: 16px;
+    }
+
+    .ant-empty-description {
+        color: @text-color-secondary;
+    }
+}
+
+/* 加载状态组件样式增强 */
+.ant-spin {
+    .ant-spin-dot-item {
+        background-color: @primary-color;
+    }
+
+    &.ant-spin-spinning {
+        animation: fadeIn 0.3s ease;
+    }
+}

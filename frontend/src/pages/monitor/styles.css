@@ -1,0 +1,121 @@
+/* 使用情况监控页面样式 */
+.usage-monitor-page {
+    animation: fadeIn 0.3s ease-in-out;
+}
+
+.page-header {
+    margin-bottom: 24px;
+}
+
+.page-title {
+    margin-top: 16px !important;
+    margin-bottom: 0 !important;
+    color: #1f1f1f;
+    transition: color 0.3s ease;
+}
+
+.route-selector-card {
+    margin-bottom: 24px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: all 0.3s ease;
+}
+
+.route-selector-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.route-selector {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.route-select {
+    width: 300px;
+    transition: all 0.3s;
+}
+
+.monitor-tabs {
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.tab-content {
+    animation: slideUp 0.4s ease-out;
+}
+
+.placeholder-card {
+    background: #fafafa;
+    border: 1px dashed #d9d9d9;
+}
+
+.placeholder-content {
+    padding: 100px 0;
+    text-align: center;
+    color: #8c8c8c;
+    font-size: 16px;
+    animation: pulse 2s infinite;
+}
+
+/* 动画定义 */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulse {
+    0% {
+        opacity: 0.6;
+    }
+    50% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0.6;
+    }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .route-selector {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+    
+    .route-select {
+        width: 100%;
+    }
+    
+    .page-title {
+        font-size: 20px !important;
+    }
+}
+
+@media (max-width: 576px) {
+    .page-header {
+        margin-bottom: 16px;
+    }
+    
+    .route-selector-card {
+        margin-bottom: 16px;
+    }
+} 

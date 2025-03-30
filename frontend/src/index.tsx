@@ -1,3 +1,10 @@
+/*
+ * @Author: Await
+ * @Date: 2025-03-20 18:59:00
+ * @LastEditors: Await
+ * @LastEditTime: 2025-03-30 15:48:54
+ * @Description: 请填写简介
+ */
 // 这个文件已被main.tsx替代，保留以兼容旧代码
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -6,6 +13,7 @@ import zhCN from 'antd/lib/locale/zh_CN';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
+import './styles/animations.css'; // 导入全局动画样式
 
 // 重定向到main.tsx
 console.warn('index.tsx被废弃，请使用main.tsx作为入口文件');

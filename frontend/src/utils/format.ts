@@ -2,24 +2,24 @@ import dayjs from 'dayjs';
 
 /**
  * 格式化日期时间
- * @param dateString - 日期字符串
+ * @param date - 日期字符串或Date对象
  * @param format - 格式化模式
  * @returns 格式化后的日期时间字符串
  */
-export const formatDateTime = (dateString: string, format: string = 'YYYY-MM-DD HH:mm:ss'): string => {
-    if (!dateString) return '';
-    return dayjs(dateString).format(format);
+export const formatDateTime = (date: string | Date, format: string = 'YYYY-MM-DD HH:mm:ss'): string => {
+    if (!date) return '';
+    return dayjs(date).format(format);
 };
 
 /**
  * 格式化日期
- * @param dateString - 日期字符串
+ * @param date - 日期字符串或Date对象
  * @param format - 格式化模式
  * @returns 格式化后的日期字符串
  */
-export const formatDate = (dateString: string, format: string = 'YYYY-MM-DD'): string => {
-    if (!dateString) return '';
-    return dayjs(dateString).format(format);
+export const formatDate = (date: string | Date, format: string = 'YYYY-MM-DD'): string => {
+    if (!date) return '';
+    return dayjs(date).format(format);
 };
 
 /**
@@ -39,6 +39,14 @@ export const formatFileSize = (bytes: number, decimals: number = 2): string => {
 
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 };
+
+/**
+ * 字节大小格式化函数（formatFileSize的别名）
+ * @param bytes 字节数
+ * @param decimals 小数位数
+ * @returns 格式化后的字符串
+ */
+export const formatBytes = formatFileSize;
 
 /**
  * 截断字符串
@@ -67,14 +75,21 @@ export const formatPercent = (value: number, decimals: number = 2): string => {
 /**
  * 格式化数字
  * @param value - 数字
- * @param options - 格式化选项
+ * @param options - 格式化选项，可以使用Intl.NumberFormat选项或指定简单选项
  * @returns 格式化后的数字
  */
 export const formatNumber = (
     value: number,
-    options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 }
+    options?: Intl.NumberFormatOptions | { useGrouping?: boolean, maximumFractionDigits?: number }
 ): string => {
-    return new Intl.NumberFormat('zh-CN', options).format(value);
+    // 简单千分位分隔
+    if (options && 'useGrouping' in options && options.useGrouping === false) {
+        return value.toString();
+    }
+
+    // 使用Intl.NumberFormat进行更复杂的格式化
+    const defaultOptions: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };
+    return new Intl.NumberFormat('zh-CN', options || defaultOptions).format(value);
 };
 
 /**

@@ -3,6 +3,7 @@ import { useUserStore } from '@/store/useUserStore';
 
 // 统一响应接口
 export interface ApiResponse<T = any> {
+    success: boolean;
     code: number;
     message: string;
     data: T;
@@ -171,7 +172,7 @@ const handleResponseData = (response: AxiosResponse): any => {
     }
 
     // 判断服务端返回状态
-    if (data.code !== 0) {
+    if (!data.success || data.code !== 0) {
         const error = new Error(data.message || '请求失败') as any;
         error.code = data.code;
         error.data = data.data;

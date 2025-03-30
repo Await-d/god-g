@@ -6,7 +6,9 @@ import {
     PictureOutlined,
     KeyOutlined,
     BarChartOutlined,
-    SettingOutlined
+    SettingOutlined,
+    FileTextOutlined,
+    UserOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 
@@ -35,6 +37,16 @@ const MainLayout: React.FC = () => {
             key: '/media',
             icon: <PictureOutlined />,
             label: '媒体管理',
+        },
+        {
+            key: '/contents',
+            icon: <FileTextOutlined />,
+            label: '内容管理',
+        },
+        {
+            key: '/users',
+            icon: <UserOutlined />,
+            label: '用户管理',
         },
         {
             key: '/access',

@@ -1,3 +1,10 @@
+/*
+ * @Author: Await
+ * @Date: 2025-03-20 19:04:20
+ * @LastEditors: Await
+ * @LastEditTime: 2025-03-30 12:42:17
+ * @Description: 请填写简介
+ */
 import { get, post, put, del, patch, PaginatedData } from './api';
 
 export interface Route {
