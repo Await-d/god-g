@@ -1,0 +1,278 @@
+/* 403 禁止访问页面样式 */
+.forbidden-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  position: relative;
+  overflow: hidden;
+  perspective: 1000px;
+}
+
+.forbidden-content {
+  background-color: rgba(255, 255, 255, 0.9);
+  padding: 2rem;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1),
+    0 5px 15px rgba(0, 0, 0, 0.07),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+  z-index: 10;
+  max-width: 600px;
+  width: 90%;
+  transition: all 0.4s ease;
+  animation: appearContent 1s ease-out forwards;
+  transform: translateZ(50px);
+  backdrop-filter: blur(5px);
+}
+
+.forbidden-content:hover {
+  transform: translateY(-5px) translateZ(60px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12),
+    0 10px 25px rgba(0, 0, 0, 0.08),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.forbidden-result {
+  padding: 1rem;
+}
+
+.forbidden-result h1 {
+  font-size: 3rem;
+  font-weight: bold;
+  color: #ff4d4f;
+  animation: pulseWarning 2s infinite;
+}
+
+.forbidden-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.home-button, .back-button {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.home-button::after, .back-button::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transition: all 0.5s ease;
+}
+
+.home-button:hover, .back-button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.home-button:hover::after, .back-button:hover::after {
+  left: 100%;
+}
+
+/* 禁止区域动画效果 */
+.forbidden-animation {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.warning-sign {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23FF4D4F'%3E%3Cpath d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.7;
+  animation: pulse 3s infinite;
+  filter: drop-shadow(0 2px 4px rgba(255, 77, 79, 0.5));
+}
+
+.lock {
+  position: absolute;
+  width: 100px;
+  height: 150px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.lock-body {
+  position: absolute;
+  width: 80px;
+  height: 90px;
+  bottom: 0;
+  left: 10px;
+  background-color: #ff4d4f;
+  border-radius: 8px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.lock-shackle {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  top: 0;
+  left: 20px;
+  border: 12px solid #ff4d4f;
+  border-bottom: none;
+  border-radius: 30px 30px 0 0;
+  box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.lock.shake {
+  animation: lockShake 0.5s ease;
+}
+
+.barrier-tape {
+  position: absolute;
+  height: 30px;
+  background: repeating-linear-gradient(
+    45deg,
+    #ff4d4f,
+    #ff4d4f 20px,
+    #ffdf00 20px,
+    #ffdf00 40px
+  );
+  transform: rotate(-5deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 2;
+}
+
+.barrier-tape.left {
+  width: 150%;
+  top: 30%;
+  left: -30%;
+}
+
+.barrier-tape.right {
+  width: 150%;
+  top: 60%;
+  left: -20%;
+  transform: rotate(5deg);
+}
+
+/* 动画效果 */
+@keyframes appearContent {
+  from {
+    opacity: 0;
+    transform: translateY(50px) translateZ(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) translateZ(50px);
+  }
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+}
+
+@keyframes pulseWarning {
+  0% {
+    text-shadow: 0 0 5px rgba(255, 77, 79, 0.1);
+  }
+  50% {
+    text-shadow: 0 0 20px rgba(255, 77, 79, 0.5);
+  }
+  100% {
+    text-shadow: 0 0 5px rgba(255, 77, 79, 0.1);
+  }
+}
+
+@keyframes lockShake {
+  0%, 100% {
+    transform: translate(-50%, -50%);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translate(-55%, -50%);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translate(-45%, -50%);
+  }
+}
+
+/* 响应式适配 */
+@media (max-width: 768px) {
+  .forbidden-content {
+    padding: 1.5rem;
+  }
+  
+  .forbidden-buttons {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  
+  .barrier-tape {
+    height: 20px;
+  }
+  
+  .warning-sign {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .lock {
+    width: 70px;
+    height: 105px;
+  }
+  
+  .lock-body {
+    width: 56px;
+    height: 63px;
+    left: 7px;
+  }
+  
+  .lock-shackle {
+    width: 42px;
+    height: 42px;
+    top: 0;
+    left: 14px;
+    border-width: 8px;
+  }
+}
+
+/* 深色模式支持 */
+@media (prefers-color-scheme: dark) {
+  .forbidden-container {
+    background: linear-gradient(135deg, #2c3e50 0%, #1a1a2e 100%);
+  }
+  
+  .forbidden-content {
+    background-color: rgba(30, 30, 40, 0.9);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3),
+      0 5px 15px rgba(0, 0, 0, 0.2),
+      0 0 0 1px rgba(0, 0, 0, 0.2);
+  }
+} 

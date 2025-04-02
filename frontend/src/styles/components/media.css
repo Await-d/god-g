@@ -1,0 +1,92 @@
+/* 媒体管理页面样式 */
+
+.media-management-page {
+  min-height: 500px;
+}
+
+/* 分类树节点样式 */
+.category-tree-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.category-tree-node-actions {
+  display: none;
+  margin-left: 16px;
+}
+
+.category-tree-node:hover .category-tree-node-actions {
+  display: flex;
+}
+
+/* 上传区域样式 */
+.upload-dragger {
+  margin-bottom: 16px;
+}
+
+/* 媒体文件卡片样式 */
+.media-file-card {
+  margin-bottom: 16px;
+}
+
+.media-file-card-cover {
+  height: 150px;
+  object-fit: cover;
+  background-color: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-file-card-cover img {
+  max-height: 100%;
+  max-width: 100%;
+}
+
+.media-file-card-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+/* 存储使用情况进度条 */
+.storage-usage-progress {
+  margin-bottom: 16px;
+}
+
+.storage-usage-info {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+/* 空状态样式 */
+.empty-state {
+  text-align: center;
+  padding: 48px 0;
+}
+
+.empty-state-icon {
+  font-size: 48px;
+  color: #d9d9d9;
+  margin-bottom: 16px;
+}
+
+.empty-state-text {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .ant-table-thead > tr > th,
+  .ant-table-tbody > tr > td {
+    padding: 8px;
+  }
+  
+  .category-tree-node-actions {
+    flex-direction: column;
+  }
+} 

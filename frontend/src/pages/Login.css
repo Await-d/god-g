@@ -1,0 +1,302 @@
+/* 登录页面全局样式 */
+.login-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  width: 100%;
+  background: linear-gradient(135deg, #111, #333);
+  position: relative;
+  overflow: hidden;
+}
+
+/* 星星动画背景 */
+.star-particle {
+  position: absolute;
+  background-color: #fff;
+  border-radius: 50%;
+  opacity: 0.7;
+  animation: twinkle linear infinite;
+}
+
+@keyframes twinkle {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+  50% {
+    opacity: 0.8;
+    transform: translateY(-20px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.5);
+  }
+}
+
+/* 登录卡片样式 */
+.login-card {
+  width: 400px;
+  max-width: 90%;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  transition: all 0.5s ease;
+  animation: cardFadeIn 0.8s ease-out;
+}
+
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 登录成功动画 */
+.login-card.login-success {
+  transform: scale(1.05);
+  box-shadow: 0 15px 35px rgba(25, 118, 210, 0.4);
+  transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* 表单头部样式 */
+.form-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.logo-icon {
+  font-size: 40px;
+  color: #1890ff;
+  margin-bottom: 12px;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.form-header h2 {
+  margin-bottom: 6px !important;
+  color: #262626;
+}
+
+.form-header p {
+  color: #8c8c8c;
+  margin-bottom: 0;
+  font-size: 14px;
+}
+
+/* 表单项目样式 */
+.custom-form-item {
+  margin-bottom: 24px;
+}
+
+.custom-input {
+  height: 46px;
+  border-radius: 8px;
+}
+
+/* 登录按钮样式 */
+.login-button {
+  width: 100%;
+  height: 46px;
+  border-radius: 8px;
+  font-size: 16px;
+  margin-top: 8px;
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+  transition: all 0.3s;
+}
+
+.login-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(24, 144, 255, 0.4);
+}
+
+/* 底部信息样式 */
+.demo-info, .footer-info {
+  text-align: center;
+  margin-top: 20px;
+  font-size: 13px;
+  color: #8c8c8c;
+}
+
+.footer-info {
+  margin-top: 30px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* 响应式调整 */
+@media (max-width: 576px) {
+  .login-card {
+    width: 320px;
+    padding: 20px;
+  }
+  
+  .logo-icon {
+    font-size: 34px;
+  }
+  
+  .form-header h2 {
+    font-size: 22px !important;
+  }
+}
+
+/* 添加动态星空背景 */
+.login-container::before {
+  content: '';
+  position: absolute;
+  width: 300%;
+  height: 300%;
+  top: -100%;
+  left: -100%;
+  background: radial-gradient(ellipse at center, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 70%);
+  transform: rotate(30deg);
+  animation: shimmer 20s infinite linear;
+}
+
+/* 添加流星效果 */
+.login-container::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background-image: 
+    radial-gradient(1px 1px at 50px 100px, white, rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 150px 200px, white, rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 300px 50px, white, rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 400px 150px, white, rgba(0,0,0,0));
+  background-size: 500px 500px;
+  animation: meteor 5s infinite linear;
+}
+
+@keyframes meteor {
+  0% {
+    background-position: 0 0, 0 0, 0 0, 0 0;
+  }
+  100% {
+    background-position: -500px 500px, -500px 500px, -500px 500px, -500px 500px;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translate(-30%, -30%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-30%, -30%) rotate(360deg);
+  }
+}
+
+.login-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 16px;
+  padding: 2px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.1) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.login-card .ant-card-body {
+  padding: 40px !important;
+}
+
+/* 适配暗黑模式 */
+@media (prefers-color-scheme: dark) {
+  .login-card {
+    background-color: rgba(30, 30, 30, 0.9) !important;
+  }
+  
+  .form-header h2 {
+    background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  
+  .form-header p,
+  .demo-info p {
+    color: rgba(255, 255, 255, 0.65);
+  }
+  
+  .demo-info {
+    background-color: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+}
+
+/* 登录成功动画 */
+.login-success {
+  animation: success-pulse 0.5s;
+}
+
+@keyframes success-pulse {
+  0% {
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+  }
+  50% {
+    box-shadow: 0 15px 35px rgba(82, 196, 26, 0.6);
+  }
+  100% {
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* 页脚信息 */
+.footer-info {
+  margin-top: 30px;
+  text-align: center;
+  color: #bfbfbf;
+  font-size: 12px;
+}
+
+.footer-info p {
+  margin: 0;
+}
+
+/* 响应式暗黑模式支持补充 */
+@media (prefers-color-scheme: dark) {
+  .logo-icon {
+    color: #40a9ff;
+  }
+  
+  .login-success {
+    animation: success-pulse-dark 0.5s;
+  }
+  
+  @keyframes success-pulse-dark {
+    0% {
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+    }
+    50% {
+      box-shadow: 0 15px 35px rgba(82, 196, 26, 0.4);
+    }
+    100% {
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+    }
+  }
+} 

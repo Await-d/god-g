@@ -1,0 +1,249 @@
+import React from 'react';
+import {
+    DashboardOutlined,
+    ApiOutlined,
+    LineChartOutlined,
+    FileImageOutlined,
+    TeamOutlined,
+    SettingOutlined,
+    UserOutlined,
+    LogoutOutlined,
+    HomeOutlined
+} from '@ant-design/icons';
+import { Navigate } from 'react-router-dom';
+import { Permission, UserRole } from '@/types/auth';
+import PermissionGuard from '@/components/PermissionGuard';
+
+// 导入页面组件
+import Home from '@/pages/Home'; // 导入新的门户页组件
+import RouteManagement from '@/pages/route/RouteManagement';
+import TestRoutePage from '@/pages/route/TestRoutePage';
+import UsageMonitorPage from '@/pages/monitor/UsageMonitorPage';
+import MediaManagement from '@/pages/MediaManagement';
+import NotFound from '@/pages/NotFound';
+import Forbidden from '@/pages/Forbidden';
+import Login from '@/pages/Login';
+
+// 未实现页面的占位组件
+const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
+    <div style={{ textAlign: 'center', padding: '50px 0' }}>
+        <h3>页面开发中</h3>
+        <p>{pageName}功能正在开发中，敬请期待...</p>
+    </div>
+);
+
+// 路由类型定义
+export interface RouteConfig {
+    path: string;
+    key: string;
+    label?: string;
+    icon?: React.ReactNode;
+    element?: React.ReactNode;
+    children?: RouteConfig[];
+    hideInMenu?: boolean;
+    permission?: Permission;
+    role?: UserRole;
+    isPublic?: boolean;
+    noLayout?: boolean; // 添加标记不需要应用布局的属性
+}
+
+// 路由配置
+const routes: RouteConfig[] = [
+    {
+        path: '/',
+        key: 'home',
+        label: '门户页',
+        icon: <HomeOutlined />,
+        element: <Home />,
+        isPublic: true,
+        noLayout: true, // 门户页不需要使用默认布局
+        hideInMenu: true // 不在菜单中显示
+    },
+    {
+        path: '/dashboard',
+        key: 'dashboard',
+        label: '仪表盘',
+        icon: <DashboardOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.DASHBOARD_VIEW}>
+                <UnderDevelopmentPage pageName="仪表盘" />
+            </PermissionGuard>
+        ),
+        permission: Permission.DASHBOARD_VIEW
+    },
+    {
+        path: '/routes',
+        key: 'routes',
+        label: '路由管理',
+        icon: <ApiOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.ROUTE_VIEW}>
+                <RouteManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.ROUTE_VIEW
+    },
+    {
+        path: '/routes/test/:id',
+        key: 'route-test',
+        hideInMenu: true,
+        element: (
+            <PermissionGuard permission={Permission.ROUTE_TEST}>
+                <TestRoutePage />
+            </PermissionGuard>
+        ),
+        permission: Permission.ROUTE_TEST
+    },
+    {
+        path: '/monitor',
+        key: 'monitor',
+        label: '监控中心',
+        icon: <LineChartOutlined />,
+        permission: Permission.MONITOR_VIEW,
+        children: [
+            {
+                path: '/monitor/usage',
+                key: 'usage',
+                label: '使用情况',
+                element: (
+                    <PermissionGuard permission={Permission.MONITOR_VIEW}>
+                        <UsageMonitorPage />
+                    </PermissionGuard>
+                ),
+                permission: Permission.MONITOR_VIEW
+            },
+            {
+                path: '/monitor/performance',
+                key: 'performance',
+                label: '性能监控',
+                element: (
+                    <PermissionGuard permission={Permission.MONITOR_VIEW}>
+                        <UnderDevelopmentPage pageName="性能监控" />
+                    </PermissionGuard>
+                ),
+                permission: Permission.MONITOR_PERFORMANCE
+            }
+        ]
+    },
+    {
+        path: '/media',
+        key: 'media',
+        label: '媒体管理',
+        icon: <FileImageOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.MEDIA_MANAGE}>
+                <MediaManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.MEDIA_MANAGE
+    },
+    {
+        path: '/services',
+        key: 'services',
+        label: '服务管理',
+        icon: <TeamOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.SERVICE_MANAGE}>
+                <UnderDevelopmentPage pageName="服务管理" />
+            </PermissionGuard>
+        ),
+        permission: Permission.SERVICE_MANAGE
+    },
+    {
+        path: '/settings',
+        key: 'settings',
+        label: '系统设置',
+        icon: <SettingOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.SYSTEM_SETTINGS}>
+                <UnderDevelopmentPage pageName="系统设置" />
+            </PermissionGuard>
+        ),
+        permission: Permission.SYSTEM_SETTINGS,
+        role: UserRole.ADMIN
+    },
+    {
+        path: '/account',
+        key: 'account',
+        label: '个人中心',
+        icon: <UserOutlined />,
+        element: <UnderDevelopmentPage pageName="个人中心" />,
+        hideInMenu: true
+    },
+    {
+        path: '/login',
+        key: 'login',
+        element: <Login />,
+        hideInMenu: true,
+        isPublic: true,
+        noLayout: true  // 添加noLayout属性，使登录页面不使用默认布局
+    },
+    {
+        path: '/403',
+        key: 'forbidden',
+        element: <Forbidden />,
+        hideInMenu: true,
+        isPublic: true
+    },
+    {
+        path: '*',
+        key: 'not-found',
+        element: <NotFound />,
+        hideInMenu: true,
+        isPublic: true
+    }
+];
+
+// 生成菜单配置（过滤掉不在菜单中显示的项）
+export const getMenuItems = (userPermissions: Permission[] = []) => {
+    const convertToMenuItem = (route: RouteConfig) => {
+        if (route.hideInMenu) {
+            return null;
+        }
+
+        // 权限检查
+        if (route.permission && !userPermissions.includes(route.permission)) {
+            return null;
+        }
+
+        const menuItem: any = {
+            key: route.path, // 使用路径作为key，便于导航
+            icon: route.icon,
+            label: route.label
+        };
+
+        if (route.children && route.children.length > 0) {
+            const childItems = route.children
+                .map(convertToMenuItem)
+                .filter(Boolean);
+
+            if (childItems.length) {
+                menuItem.children = childItems;
+            } else {
+                // 如果没有可见的子菜单，则不显示此菜单项
+                return null;
+            }
+        }
+
+        return menuItem;
+    };
+
+    return routes.map(convertToMenuItem).filter(Boolean);
+};
+
+// 获取所有路由配置
+export const getRoutes = () => {
+    return routes;
+};
+
+// 获取公共路由（不需要权限的路由）
+export const getPublicRoutes = () => {
+    return routes.filter(route => route.isPublic);
+};
+
+// 获取不需要使用主布局的路由
+export const getNoLayoutRoutes = () => {
+    return routes.filter(route => route.noLayout);
+};
+
+export default routes; 

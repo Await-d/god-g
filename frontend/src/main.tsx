@@ -13,6 +13,8 @@ import { BrowserRouter } from 'react-router-dom';
 import '@ant-design/v5-patch-for-react-19';
 import App from './App';
 import './index.css';
+import './styles/components/media.css'; // 导入媒体管理相关样式
+import './styles/components/page-transitions.css';
 
 // 类型定义扩展，支持React Router v7的future标志
 interface RouterV7FutureConfig {

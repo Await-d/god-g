@@ -1,0 +1,90 @@
+/**
+ * 用户角色定义
+ */
+export enum UserRole {
+    ADMIN = 'admin',        // 管理员
+    OPERATOR = 'operator',  // 运营人员
+    USER = 'user',          // 普通用户
+    GUEST = 'guest'         // 访客
+}
+
+/**
+ * 权限定义
+ */
+export enum Permission {
+    // 系统管理
+    SYSTEM_SETTINGS = 'system:settings',     // 系统设置权限
+    DASHBOARD_VIEW = 'dashboard:view',       // 查看仪表盘权限
+
+    // 路由管理
+    ROUTE_VIEW = 'route:view',               // 查看路由
+    ROUTE_CREATE = 'route:create',           // 创建路由
+    ROUTE_EDIT = 'route:edit',               // 编辑路由
+    ROUTE_DELETE = 'route:delete',           // 删除路由
+    ROUTE_TEST = 'route:test',               // 测试路由
+
+    // 监控中心
+    MONITOR_VIEW = 'monitor:view',           // 查看监控
+    MONITOR_USAGE = 'monitor:usage',         // 查看使用情况
+    MONITOR_PERFORMANCE = 'monitor:performance', // 查看性能监控
+
+    // 媒体管理
+    MEDIA_VIEW = 'media:view',               // 查看媒体
+    MEDIA_UPLOAD = 'media:upload',           // 上传媒体
+    MEDIA_EDIT = 'media:edit',               // 编辑媒体
+    MEDIA_DELETE = 'media:delete',           // 删除媒体
+    MEDIA_MANAGE = 'media:manage',           // 媒体管理
+
+    // 服务管理
+    SERVICE_VIEW = 'service:view',           // 查看服务
+    SERVICE_EDIT = 'service:edit',           // 编辑服务
+    SERVICE_MANAGE = 'service:manage',       // 服务管理
+}
+
+/**
+ * 角色权限映射
+ */
+export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+    [UserRole.ADMIN]: Object.values(Permission),  // 管理员拥有所有权限
+    [UserRole.OPERATOR]: [
+        Permission.ROUTE_VIEW,
+        Permission.ROUTE_CREATE,
+        Permission.ROUTE_EDIT,
+        Permission.ROUTE_TEST,
+        Permission.MONITOR_VIEW,
+        Permission.MONITOR_USAGE,
+        Permission.MONITOR_PERFORMANCE,
+        Permission.MEDIA_VIEW,
+        Permission.MEDIA_UPLOAD,
+        Permission.MEDIA_EDIT,
+        Permission.MEDIA_DELETE,
+        Permission.MEDIA_MANAGE,
+        Permission.SERVICE_VIEW,
+        Permission.SERVICE_MANAGE,
+    ],
+    [UserRole.USER]: [
+        Permission.ROUTE_VIEW,
+        Permission.ROUTE_TEST,
+        Permission.MONITOR_USAGE,
+        Permission.MEDIA_VIEW,
+        Permission.MEDIA_UPLOAD,
+        Permission.MEDIA_EDIT,
+        Permission.SERVICE_VIEW,
+    ],
+    [UserRole.GUEST]: [
+        Permission.ROUTE_VIEW,
+        Permission.MEDIA_VIEW,
+    ]
+};
+
+/**
+ * 用户信息接口
+ */
+export interface UserInfo {
+    id: string;
+    username: string;
+    role: UserRole;
+    permissions?: Permission[];
+    avatar?: string;
+    email?: string;
+} 

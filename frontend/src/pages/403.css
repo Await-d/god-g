@@ -1,0 +1,175 @@
+.forbidden-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e4e8eb 100%);
+  padding: 2rem;
+  overflow: hidden;
+}
+
+.forbidden-container::before {
+  content: '';
+  position: absolute;
+  width: 150%;
+  height: 150%;
+  top: -25%;
+  left: -25%;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(0, 0, 0, 0.03),
+    rgba(0, 0, 0, 0.03) 10px,
+    rgba(0, 0, 0, 0.05) 10px,
+    rgba(0, 0, 0, 0.05) 20px
+  );
+  animation: moveBackground 40s linear infinite;
+  z-index: 0;
+}
+
+@keyframes moveBackground {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate(-10%, -10%) rotate(1deg);
+  }
+}
+
+.forbidden-result {
+  background-color: white;
+  padding: 40px !important;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+  max-width: 600px;
+  width: 100%;
+  position: relative;
+  z-index: 10;
+  animation: dropIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+@keyframes dropIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-50px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.forbidden-result .ant-result-title {
+  font-size: 36px !important;
+  color: #ff4d4f !important;
+  font-weight: 700 !important;
+}
+
+.forbidden-result .ant-result-subtitle {
+  font-size: 18px !important;
+  color: #595959 !important;
+  margin-top: 16px !important;
+  margin-bottom: 24px !important;
+}
+
+.forbidden-result .ant-result-icon {
+  margin-bottom: 24px !important;
+}
+
+.forbidden-result .ant-result-icon .anticon {
+  font-size: 72px !important;
+  color: #ff4d4f !important;
+}
+
+.forbidden-buttons {
+  display: flex;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.home-button {
+  background: linear-gradient(90deg, #ff4d4f 0%, #cf1322 100%) !important;
+  border: none !important;
+  min-width: 120px;
+}
+
+.home-button:hover {
+  background: linear-gradient(90deg, #ff7875 0%, #ff4d4f 100%) !important;
+  box-shadow: 0 6px 16px rgba(255, 77, 79, 0.3) !important;
+}
+
+.back-button {
+  min-width: 120px;
+  border-color: #ff4d4f !important;
+  color: #ff4d4f !important;
+}
+
+.back-button:hover {
+  color: #ff7875 !important;
+  border-color: #ff7875 !important;
+  background-color: rgba(255, 77, 79, 0.05) !important;
+}
+
+.forbidden-animation {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  z-index: 5;
+  opacity: 0.7;
+}
+
+.lock-icon {
+  position: relative;
+  width: 100px;
+  height: 100px;
+}
+
+.lock-body {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 45px;
+  background-color: #ff4d4f;
+  border-radius: 8px;
+  animation: bodyShake 3s ease-in-out infinite;
+}
+
+.lock-hook {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 40px;
+  border: 10px solid #ff4d4f;
+  border-bottom: none;
+  border-radius: 40px 40px 0 0;
+  animation: hookShake 3s ease-in-out infinite;
+}
+
+@keyframes bodyShake {
+  0%, 100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-55%) rotate(-2deg);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(-45%) rotate(2deg);
+  }
+}
+
+@keyframes hookShake {
+  0%, 100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-55%) rotate(-5deg);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(-45%) rotate(5deg);
+  }
+} 

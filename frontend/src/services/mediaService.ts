@@ -1,182 +1,289 @@
 import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
 
+// 媒体文件类型定义
 export interface MediaFile {
     id: string;
+    userId: string;
     fileName: string;
-    fileSize: number;
+    filePath: string;
     fileType: string;
-    mimeType: string;
+    sizeInMB: number;
+    description: string;
+    isActive: boolean;
     url: string;
-    thumbnailUrl?: string;
-    metadata?: Record<string, any>;
-    tags?: string[];
-    isPublic: boolean;
-    uploadedAt: string;
-    uploadedBy?: string;
+    tags: string;
+    createdAt: string;
+    updatedAt: string;
 }
 
-export interface MediaUploadResult {
+// 媒体分类类型定义
+export interface MediaCategory {
     id: string;
-    fileName: string;
-    url: string;
-}
-
-export interface MediaQueryParams {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    fileType?: string;
-    tags?: string[];
-    isPublic?: boolean;
-}
-
-export interface MediaUpdateData {
-    fileName?: string;
-    tags?: string[];
-    metadata?: Record<string, any>;
-    isPublic?: boolean;
-}
-
-export interface MediaCreateData {
     name: string;
-    description?: string;
-    file: File;
-    sourceType: string;
-    tags?: string[];
+    description: string;
+    sortOrder: number;
+    parentId: string | null;
+    path: string;
+    level: number;
+    isActive: boolean;
+    createdAt: string;
+    updatedAt: string;
+    children?: MediaCategory[];
 }
 
-export interface MediaCreateResponseData {
+// 媒体项类型定义
+export interface MediaItem {
     id: string;
+    name: string;
+    description: string;
+    type: string;
     contentPath: string;
+    mimeType: string;
+    fileSize: number;
+    isActive: boolean;
+    sourceType: string;
+    sourceId: string;
+    createdAt: string;
+    updatedAt: string | null;
 }
 
-export interface MediaBatchUploadResponseData {
-    successCount: number;
-    failedCount: number;
-    items: MediaCreateResponseData[];
+// 媒体文件查询参数
+export interface MediaFileQueryParams {
+    pageIndex: number;
+    pageSize: number;
+    fileType?: string;
+    keyword?: string;
+    onlyActive?: boolean;
 }
 
-export interface EmptyResponseData {
-    success: boolean;
+// 媒体文件上传参数
+export interface MediaFileUploadParams {
+    file: File;
+    fileName: string;
+    description?: string;
 }
 
-const mediaService = {
-    // 获取媒体文件列表
-    getMediaFiles: async (params?: MediaQueryParams): Promise<PaginatedData<MediaFile> | null> => {
-        return get<PaginatedData<MediaFile>>('/media', params);
-    },
+// 媒体文件更新参数
+export interface MediaFileUpdateParams {
+    fileName?: string;
+    description?: string;
+    isActive?: boolean;
+}
 
-    // 获取单个媒体文件详情
-    getMediaFile: async (id: string): Promise<MediaFile | null> => {
-        return get<MediaFile>(`/media/${id}`);
-    },
+// 分类创建参数
+export interface CategoryCreateParams {
+    name: string;
+    description: string;
+    parentId?: string | null;
+    sortOrder: number;
+}
 
-    // 上传媒体文件
-    uploadMediaFile: async (formData: FormData): Promise<MediaUploadResult | null> => {
-        return post<MediaUploadResult>('/media/upload', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
-    },
+// 分类更新参数
+export interface CategoryUpdateParams {
+    name?: string;
+    description?: string;
+    sortOrder?: number;
+}
 
-    // 更新媒体文件信息
-    updateMediaFile: async (id: string, data: MediaUpdateData): Promise<MediaFile | null> => {
-        return put<MediaFile>(`/media/${id}`, data);
-    },
+// 分类移动参数
+export interface CategoryMoveParams {
+    parentId: string | null;
+}
 
-    // 删除媒体文件
-    deleteMediaFile: async (id: string): Promise<boolean | null> => {
-        return del<boolean>(`/media/${id}`);
-    },
+// 媒体项与分类关联参数
+export interface MediaItemCategoryParams {
+    mediaItemId: string;
+    categoryId: string;
+    sortOrder?: number;
+}
 
-    // 获取所有标签
-    getAllTags: async (): Promise<string[] | null> => {
-        return get<string[]>('/media/tags');
-    },
+// ----- 媒体文件服务 -----
 
-    // 公开/私有切换
-    toggleVisibility: async (id: string, isPublic: boolean): Promise<MediaFile | null> => {
-        return put<MediaFile>(`/media/${id}/visibility`, { isPublic });
-    },
-
-    // 批量上传
-    bulkUpload: async (formData: FormData): Promise<MediaUploadResult[] | null> => {
-        return post<MediaUploadResult[]>('/media/bulk-upload', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
-    },
-
-    // 根据标签获取文件
-    getMediaByTag: async (tag: string, params?: MediaQueryParams): Promise<PaginatedData<MediaFile> | null> => {
-        return get<PaginatedData<MediaFile>>('/media/by-tag', { ...params, tag });
-    },
-
-    // 获取媒体列表
-    getMediaItems: async (params?: MediaQueryParams): Promise<PaginatedData<MediaFile> | null> => {
-        return get<PaginatedData<MediaFile>>('/media', { params });
-    },
-
-    // 上传媒体文件
-    uploadMedia: async (mediaData: MediaCreateData): Promise<MediaCreateResponseData | null> => {
-        const formData = new FormData();
-        formData.append('name', mediaData.name);
-        if (mediaData.description) {
-            formData.append('description', mediaData.description);
-        }
-        formData.append('file', mediaData.file);
-        formData.append('sourceType', mediaData.sourceType);
-        if (mediaData.tags && mediaData.tags.length > 0) {
-            mediaData.tags.forEach(tag => {
-                formData.append('tags', tag);
-            });
-        }
-
-        return post<MediaCreateResponseData>('/media', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
-    },
-
-    // 更新媒体信息
-    updateMedia: async (id: string, mediaData: MediaUpdateData): Promise<MediaFile | null> => {
-        return put<MediaFile>(`/media/${id}`, mediaData);
-    },
-
-    // 删除媒体
-    deleteMedia: async (id: string): Promise<EmptyResponseData | null> => {
-        return del<EmptyResponseData>(`/media/${id}`);
-    },
-
-    // 激活媒体
-    activateMedia: async (id: string): Promise<MediaFile | null> => {
-        return patch<MediaFile>(`/media/${id}/activate`);
-    },
-
-    // 禁用媒体
-    deactivateMedia: async (id: string): Promise<MediaFile | null> => {
-        return patch<MediaFile>(`/media/${id}/deactivate`);
-    },
-
-    // 添加标签
-    addTag: async (id: string, tag: string): Promise<MediaFile | null> => {
-        return post<MediaFile>(`/media/${id}/tags`, { tag });
-    },
-
-    // 删除标签
-    removeTag: async (id: string, tag: string): Promise<MediaFile | null> => {
-        return del<MediaFile>(`/media/${id}/tags/${encodeURIComponent(tag)}`);
-    },
-
-    // 获取媒体内容
-    getMediaContent: async (id: string): Promise<Blob | null> => {
-        return get(`/media/${id}/content`, {
-            responseType: 'blob'
-        }) as unknown as Promise<Blob | null>;
-    }
+/**
+ * 获取媒体文件列表
+ * @param params 查询参数
+ */
+export const getMediaFiles = async (params: MediaFileQueryParams): Promise<PaginatedData<MediaFile> | null> => {
+    return await get<PaginatedData<MediaFile>>('api/mediafile', params);
 };
 
-export default mediaService; 
+/**
+ * 获取指定媒体文件
+ * @param id 媒体文件ID
+ */
+export const getMediaFileById = async (id: string): Promise<MediaFile | null> => {
+    return await get<MediaFile>(`api/mediafile/${id}`);
+};
+
+/**
+ * 上传媒体文件
+ * @param params 上传参数
+ */
+export const uploadMediaFile = async (params: MediaFileUploadParams): Promise<MediaFile | null> => {
+    const formData = new FormData();
+    formData.append('file', params.file);
+    formData.append('fileName', params.fileName);
+    if (params.description) {
+        formData.append('description', params.description);
+    }
+
+    return await post<MediaFile>('api/mediafile', formData, {
+        headers: {
+            'Content-Type': 'multipart/form-data'
+        }
+    });
+};
+
+/**
+ * 更新媒体文件
+ * @param id 媒体文件ID
+ * @param params 更新参数
+ */
+export const updateMediaFile = async (id: string, params: MediaFileUpdateParams): Promise<MediaFile | null> => {
+    return await put<MediaFile>(`api/mediafile/${id}`, params);
+};
+
+/**
+ * 删除媒体文件
+ * @param id 媒体文件ID
+ */
+export const deleteMediaFile = async (id: string): Promise<boolean> => {
+    const result = await del<any>(`api/mediafile/${id}`);
+    return result !== null;
+};
+
+/**
+ * 按类型获取媒体文件
+ * @param fileType 文件类型
+ */
+export const getMediaFilesByType = async (fileType: string): Promise<MediaFile[] | null> => {
+    return await get<MediaFile[]>(`api/mediafile/type/${fileType}`);
+};
+
+/**
+ * 获取存储使用情况
+ */
+export const getStorageUsage = async (): Promise<{ used: number, total: number } | null> => {
+    return await get<{ used: number, total: number }>('api/mediafile/usage');
+};
+
+// ----- 媒体分类服务 -----
+
+/**
+ * 获取分类树
+ */
+export const getCategoryTree = async (): Promise<MediaCategory[] | null> => {
+    return await get<MediaCategory[]>('api/mediacategory/tree');
+};
+
+/**
+ * 获取根分类
+ */
+export const getRootCategories = async (): Promise<MediaCategory[] | null> => {
+    return await get<MediaCategory[]>('api/mediacategory/root');
+};
+
+/**
+ * 获取子分类
+ * @param parentId 父分类ID
+ */
+export const getChildCategories = async (parentId: string): Promise<MediaCategory[] | null> => {
+    return await get<MediaCategory[]>(`api/mediacategory/children/${parentId}`);
+};
+
+/**
+ * 获取指定分类
+ * @param id 分类ID
+ */
+export const getCategoryById = async (id: string): Promise<MediaCategory | null> => {
+    return await get<MediaCategory>(`api/mediacategory/${id}`);
+};
+
+/**
+ * 创建分类
+ * @param params 创建参数
+ */
+export const createCategory = async (params: CategoryCreateParams): Promise<MediaCategory | null> => {
+    return await post<MediaCategory>('api/mediacategory', params);
+};
+
+/**
+ * 更新分类
+ * @param id 分类ID
+ * @param params 更新参数
+ */
+export const updateCategory = async (id: string, params: CategoryUpdateParams): Promise<MediaCategory | null> => {
+    return await put<MediaCategory>(`api/mediacategory/${id}`, params);
+};
+
+/**
+ * 移动分类
+ * @param id 分类ID
+ * @param params 移动参数
+ */
+export const moveCategory = async (id: string, params: CategoryMoveParams): Promise<MediaCategory | null> => {
+    return await put<MediaCategory>(`api/mediacategory/${id}/move`, params);
+};
+
+/**
+ * 删除分类
+ * @param id 分类ID
+ */
+export const deleteCategory = async (id: string): Promise<boolean> => {
+    const result = await del<any>(`api/mediacategory/${id}`);
+    return result !== null;
+};
+
+/**
+ * 激活分类
+ * @param id 分类ID
+ */
+export const activateCategory = async (id: string): Promise<MediaCategory | null> => {
+    return await put<MediaCategory>(`api/mediacategory/${id}/activate`, {});
+};
+
+/**
+ * 停用分类
+ * @param id 分类ID
+ */
+export const deactivateCategory = async (id: string): Promise<MediaCategory | null> => {
+    return await put<MediaCategory>(`api/mediacategory/${id}/deactivate`, {});
+};
+
+/**
+ * 获取媒体项所属的分类
+ * @param mediaItemId 媒体项ID
+ */
+export const getCategoriesByMediaItem = async (mediaItemId: string): Promise<MediaCategory[] | null> => {
+    return await get<MediaCategory[]>(`api/mediacategory/bymediaitem/${mediaItemId}`);
+};
+
+/**
+ * 获取分类下的媒体项
+ * @param categoryId 分类ID
+ * @param includeSubcategories 是否包含子分类的媒体项
+ */
+export const getMediaItemsByCategory = async (
+    categoryId: string,
+    includeSubcategories: boolean = false
+): Promise<MediaItem[] | null> => {
+    return await get<MediaItem[]>(`api/mediacategory/${categoryId}/mediaitems`, { includeSubcategories });
+};
+
+/**
+ * 将媒体项添加到分类
+ * @param params 媒体项与分类关联参数
+ */
+export const addMediaItemToCategory = async (params: MediaItemCategoryParams): Promise<boolean> => {
+    const result = await post<any>('api/mediacategory/addmediaitem', params);
+    return result !== null;
+};
+
+/**
+ * 从分类中移除媒体项
+ * @param params 媒体项与分类关联参数
+ */
+export const removeMediaItemFromCategory = async (params: MediaItemCategoryParams): Promise<boolean> => {
+    const result = await post<any>('api/mediacategory/removemediaitem', params);
+    return result !== null;
+}; 

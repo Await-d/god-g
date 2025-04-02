@@ -1,0 +1,390 @@
+.not-found-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: linear-gradient(135deg, #000428 0%, #004e92 100%);
+  padding: 2rem;
+  overflow: hidden;
+  perspective: 1000px;
+}
+
+.not-found-content {
+  background-color: rgba(255, 255, 255, 0.95);
+  padding: 40px;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2), 0 0 30px rgba(24, 144, 255, 0.2);
+  max-width: 600px;
+  width: 100%;
+  position: relative;
+  z-index: 10;
+  animation: fadeInUp 1s ease-out;
+  transition: all 0.5s ease;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.not-found-content:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3), 0 0 40px rgba(24, 144, 255, 0.3);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotateX(10deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotateX(0);
+  }
+}
+
+.not-found-result .ant-result-title {
+  font-size: 72px !important;
+  color: #1890ff !important;
+  font-weight: 900 !important;
+  margin-bottom: 16px !important;
+  text-shadow: 0 2px 10px rgba(24, 144, 255, 0.2);
+  position: relative;
+  display: inline-block;
+}
+
+.not-found-result .ant-result-title::after {
+  content: '404';
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(24, 144, 255, 0.3);
+  z-index: -1;
+  filter: blur(8px);
+  opacity: 0.7;
+}
+
+.not-found-result .ant-result-subtitle {
+  font-size: 20px !important;
+  color: #262626 !important;
+  font-weight: 500 !important;
+  margin-bottom: 24px !important;
+  position: relative;
+}
+
+.not-found-buttons {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.home-button {
+  background: linear-gradient(90deg, #1890ff 0%, #096dd9 100%) !important;
+  border: none !important;
+  min-width: 120px;
+  box-shadow: 0 2px 6px rgba(24, 144, 255, 0.3) !important;
+  transition: all 0.3s ease !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.home-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transition: all 0.6s;
+}
+
+.home-button:hover {
+  background: linear-gradient(90deg, #40a9ff 0%, #1890ff 100%) !important;
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.5) !important;
+  transform: translateY(-2px);
+}
+
+.home-button:hover::before {
+  left: 100%;
+}
+
+.back-button {
+  min-width: 120px;
+  border-color: #1890ff !important;
+  color: #1890ff !important;
+  transition: all 0.3s ease !important;
+}
+
+.back-button:hover {
+  color: #40a9ff !important;
+  border-color: #40a9ff !important;
+  background-color: rgba(24, 144, 255, 0.05) !important;
+  transform: translateY(-2px);
+}
+
+/* 动画部分 */
+.not-found-animation {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.stars {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background-color: white;
+  border-radius: 50%;
+  animation: twinkle 3s infinite alternate;
+  box-shadow: 0 0 4px 1px rgba(255, 255, 255, 0.4);
+}
+
+@keyframes twinkle {
+  0% {
+    opacity: 0.2;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.5);
+    box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.7);
+  }
+}
+
+.planet {
+  position: absolute;
+  bottom: -150px;
+  right: 10%;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle at 30% 30%, #1890ff, #003a8c);
+  border-radius: 50%;
+  box-shadow: inset -30px -30px 50px rgba(0, 0, 0, 0.4), 0 0 20px rgba(24, 144, 255, 0.8);
+  animation: rotate 120s infinite linear;
+  transition: all 0.5s ease;
+  cursor: pointer;
+}
+
+.planet:hover {
+  transform: scale(1.05) rotate(10deg);
+  box-shadow: inset -30px -30px 50px rgba(0, 0, 0, 0.4), 0 0 30px rgba(24, 144, 255, 1);
+}
+
+@keyframes rotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.astronaut {
+  position: absolute;
+  top: 30%;
+  right: 20%;
+  width: 60px;
+  height: 100px;
+  animation: float 6s infinite ease-in-out;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 2;
+}
+
+.astronaut:hover {
+  transform: scale(1.2) rotate(10deg) translateY(-10px);
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0) rotate(5deg);
+  }
+  50% {
+    transform: translateY(-20px) rotate(-5deg);
+  }
+}
+
+.astronaut-body {
+  position: absolute;
+  top: 30px;
+  left: 15px;
+  width: 30px;
+  height: 45px;
+  background-color: white;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+}
+
+.astronaut-head {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 40px;
+  height: 40px;
+  background-color: white;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+}
+
+.astronaut-visor {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 25px;
+  height: 15px;
+  background-color: #1890ff;
+  border-radius: 10px;
+  box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.3);
+}
+
+.astronaut-arm {
+  position: absolute;
+  width: 10px;
+  height: 30px;
+  background-color: white;
+  border-radius: 5px;
+}
+
+.astronaut-arm.left {
+  top: 35px;
+  left: 5px;
+  transform: rotate(-20deg);
+  animation: waveLeft 3s infinite alternate;
+}
+
+.astronaut-arm.right {
+  top: 35px;
+  right: 5px;
+  transform: rotate(20deg);
+  animation: waveRight 3s infinite alternate;
+}
+
+@keyframes waveLeft {
+  0%, 100% {
+    transform: rotate(-20deg);
+  }
+  50% {
+    transform: rotate(-30deg);
+  }
+}
+
+@keyframes waveRight {
+  0%, 100% {
+    transform: rotate(20deg);
+  }
+  50% {
+    transform: rotate(40deg);
+  }
+}
+
+.astronaut-leg {
+  position: absolute;
+  width: 10px;
+  height: 25px;
+  background-color: white;
+  border-radius: 5px;
+  bottom: 0;
+}
+
+.astronaut-leg.left {
+  left: 12px;
+}
+
+.astronaut-leg.right {
+  right: 12px;
+}
+
+/* 流星效果 */
+.meteor {
+  position: absolute;
+  width: 100px;
+  height: 2px;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff 50%, rgba(255, 255, 255, 0));
+  animation: meteor-fall 6s infinite ease-in;
+  top: 0;
+  opacity: 0;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 0 5px #fff);
+}
+
+@keyframes meteor-fall {
+  0% {
+    opacity: 0;
+    top: -10%;
+    left: -10%;
+    transform: rotate(45deg) translateX(0);
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    top: 110%;
+    left: 110%;
+    transform: rotate(45deg) translateX(500px);
+  }
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .not-found-buttons {
+    flex-direction: column;
+  }
+  
+  .home-button, .back-button {
+    width: 100%;
+  }
+  
+  .planet {
+    width: 150px;
+    height: 150px;
+    bottom: -50px;
+  }
+  
+  .astronaut {
+    top: 50%;
+    right: 10%;
+    transform: scale(0.8);
+  }
+  
+  .not-found-content {
+    padding: 30px 20px;
+  }
+  
+  .not-found-result .ant-result-title {
+    font-size: 60px !important;
+  }
+  
+  .not-found-result .ant-result-subtitle {
+    font-size: 16px !important;
+  }
+}
+
+/* 暗色模式支持 */
+@media (prefers-color-scheme: dark) {
+  .not-found-content {
+    background-color: rgba(30, 30, 30, 0.9);
+  }
+  
+  .not-found-result .ant-result-subtitle {
+    color: rgba(255, 255, 255, 0.85) !important;
+  }
+} 
