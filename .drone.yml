@@ -1,0 +1,35 @@
+kind: pipeline
+type: docker
+name: godapi-deployment
+
+steps:
+  - name: build-and-deploy
+    image: docker:dind
+    volumes:
+      - name: docker-socket
+        path: /var/run/docker.sock
+      - name: app-config
+        path: /config
+    commands:
+      - docker build -t godapi:latest .
+      - docker stop godapi-container || true
+      - docker rm godapi-container || true
+      - >
+        docker run -d --name godapi-container 
+        -p 5101:80
+        -v /data/godapi/config:/app/config
+        -v /data/godapi/uploads:/app/wwwroot/uploads
+        --restart always
+        godapi:latest
+
+volumes:
+  - name: docker-socket
+    host:
+      path: /var/run/docker.sock
+  - name: app-config
+    host:
+      path: /data/godapi/config
+
+trigger:
+  branch:
+    - main 
