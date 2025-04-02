@@ -2,3 +2,6 @@
 /*/obj
 /*/bin
 /frontend/node_modules
+/**/obj/
+/**/bin/
+/.idea
