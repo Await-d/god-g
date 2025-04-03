@@ -21,18 +21,22 @@ namespace Application.Auth
     public class AuthApplicationService : IAuthApplicationService
     {
         private readonly IAuthService _authService;
+        private readonly IOAuthService _oauthService;
         private readonly JwtSettings _jwtSettings;
 
         /// <summary>
         /// 构造函数
         /// </summary>
         /// <param name="authService">认证服务</param>
+        /// <param name="oauthService">OAuth服务</param>
         /// <param name="jwtSettings">JWT设置</param>
         public AuthApplicationService(
             IAuthService authService,
+            IOAuthService oauthService,
             IOptions<JwtSettings> jwtSettings)
         {
             _authService = authService;
+            _oauthService = oauthService;
             _jwtSettings = jwtSettings.Value;
         }
 
@@ -250,6 +254,333 @@ namespace Application.Auth
         {
             // 生成一个随机的刷新令牌
             return Guid.NewGuid().ToString();
+        }
+
+        /// <summary>
+        /// 验证邮箱
+        /// </summary>
+        /// <param name="userId">用户ID</param>
+        /// <param name="token">验证令牌</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>验证结果</returns>
+        public async Task<bool> VerifyEmailAsync(string userId, string token, CancellationToken cancellationToken = default)
+        {
+            // 实际应用中应该验证令牌的有效性
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(token))
+            {
+                throw new ArgumentException("用户ID和验证令牌不能为空");
+            }
+
+            try
+            {
+                var user = await _authService.GetUserByIdAsync(Guid.Parse(userId), cancellationToken);
+                if (user == null)
+                {
+                    return false;
+                }
+
+                // 验证邮箱
+                // 实际应用中应该验证令牌的有效性
+                user.VerifyEmail();
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 重新发送验证邮件
+        /// </summary>
+        /// <param name="email">邮箱地址</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>发送结果</returns>
+        public async Task<bool> ResendVerificationEmailAsync(string email, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(email))
+            {
+                throw new ArgumentException("邮箱不能为空", nameof(email));
+            }
+
+            var user = await _authService.GetUserByUsernameAsync(email, cancellationToken);
+            if (user == null)
+            {
+                return false;
+            }
+
+            // 发送验证邮件
+            // 实际应用中需要生成令牌并发送邮件
+
+            return true;
+        }
+
+        /// <summary>
+        /// 忘记密码
+        /// </summary>
+        /// <param name="email">邮箱</param>
+        /// <param name="captchaCode">验证码</param>
+        /// <param name="captchaId">验证码ID</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>发送结果</returns>
+        public async Task<bool> ForgotPasswordAsync(string email, string captchaCode, string captchaId, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(email))
+            {
+                throw new ArgumentException("邮箱不能为空", nameof(email));
+            }
+
+            // 验证验证码
+            // 实际应用中需要验证验证码的有效性
+
+            var user = await _authService.GetUserByUsernameAsync(email, cancellationToken);
+            if (user == null)
+            {
+                // 不要泄露用户存在与否的信息
+                return true;
+            }
+
+            // 发送重置密码邮件
+            // 实际应用中需要生成令牌并发送邮件
+
+            return true;
+        }
+
+        /// <summary>
+        /// 重置密码
+        /// </summary>
+        /// <param name="userId">用户ID</param>
+        /// <param name="token">重置令牌</param>
+        /// <param name="newPassword">新密码</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>重置结果</returns>
+        public async Task<bool> ResetPasswordAsync(string userId, string token, string newPassword, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(token) || string.IsNullOrEmpty(newPassword))
+            {
+                throw new ArgumentException("用户ID、重置令牌和新密码不能为空");
+            }
+
+            try
+            {
+                var user = await _authService.GetUserByIdAsync(Guid.Parse(userId), cancellationToken);
+                if (user == null)
+                {
+                    return false;
+                }
+
+                // 验证重置令牌
+                // 实际应用中需要验证令牌的有效性
+
+                // 更新密码
+                var passwordHash = _authService.HashPassword(newPassword);
+                user.UpdatePassword(passwordHash);
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 修改密码
+        /// </summary>
+        /// <param name="userId">用户ID</param>
+        /// <param name="oldPassword">旧密码</param>
+        /// <param name="newPassword">新密码</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>修改结果</returns>
+        public async Task<bool> ChangePasswordAsync(string userId, string oldPassword, string newPassword, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(oldPassword) || string.IsNullOrEmpty(newPassword))
+            {
+                throw new ArgumentException("用户ID、旧密码和新密码不能为空");
+            }
+
+            try
+            {
+                var user = await _authService.GetUserByIdAsync(Guid.Parse(userId), cancellationToken);
+                if (user == null)
+                {
+                    return false;
+                }
+
+                // 验证旧密码
+                if (!_authService.VerifyPassword(oldPassword, user.PasswordHash))
+                {
+                    return false;
+                }
+
+                // 更新密码
+                var passwordHash = _authService.HashPassword(newPassword);
+                user.UpdatePassword(passwordHash);
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 获取第三方登录URL
+        /// </summary>
+        /// <param name="provider">第三方提供商</param>
+        /// <param name="redirectUrl">重定向URL</param>
+        /// <param name="state">状态参数</param>
+        /// <returns>授权URL</returns>
+        public async Task<string> GetOAuthUrlAsync(string provider, string redirectUrl, string state = null)
+        {
+            try
+            {
+                return await _oauthService.GetAuthorizationUrlAsync(provider, redirectUrl, state);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"获取第三方登录URL失败: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// 第三方登录回调处理
+        /// </summary>
+        /// <param name="provider">第三方提供商</param>
+        /// <param name="code">授权码</param>
+        /// <param name="state">状态参数</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>登录结果</returns>
+        public async Task<LoginResultDto> OAuthCallbackAsync(string provider, string code, string state, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                // 处理OAuth回调
+                var userInfo = await _oauthService.ProcessCallbackAsync(provider, code, cancellationToken);
+
+                // 查找或创建用户
+                var user = await _oauthService.FindOrCreateUserAsync(userInfo, cancellationToken);
+
+                // 生成JWT令牌
+                var accessToken = GenerateJwtToken(user);
+                var refreshToken = GenerateRefreshToken();
+
+                // 设置过期时间
+                var expiresAt = DateTimeOffset.UtcNow.AddMinutes(_jwtSettings.ExpiryMinutes).ToUnixTimeSeconds();
+
+                // 记录登录
+                user.RecordLogin();
+
+                return new LoginResultDto
+                {
+                    UserId = user.Id,
+                    Username = user.Username,
+                    AccessToken = accessToken,
+                    RefreshToken = refreshToken,
+                    ExpiresAt = expiresAt,
+                    Roles = user.Roles?.Select(r => r.Name).ToList() ?? new List<string>()
+                };
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"处理第三方登录回调失败: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// 绑定第三方账号
+        /// </summary>
+        /// <param name="userId">用户ID</param>
+        /// <param name="provider">第三方提供商</param>
+        /// <param name="code">授权码</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>绑定结果</returns>
+        public async Task<bool> BindOAuthAccountAsync(string userId, string provider, string code, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(provider) || string.IsNullOrEmpty(code))
+            {
+                throw new ArgumentException("用户ID、提供商和授权码不能为空");
+            }
+
+            try
+            {
+                var userGuid = Guid.Parse(userId);
+
+                // 处理OAuth回调
+                var userInfo = await _oauthService.ProcessCallbackAsync(provider, code, cancellationToken);
+
+                // 绑定账号
+                return await _oauthService.BindUserAccountAsync(userGuid, userInfo, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"绑定第三方账号失败: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// 解绑第三方账号
+        /// </summary>
+        /// <param name="userId">用户ID</param>
+        /// <param name="provider">第三方提供商</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>解绑结果</returns>
+        public async Task<bool> UnbindOAuthAccountAsync(string userId, string provider, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(provider))
+            {
+                throw new ArgumentException("用户ID和提供商不能为空");
+            }
+
+            try
+            {
+                var userGuid = Guid.Parse(userId);
+
+                // 解绑账号
+                return await _oauthService.UnbindUserAccountAsync(userGuid, provider, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"解绑第三方账号失败: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// 获取已绑定的第三方账号列表
+        /// </summary>
+        /// <param name="userId">用户ID</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>第三方账号列表</returns>
+        public async Task<List<OAuthAccountDto>> GetOAuthAccountsAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrEmpty(userId))
+            {
+                throw new ArgumentException("用户ID不能为空", nameof(userId));
+            }
+
+            try
+            {
+                var userGuid = Guid.Parse(userId);
+
+                // 获取绑定的账号列表
+                var accounts = await _oauthService.GetUserOAuthAccountsAsync(userGuid, cancellationToken);
+
+                // 转换为DTO
+                return accounts.Select(a => new Dtos.OAuthAccountDto
+                {
+                    Provider = a.Provider,
+                    ProviderId = a.ProviderId,
+                    DisplayName = a.DisplayName,
+                    AvatarUrl = a.AvatarUrl,
+                    BindTime = a.CreatedAt
+                }).ToList();
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"获取第三方账号列表失败: {ex.Message}", ex);
+            }
         }
     }
 }
