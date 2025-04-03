@@ -5,7 +5,7 @@
   align-items: center;
   min-height: 100vh;
   width: 100%;
-  background: linear-gradient(135deg, #111, #333);
+  background: linear-gradient(135deg, #FAE2F2, #333);
   position: relative;
   overflow: hidden;
 }
@@ -139,6 +139,24 @@
   margin-top: 30px;
   font-size: 12px;
   opacity: 0.7;
+}
+
+/* 新增: 登录/注册页脚链接样式 */
+.login-footer-link {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 14px;
+  color: #8c8c8c;
+}
+
+.login-footer-link a {
+  color: #1890ff;
+  font-weight: 500;
+  transition: color 0.3s;
+}
+
+.login-footer-link a:hover {
+  color: #40a9ff;
 }
 
 /* 响应式调整 */
@@ -299,4 +317,65 @@
       box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
     }
   }
+}
+
+/* 新增: 第三方登录分隔符 */
+.third-party-divider {
+  color: #8c8c8c !important;
+  font-size: 13px !important;
+  margin: 24px 0 !important;
+}
+
+.third-party-divider::before,
+.third-party-divider::after {
+  border-top-color: #d9d9d9 !important; /* 匹配边框颜色 */
+}
+
+/* 新增: 第三方登录图标容器 */
+.third-party-login-icons {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+/* 新增: 第三方登录图标按钮 */
+.third-party-icon {
+  font-size: 20px !important;
+  width: 44px !important; 
+  height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px solid #d9d9d9 !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s ease !important;
+}
+
+.third-party-icon:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+  border-color: #bfbfbf !important;
+}
+
+/* 特定图标颜色 */
+.third-party-icon.gitee {
+  color: #C71D23 !important; /* Gitee 红色 */
+}
+.third-party-icon.gitee:hover {
+  border-color: #C71D23 !important;
+}
+
+.third-party-icon.github {
+  color: #24292f !important; /* GitHub 黑色 */
+}
+.third-party-icon.github:hover {
+  border-color: #24292f !important;
+}
+
+.third-party-icon.google {
+  color: #DB4437 !important; /* Google 红色 */
+}
+.third-party-icon.google:hover {
+  border-color: #DB4437 !important;
 } 

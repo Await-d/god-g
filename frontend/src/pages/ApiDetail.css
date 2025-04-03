@@ -1,0 +1,197 @@
+/* ApiDetail.css */
+
+.api-detail-container {
+  min-height: 100vh;
+  background: linear-gradient(to bottom, #f0f2f5, #e6f7ff);
+  padding: 24px;
+}
+
+.api-detail-loading,
+.api-detail-not-found {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 80vh;
+  font-size: 18px;
+  color: #595959;
+}
+
+.api-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  background: #fff;
+  padding: 16px 24px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+}
+
+.back-link {
+  color: #1890ff;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.3s;
+}
+
+.back-link:hover {
+  color: #40a9ff;
+}
+
+.api-breadcrumb .ant-breadcrumb-link a {
+  color: #595959;
+  transition: color 0.3s;
+}
+
+.api-breadcrumb .ant-breadcrumb-link a:hover {
+  color: #1890ff;
+}
+
+.api-breadcrumb .ant-breadcrumb-separator {
+  color: #bfbfbf;
+}
+
+.api-detail-main {
+  padding: 0 !important; /* Override gutter padding */
+}
+
+.api-info-card,
+.api-docs-card {
+  background: #fff !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+  height: 100%;
+}
+
+.api-info-card .ant-card-body,
+.api-docs-card .ant-card-body {
+  padding: 24px !important;
+}
+
+.api-info-title {
+  color: #262626 !important;
+  margin-bottom: 12px !important;
+}
+
+.api-info-description {
+  color: #595959 !important;
+  margin-bottom: 20px !important;
+}
+
+.api-info-card .ant-descriptions-item-label {
+  font-weight: 500;
+  color: #595959;
+}
+
+.api-info-card .ant-descriptions-item-content {
+  color: #262626;
+}
+
+/* 文档和示例卡片样式 */
+.api-docs-card .ant-tabs-nav {
+  margin-bottom: 20px !important;
+}
+
+.api-docs-card .ant-tabs-tab {
+  font-weight: 500;
+}
+
+.api-docs-card .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #1890ff !important;
+}
+
+.api-docs-card .ant-tabs-ink-bar {
+  background: #1890ff !important;
+}
+
+.api-docs-card .ant-collapse {
+  background-color: #fafafa !important;
+  border: 1px solid #d9d9d9 !important;
+  border-radius: 4px;
+}
+
+.api-docs-card .ant-collapse-item {
+  border-bottom: 1px solid #d9d9d9 !important;
+}
+
+.api-docs-card .ant-collapse-header {
+  font-weight: 500 !important;
+  background-color: #f5f5f5 !important;
+}
+
+.api-docs-card .ant-descriptions-item-label {
+  background-color: #f8f8f8;
+}
+
+.code-block-container {
+  position: relative;
+  margin-top: 16px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.code-block-container pre {
+  margin: 0 !important;
+  padding: 16px !important;
+  border-radius: 6px !important;
+}
+
+.copy-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.7) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: blur(4px);
+  transition: all 0.3s ease !important;
+}
+
+.copy-button:hover {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  color: #fff !important;
+}
+
+.copy-button .anticon-check-circle {
+  color: #52c41a !important;
+}
+
+/* 代码示例的Tab样式 */
+.api-docs-card .ant-tabs-left > .ant-tabs-nav {
+  background-color: #fafafa;
+  border-right: 1px solid #f0f0f0;
+  padding-top: 8px;
+}
+
+.api-docs-card .ant-tabs-left > .ant-tabs-nav .ant-tabs-tab {
+  padding: 8px 16px !important;
+  margin-bottom: 4px !important;
+}
+
+.api-docs-card .ant-tabs-left > .ant-tabs-content-holder {
+  border-left: none;
+}
+
+.api-docs-card .ant-tabs-left > .ant-tabs-content-holder .ant-tabs-tabpane {
+  padding-left: 0 !important;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .api-detail-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .api-detail-main .ant-col {
+    padding: 0 !important; /* Reset padding on smaller screens */
+  }
+  
+  .api-info-card,
+  .api-docs-card {
+    margin-bottom: 24px;
+  }
+} 

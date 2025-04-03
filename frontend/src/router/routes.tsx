@@ -23,6 +23,10 @@ import MediaManagement from '@/pages/MediaManagement';
 import NotFound from '@/pages/NotFound';
 import Forbidden from '@/pages/Forbidden';
 import Login from '@/pages/Login';
+import Register from '@/pages/Register'; // 导入注册页面
+import FreeApiShowcase from '@/pages/FreeApiShowcase'; // 导入免费API展示页面
+import ApiDetail from '@/pages/ApiDetail'; // 导入API详情页面
+import OAuthCallback from '@/pages/OAuthCallback'; // 导入回调页面
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -58,6 +62,22 @@ const routes: RouteConfig[] = [
         isPublic: true,
         noLayout: true, // 门户页不需要使用默认布局
         hideInMenu: true // 不在菜单中显示
+    },
+    {
+        path: '/free-api',
+        key: 'free-api',
+        element: <FreeApiShowcase />,
+        isPublic: true,
+        noLayout: true, // 免费API展示页面不需要默认布局
+        hideInMenu: true
+    },
+    {
+        path: '/free-api/:apiId',
+        key: 'free-api-detail',
+        element: <ApiDetail />,
+        isPublic: true,
+        noLayout: true, // API详情页不需要默认布局
+        hideInMenu: true
     },
     {
         path: '/dashboard',
@@ -176,21 +196,39 @@ const routes: RouteConfig[] = [
         element: <Login />,
         hideInMenu: true,
         isPublic: true,
-        noLayout: true  // 添加noLayout属性，使登录页面不使用默认布局
+        noLayout: true
+    },
+    {
+        path: '/register',
+        key: 'register',
+        element: <Register />,
+        hideInMenu: true,
+        isPublic: true,
+        noLayout: true
+    },
+    {
+        path: '/oauth/callback', // 第三方登录回调路径
+        key: 'oauth-callback',
+        element: <OAuthCallback />,
+        hideInMenu: true,
+        isPublic: true,
+        noLayout: true // 回调页面通常不需要布局
     },
     {
         path: '/403',
         key: 'forbidden',
         element: <Forbidden />,
         hideInMenu: true,
-        isPublic: true
+        isPublic: true,
+        noLayout: true
     },
     {
         path: '*',
         key: 'not-found',
         element: <NotFound />,
         hideInMenu: true,
-        isPublic: true
+        isPublic: true,
+        noLayout: true
     }
 ];
 

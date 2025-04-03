@@ -2,14 +2,15 @@
  * @Author: Await
  * @Date: 2025-04-02 20:28:53
  * @LastEditors: Await
- * @LastEditTime: 2025-04-02 21:14:45
+ * @LastEditTime: 2025-04-03 21:52:13
  * @Description: 请填写简介
  */
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Button, Typography, message, Card, Spin } from 'antd';
-import { UserOutlined, LockOutlined, ApiOutlined, SafetyOutlined, EyeTwoTone, EyeInvisibleOutlined } from '@ant-design/icons';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Form, Input, Button, Typography, message, Card, Spin, Tooltip, Space, Divider } from 'antd';
+import { UserOutlined, LockOutlined, ApiOutlined, SafetyOutlined, EyeTwoTone, EyeInvisibleOutlined, GithubOutlined, GoogleOutlined } from '@ant-design/icons';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
+import { FaGit } from 'react-icons/fa';
 import './Login.css';
 
 const { Title } = Typography;
@@ -65,14 +66,21 @@ const Login: React.FC = () => {
 
             // 添加成功动画的延迟
             setTimeout(() => {
-                // 登录成功后导航到来源页面或首页
-                navigate(from, { replace: true });
+                // 登录成功后统一导航到仪表盘
+                navigate('/dashboard', { replace: true });
             }, 500);
         } catch (error: any) {
             message.error(error.message || '登录失败');
         } finally {
             setLoading(false);
         }
+    };
+
+    // 处理第三方登录 (模拟)
+    const handleThirdPartyLogin = (provider: string) => {
+        message.info(`正在通过 ${provider} 登录...`);
+        // 实际应调用 AuthContext 中的函数，例如: thirdPartyLogin(provider)
+        // 然后处理回调和导航
     };
 
     return (
@@ -138,8 +146,42 @@ const Login: React.FC = () => {
                         </Button>
                     </Form>
 
-                    <div className="demo-info">
+                    {/* 第三方登录 */}
+                    <Divider className="third-party-divider">或使用以下方式登录</Divider>
+                    <Space className="third-party-login-icons" align="center" size="large">
+                        <Tooltip title="使用 Gitee 登录">
+                            <Button
+                                shape="circle"
+                                icon={<FaGit />}
+                                className="third-party-icon gitee"
+                                onClick={() => handleThirdPartyLogin('Gitee')}
+                            />
+                        </Tooltip>
+                        <Tooltip title="使用 GitHub 登录">
+                            <Button
+                                shape="circle"
+                                icon={<GithubOutlined />}
+                                className="third-party-icon github"
+                                onClick={() => handleThirdPartyLogin('GitHub')}
+                            />
+                        </Tooltip>
+                        <Tooltip title="使用 Google 登录">
+                            <Button
+                                shape="circle"
+                                icon={<GoogleOutlined />}
+                                className="third-party-icon google"
+                                onClick={() => handleThirdPartyLogin('Google')}
+                            />
+                        </Tooltip>
+                    </Space>
+
+                    {/* <div className="demo-info">
                         <p>演示账号: admin / 密码: admin</p>
+                    </div> */}
+
+                    {/* 添加注册入口 */}
+                    <div className="login-footer-link">
+                        还没有账户？<Link to="/register">立即注册</Link>
                     </div>
 
                     <div className="footer-info">

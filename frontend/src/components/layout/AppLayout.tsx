@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Layout, Menu, Breadcrumb, Avatar, Dropdown, theme } from 'antd';
+import type { BreadcrumbProps } from 'antd';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
     MenuUnfoldOutlined,
@@ -25,50 +26,53 @@ const mockUserPermissions: Permission[] = [
 
 const AppLayout: React.FC = () => {
     const [collapsed, setCollapsed] = useState(false);
-    const [breadcrumbs, setBreadcrumbs] = useState<{ path: string; label: string }[]>([]);
+    const [breadcrumbItems, setBreadcrumbItems] = useState<BreadcrumbProps['items']>([]);
     const navigate = useNavigate();
     const location = useLocation();
     const { token } = theme.useToken();
 
-    // 菜单项
-    const menuItems = getMenuItems(mockUserPermissions);
+    // 使用 useMemo 记忆菜单项
+    const menuItems = useMemo(() => getMenuItems(mockUserPermissions), []);
 
-    // 生成面包屑
+    // 生成面包屑 (items 格式)
     useEffect(() => {
-        const generateBreadcrumbs = () => {
+        const generateBreadcrumbItems = () => {
             const paths = location.pathname.split('/').filter(Boolean);
             let currentPath = '';
-            const items = [];
-
-            // 起始项
-            items.push({ path: '/dashboard', label: '首页' });
+            const items: BreadcrumbProps['items'] = [
+                { title: <a onClick={() => navigate('/dashboard')}>首页</a> }
+            ];
 
             paths.forEach((path, index) => {
                 currentPath += `/${path}`;
 
-                // 尝试查找匹配的菜单项以获取标签
-                const findMenuLabel = (menuItems: any[]): string | null => {
-                    for (const item of menuItems) {
-                        if (item.key === currentPath) {
+                const findMenuLabel = (menuData: any[], targetPath: string): string | null => {
+                    for (const item of menuData) {
+                        if (item.key === targetPath) {
                             return item.label;
                         }
                         if (item.children) {
-                            const label = findMenuLabel(item.children);
+                            const label = findMenuLabel(item.children, targetPath);
                             if (label) return label;
                         }
                     }
                     return null;
                 };
 
-                const label = findMenuLabel(menuItems) || path.charAt(0).toUpperCase() + path.slice(1);
-                items.push({ path: currentPath, label });
+                const label = findMenuLabel(menuItems, currentPath) || path.charAt(0).toUpperCase() + path.slice(1);
+
+                const isLast = index === paths.length - 1;
+
+                items.push({
+                    title: isLast ? label : <a onClick={() => navigate(currentPath)}>{label}</a>
+                });
             });
 
-            setBreadcrumbs(items);
+            setBreadcrumbItems(items);
         };
 
-        generateBreadcrumbs();
-    }, [location.pathname, menuItems]);
+        generateBreadcrumbItems();
+    }, [location.pathname, menuItems, navigate]);
 
     // 用户菜单项
     const userMenuItems = [
@@ -120,17 +124,7 @@ const AppLayout: React.FC = () => {
                             className: 'trigger',
                             onClick: () => setCollapsed(!collapsed),
                         })}
-                        <Breadcrumb className="breadcrumb">
-                            {breadcrumbs.map((item, index) => (
-                                <Breadcrumb.Item key={index}>
-                                    {index < breadcrumbs.length - 1 ? (
-                                        <a onClick={() => navigate(item.path)}>{item.label}</a>
-                                    ) : (
-                                        item.label
-                                    )}
-                                </Breadcrumb.Item>
-                            ))}
-                        </Breadcrumb>
+                        <Breadcrumb className="breadcrumb" items={breadcrumbItems} />
                     </div>
                     <div className="header-right">
                         <div className="notification">

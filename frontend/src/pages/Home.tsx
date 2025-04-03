@@ -89,17 +89,17 @@ const Home: React.FC = () => {
         {
             title: "高效的路由转发",
             description: "通过简单配置，实现复杂API的智能路由和转发，大幅提升开发效率。",
-            image: "https://via.placeholder.com/600x400?text=路由转发示例"
+            image: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80"
         },
         {
             title: "直观的监控面板",
             description: "全方位监控系统性能，及时发现并解决潜在问题，确保服务稳定运行。",
-            image: "https://via.placeholder.com/600x400?text=监控面板示例"
+            image: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80"
         },
         {
             title: "便捷的媒体管理",
             description: "拖拽式上传，智能分类，一键式发布，让媒体资源管理变得简单高效。",
-            image: "https://via.placeholder.com/600x400?text=媒体管理示例"
+            image: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?ixlib=rb-1.2.1&auto=format&fit=crop&w=600&q=80"
         }
     ];
 
@@ -114,6 +114,7 @@ const Home: React.FC = () => {
                 <nav className="nav-links">
                     <a href="#features">功能特点</a>
                     <a href="#showcase">功能展示</a>
+                    <Link to="/free-api">免费API</Link>
                     <a href="#cta">立即开始</a>
                     <Link to="/login" className="login-button">登录</Link>
                 </nav>
@@ -143,7 +144,7 @@ const Home: React.FC = () => {
                 </div>
                 <div className="hero-image-container">
                     <div className="hero-image">
-                        <img src="https://via.placeholder.com/500x300?text=API网关管理平台" alt="API Gateway" />
+                        <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?ixlib=rb-1.2.1&auto=format&fit=crop&w=500&q=80" alt="API Gateway Platform" />
                     </div>
                     <div className="floating-elements">
                         <div className="float-element e1"><ApiOutlined /></div>
@@ -193,17 +194,15 @@ const Home: React.FC = () => {
                     </Paragraph>
                 </div>
 
-                <Row gutter={[32, 32]} className="features-grid">
+                <div className="features-grid">
                     {features.map((feature, index) => (
-                        <Col xs={24} sm={12} lg={8} key={index}>
-                            <Card className="feature-card animate-on-scroll">
-                                <div className="feature-icon-wrapper">{feature.icon}</div>
-                                <Title level={4} className="feature-title">{feature.title}</Title>
-                                <Paragraph className="feature-description">{feature.description}</Paragraph>
-                            </Card>
-                        </Col>
+                        <Card className="feature-card animate-on-scroll" key={index}>
+                            <div className="feature-icon-wrapper">{feature.icon}</div>
+                            <Title level={4} className="feature-title">{feature.title}</Title>
+                            <Paragraph className="feature-description">{feature.description}</Paragraph>
+                        </Card>
                     ))}
-                </Row>
+                </div>
             </section>
 
             {/* 功能展示轮播 */}
