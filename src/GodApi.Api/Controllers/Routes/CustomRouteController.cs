@@ -47,9 +47,11 @@ public class CustomRouteController : ControllerBase
     /// <returns>用户ID</returns>
     private Guid GetCurrentUserId()
     {
-        var userIdClaim = User.FindFirst("userId")?.Value;
+        // 从ClaimTypes.NameIdentifier (sub)声明中获取用户ID
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
         {
+            _logger.LogWarning("无法从令牌中获取用户ID，用户可能未正确授权");
             throw new UnauthorizedAccessException("无法获取用户ID");
         }
         return userId;

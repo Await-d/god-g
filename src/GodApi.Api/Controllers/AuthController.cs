@@ -373,7 +373,7 @@ namespace GodApi.Api.Controllers
         /// <param name="request">包含令牌的请求</param>
         /// <returns>验证结果</returns>
         [HttpPost("validate-token")]
-        // [AllowAnonymous]
+        [AllowAnonymous]
         public ApiResult<bool> ValidateToken([FromBody] ValidateTokenRequestVo request)
         {
             _logger.LogInformation("验证令牌");

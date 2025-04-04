@@ -1,4 +1,4 @@
-import { get, post, put, del, patch, PaginatedData } from './api';
+import { get, post, put, del, patch, PaginatedData, setApiBaseUrl } from './api';
 import {
     LoginRequest,
     RegisterRequest,
@@ -73,6 +73,13 @@ export interface EmptyResponseData {
 }
 
 const authService = {
+    // 设置API基础URL
+    setBaseURL: (baseURL: string): void => {
+        // 调用API模块的setApiBaseUrl函数设置基础URL
+        setApiBaseUrl(baseURL);
+        console.log('API基础URL已设置为:', baseURL);
+    },
+
     // 用户登录
     login: async (loginRequest: LoginRequest): Promise<LoginResult> => {
         return post<LoginResult>('/api/auth/login', loginRequest);

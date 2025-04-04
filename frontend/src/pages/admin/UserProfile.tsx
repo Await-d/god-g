@@ -22,7 +22,6 @@ import {
     LockOutlined,
     UploadOutlined,
     BellOutlined,
-    SafetyCertificateOutlined,
     ApiOutlined
 } from '@ant-design/icons';
 import { useAuth } from '@/contexts/AuthContext';
@@ -204,7 +203,6 @@ const ProfileForm = ({ profileData, onFinish, onCancel, uploadProps }: {
 };
 
 const UserProfile: React.FC = () => {
-    const { user } = useAuth();
     const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
     const [profileData, setProfileData] = useState<UserProfileResponse | null>(null);

@@ -20,6 +20,17 @@ export interface PaginatedData<T> {
     totalPages: number;
 }
 
+// 设置API基础URL
+export const setApiBaseUrl = (baseURL: string): void => {
+    if (!baseURL) {
+        console.warn('尝试设置空的baseURL，已忽略');
+        return;
+    }
+
+    console.log('设置API基础URL:', baseURL);
+    api.defaults.baseURL = baseURL;
+};
+
 // 获取全局配置
 const getConfig = () => {
     const config = (window as any).GODAPI_CONFIG;

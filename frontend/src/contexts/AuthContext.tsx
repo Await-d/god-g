@@ -4,6 +4,7 @@ import authService from '@/services/authService';
 import { useUserStore } from '@/store/useUserStore';
 import { LoginRequest, RegisterRequest, OAuthUrlRequest, OAuthCallbackRequest } from '@/types/auth';
 import { message } from 'antd';
+import { useConfig } from './ConfigContext';
 
 interface AuthContextType {
     user: UserInfo | null;
@@ -45,6 +46,7 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const { config, isLoading: configLoading } = useConfig();
     const { user: storeUser, login: storeLogin, logout: storeLogout } = useUserStore();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // 初始加载用户信息 - 从token自动恢复
     useEffect(() => {
+        // 只有在配置加载完成后才执行
+        if (configLoading) {
+            console.log('等待配置加载完成...');
+            return;
+        }
+
+        // 设置API服务的baseURL
+        if (config.baseURL) {
+            console.log('设置API服务的baseURL:', config.baseURL);
+            authService.setBaseURL(config.baseURL);
+        }
+
         const loadUser = async () => {
             try {
                 setLoading(true);
@@ -96,7 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
 
         loadUser();
-    }, []);
+    }, [configLoading, config]);
 
     // 登录
     const login = async (username: string, password: string, rememberMe: boolean = false, captchaCode?: string, captchaId?: string): Promise<void> => {
@@ -147,7 +161,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const userInfo = {
                     id: loginResult.userId,
                     name: loginResult.username,
-                    avatar:loginResult.avatar,
+                    avatar: loginResult.avatar,
                     email: '',  // API结果中没有email，可以根据需要调整
                     role: userRole,
                     permissions: permissions as Permission[], // 使用转换后的权限列表，确保类型正确
