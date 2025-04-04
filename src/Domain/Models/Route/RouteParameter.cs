@@ -6,9 +6,9 @@ public class RouteParameter
 {
     public Guid Id { get; private set; }
     public string Name { get; private set; }
-    public string Description { get; private set; }
+    public string? Description { get; private set; }
     public bool IsRequired { get; private set; }
-    public string DefaultValue { get; private set; }
+    public string? DefaultValue { get; private set; }
     public string ValidationRule { get; private set; }
     public Guid DynamicRouteId { get; private set; }
 

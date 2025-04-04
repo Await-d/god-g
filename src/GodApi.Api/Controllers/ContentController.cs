@@ -216,36 +216,3 @@ public class ContentController : ControllerBase
         return Ok(contents);
     }
 }
-
-/// <summary>
-/// 删除内容请求
-/// </summary>
-public class DeleteContentRequest
-{
-    /// <summary>
-    /// 内容ID
-    /// </summary>
-    public Guid ContentId { get; set; }
-}
-
-/// <summary>
-/// 发布内容请求
-/// </summary>
-public class PublishContentRequest
-{
-    /// <summary>
-    /// 内容ID
-    /// </summary>
-    public Guid ContentId { get; set; }
-}
-
-/// <summary>
-/// 取消发布内容请求
-/// </summary>
-public class UnpublishContentRequest
-{
-    /// <summary>
-    /// 内容ID
-    /// </summary>
-    public Guid ContentId { get; set; }
-}

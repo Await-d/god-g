@@ -42,7 +42,7 @@ public class CustomRoute : ValidationEntity
     /// <summary>
     /// 路由描述
     /// </summary>
-    public string Description { get; private set; }
+    public string? Description { get; private set; }
 
     /// <summary>
     /// 是否启用
@@ -62,7 +62,7 @@ public class CustomRoute : ValidationEntity
     /// <summary>
     /// 响应模板
     /// </summary>
-    public string ResponseTemplate { get; private set; }
+    public string? ResponseTemplate { get; private set; }
 
     /// <summary>
     /// 审核状态
