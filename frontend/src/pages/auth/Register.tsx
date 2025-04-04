@@ -9,14 +9,37 @@ import { FaGit } from 'react-icons/fa'; // 尝试使用 FaGit 替代 FaGitee
 const { Title } = Typography;
 
 const Register: React.FC = () => {
-    // const { register } = useAuth(); // 假设从 AuthContext 获取 register 函数
+    const { register } = useAuth(); // 移除 getCaptcha
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [registerSuccess, setRegisterSuccess] = useState(false);
     const [form] = Form.useForm(); // 用于密码确认验证
 
+    // 移除验证码相关状态
+    // const [showCaptcha, setShowCaptcha] = useState(false);
+    // const [captchaId, setCaptchaId] = useState('');
+    // const [captchaImage, setCaptchaImage] = useState('');
+
     // 生成随机流星元素 (与Login页面相同)
     const [stars, setStars] = useState<JSX.Element[]>([]);
+
+    // 移除获取验证码相关函数
+    // const fetchCaptcha = async () => {
+    //     try {
+    //         const captcha = await getCaptcha();
+    //         setCaptchaImage(captcha.captchaImage);
+    //         setCaptchaId(captcha.captchaId);
+    //     } catch (error) {
+    //         console.error('获取验证码失败:', error);
+    //     }
+    // };
+
+    // 移除初始加载验证码的useEffect
+    // useEffect(() => {
+    //     if (showCaptcha) {
+    //         fetchCaptcha();
+    //     }
+    // }, [showCaptcha]);
 
     useEffect(() => {
         // 创建星星背景元素
@@ -48,34 +71,53 @@ const Register: React.FC = () => {
 
     // 处理注册表单提交
     const onFinish = async (values: any) => {
-        // 模拟注册函数，实际应调用 context 中的 register
-        const mockRegister = (username: string, email: string, password: string): Promise<void> => {
-            return new Promise((resolve, reject) => {
-                setTimeout(() => {
-                    // 简单模拟成功/失败
-                    if (username === 'fail') {
-                        reject(new Error('用户名已存在'));
-                    } else {
-                        console.log('注册信息:', { username, email, password });
-                        resolve();
-                    }
-                }, 1000);
-            });
-        };
-
         try {
             setLoading(true);
-            // await register(values.username, values.email, values.password); // 实际调用
-            await mockRegister(values.username, values.email, values.password);
-            setRegisterSuccess(true);
-            message.success('注册成功！即将进入仪表盘...');
+            // 使用真实的register方法，移除验证码参数
+            await register(
+                values.username,
+                values.email,
+                values.password,
+                values.confirmPassword,
+                undefined, // 移除验证码
+                undefined  // 移除验证码ID
+            );
 
-            // 添加成功动画的延迟并跳转到仪表盘
+            setRegisterSuccess(true);
+            message.success('注册成功！即将进入登录页面...');
+
+            // 添加成功动画的延迟并跳转到登录页面
             setTimeout(() => {
-                navigate('/dashboard', { replace: true });
+                navigate('/login', { replace: true });
             }, 1500);
         } catch (error: any) {
-            message.error(error.message || '注册失败');
+            console.error('注册失败:', error);
+
+            // 处理后端返回的验证错误
+            if (error.response && error.response.data && error.response.data.errors) {
+                // 提取错误消息
+                const errors = error.response.data.errors;
+                const errorMessages: string[] = [];
+
+                // 遍历所有错误字段
+                for (const field in errors) {
+                    if (Array.isArray(errors[field])) {
+                        errors[field].forEach((msg: string) => {
+                            errorMessages.push(msg);
+                        });
+                    }
+                }
+
+                // 显示所有错误
+                if (errorMessages.length > 0) {
+                    message.error(errorMessages.join('; '));
+                } else {
+                    message.error('注册失败: 请检查表单填写是否正确');
+                }
+            } else {
+                // 常规错误处理
+                message.error(error.message || '注册失败');
+            }
         } finally {
             setLoading(false);
         }
@@ -111,7 +153,7 @@ const Register: React.FC = () => {
                     >
                         <Form.Item
                             name="username"
-                            rules={[{ required: true, message: '请输入用户名!' }]}
+                            rules={[{ required: true, message: '请输入用户名!' }, { min: 4, message: '用户名长度不能小于4位!' }]}
                             className="custom-form-item"
                         >
                             <Input
@@ -142,7 +184,17 @@ const Register: React.FC = () => {
 
                         <Form.Item
                             name="password"
-                            rules={[{ required: true, message: '请输入密码!' }]}
+                            rules={[
+                                { required: true, message: '请输入密码!' },
+                                {
+                                    min: 6,
+                                    message: '密码长度不能小于6位!'
+                                }
+                                // {
+                                //     pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/,
+                                //     message: '密码必须包含大小写字母和数字!'
+                                // }
+                            ]}
                             hasFeedback
                             className="custom-form-item"
                         >
@@ -157,7 +209,7 @@ const Register: React.FC = () => {
                         </Form.Item>
 
                         <Form.Item
-                            name="confirm"
+                            name="confirmPassword"  // 改为与后端匹配的字段名
                             dependencies={['password']} // 依赖于 password 字段
                             hasFeedback
                             rules={[
@@ -183,6 +235,31 @@ const Register: React.FC = () => {
                                 iconRender={visible => (visible ? <EyeTwoTone /> : <EyeInvisibleOutlined />)}
                             />
                         </Form.Item>
+
+                        {/* 移除验证码组件
+                        {showCaptcha && (
+                            <Form.Item
+                                name="captchaCode"
+                                rules={[{ required: true, message: '请输入验证码!' }]}
+                                className="custom-form-item"
+                            >
+                                <div style={{ display: 'flex' }}>
+                                    <Input
+                                        placeholder="验证码"
+                                        className="custom-input"
+                                        style={{ flex: 1, marginRight: 8 }}
+                                        disabled={registerSuccess}
+                                    />
+                                    <div
+                                        dangerouslySetInnerHTML={{ __html: captchaImage }}
+                                        onClick={fetchCaptcha}
+                                        style={{ cursor: 'pointer' }}
+                                        title="点击刷新验证码"
+                                    />
+                                </div>
+                            </Form.Item>
+                        )}
+                        */}
 
                         <Button
                             type="primary"

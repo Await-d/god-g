@@ -54,6 +54,11 @@ public class GodApiDbContext : DbContext
     public DbSet<SystemMetric> SystemMetrics { get; set; }
 
     /// <summary>
+    /// 自定义路由
+    /// </summary>
+    public DbSet<CustomRoute> CustomRoutes { get; set; }
+
+    /// <summary>
     /// 免费路由信息
     /// </summary>
     public DbSet<FreeRouteInfo> FreeRouteInfos { get; set; }

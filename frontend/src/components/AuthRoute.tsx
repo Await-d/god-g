@@ -2,10 +2,10 @@
  * @Author: Await
  * @Date: 2025-04-02 20:47:48
  * @LastEditors: Await
- * @LastEditTime: 2025-04-02 20:55:53
+ * @LastEditTime: 2025-04-04 11:27:29
  * @Description: 请填写简介
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Permission, UserRole } from '@/types/auth';
@@ -35,6 +35,17 @@ const AuthRoute: React.FC<AuthRouteProps> = ({
 }) => {
     const { user, loading, hasPermission, hasRole } = useAuth();
 
+    useEffect(() => {
+        if (permission) {
+            console.log(`授权检查：需要 ${permission} 权限，用户:`, user);
+            console.log(`权限检查结果: ${hasPermission(permission)}`);
+        }
+        if (role) {
+            console.log(`角色检查：需要 ${role} 角色，用户:`, user);
+            console.log(`角色检查结果: ${hasRole(role)}`);
+        }
+    }, [permission, role, user, hasPermission, hasRole]);
+
     // 如果是公开路由，无需验证直接通过
     if (isPublic) {
         return children ? <>{children}</> : <Outlet />;
@@ -53,6 +64,7 @@ const AuthRoute: React.FC<AuthRouteProps> = ({
 
     // 用户未登录时重定向到登录页
     if (!user) {
+        console.log("用户未登录，重定向到:", redirectTo);
         // 保存当前路径，以便登录后重定向回来
         const currentPath = window.location.pathname;
         // 不为登录页面时才存储路径
@@ -64,15 +76,18 @@ const AuthRoute: React.FC<AuthRouteProps> = ({
 
     // 检查权限
     if (permission && !hasPermission(permission)) {
+        console.log(`权限不足：需要 ${permission}，重定向到 403`);
         return <Navigate to="/403" replace />;
     }
 
     // 检查角色
     if (role && !hasRole(role)) {
+        console.log(`角色不足：需要 ${role}，重定向到 403`);
         return <Navigate to="/403" replace />;
     }
 
     // 通过所有检查，渲染子元素或子路由
+    console.log("授权通过，渲染内容");
     return children ? <>{children}</> : <Outlet />;
 };
 

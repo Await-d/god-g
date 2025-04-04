@@ -16,7 +16,7 @@ GodApi.Api.Extensions.ServiceCollectionExtensions.AddOpenApi(builder.Services);
 
 // 添加API控制器服务
 builder.Services.AddControllers();
-
+builder.Services.AddMemoryCache();  // 添加到Startup.cs或Program.cs中
 // 配置JWT认证
 builder.Services.Configure<GodApi.Application.Auth.JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddAuthentication(options =>
@@ -82,13 +82,19 @@ builder.Services.AddCqrs(
 // 添加Application层服务
 builder.Services.AddApplication();
 
-builder.Services.RegisterApplicationServices();
-
-// 添加应用服务
-builder.Services.AddApplicationServices();
-
 // 注册后台服务
 builder.Services.AddHostedService<SystemMetricsCollectorService>();
+
+// 添加CORS服务，允许所有跨域请求
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyMethod()
+              .AllowAnyHeader();
+    });
+});
 
 var app = builder.Build();
 
@@ -105,6 +111,9 @@ app.UseHttpsRedirection();
 
 // 添加静态文件支持
 app.UseStaticFiles();
+
+// 使用CORS中间件
+app.UseCors("AllowAll");
 
 // 添加路由中间件
 app.UseRouting();

@@ -136,15 +136,18 @@ public class AuthService : DomainServiceBase, IAuthService
     /// <returns>创建的用户</returns>
     public async Task<User> CreateUserAsync(string username, string email, string password, IEnumerable<string> roles = null, CancellationToken cancellationToken = default)
     {
-        // 检查用户名和邮箱是否存在
-        if (await _userRepository.ExistsByUsernameAsync(username, cancellationToken))
+        // 检查用户名是否已存在
+        var existingUserByName = await _userRepository.GetByUsernameAsync(username, cancellationToken);
+        if (existingUserByName != null)
         {
-            throw new InvalidOperationException($"用户名 {username} 已存在");
+            throw new InvalidOperationException($"用户名'{username}'已被注册");
         }
 
-        if (await _userRepository.ExistsByEmailAsync(email, cancellationToken))
+        // 检查邮箱是否已存在
+        var existingUserByEmail = await _userRepository.GetByEmailAsync(email, cancellationToken);
+        if (existingUserByEmail != null)
         {
-            throw new InvalidOperationException($"邮箱 {email} 已被注册");
+            throw new InvalidOperationException($"邮箱'{email}'已被注册");
         }
 
         // 生成密码哈希
@@ -153,19 +156,65 @@ public class AuthService : DomainServiceBase, IAuthService
         // 创建用户
         var user = new User(username, email, passwordHash);
 
-        // 分配角色（如果有）
-        if (roles != null && roles.Any())
+        try
         {
-            // 这里需要获取角色对象
-            // 实际应用中可能需要注入角色仓储
-            // 为了简化，这里略过
+            // 检查是否为第一个用户，如果是则设置为管理员
+            var userCount = await _userRepository.CountAsync(u => true, cancellationToken);
+            if (userCount == 0)
+            {
+                // 第一个用户设为管理员
+                var adminRole = new Role("admin", "系统管理员", true);
+                user.AddRole(adminRole);
+            }
+            else
+            {
+                // 分配角色（如果有）
+                if (roles != null && roles.Any())
+                {
+                    foreach (var roleName in roles)
+                    {
+                        var role = new Role(roleName, $"{roleName}角色");
+                        user.AddRole(role);
+                    }
+                }
+                else
+                {
+                    // 默认分配普通用户角色
+                    var userRole = new Role("user", "普通用户");
+                    user.AddRole(userRole);
+                }
+            }
+
+            // 保存用户
+            await _userRepository.AddAsync(user, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return user;
         }
+        catch (Exception ex)
+        {
+            // 捕获具体的数据库异常并转换为更有意义的错误信息
+            if (ex.InnerException != null)
+            {
+                // 检查是否是唯一约束异常
+                if (ex.InnerException.Message.Contains("UNIQUE constraint failed") ||
+                    ex.InnerException.Message.Contains("duplicate key") ||
+                    ex.InnerException.Message.Contains("Violation of UNIQUE KEY constraint"))
+                {
+                    if (ex.InnerException.Message.Contains("Username"))
+                    {
+                        throw new InvalidOperationException($"用户名'{username}'已被注册", ex);
+                    }
+                    if (ex.InnerException.Message.Contains("Email"))
+                    {
+                        throw new InvalidOperationException($"邮箱'{email}'已被注册", ex);
+                    }
+                }
+            }
 
-        // 保存用户
-        await _userRepository.AddAsync(user, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return user;
+            // 如果不是可识别的具体错误，则抛出更一般的异常，但保留原始异常信息
+            throw new InvalidOperationException("创建用户时发生错误，请稍后再试", ex);
+        }
     }
 
     /// <summary>

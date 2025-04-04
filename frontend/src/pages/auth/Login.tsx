@@ -2,11 +2,11 @@
  * @Author: Await
  * @Date: 2025-04-02 20:28:53
  * @LastEditors: Await
- * @LastEditTime: 2025-04-03 21:52:13
+ * @LastEditTime: 2025-04-04 11:31:45
  * @Description: 请填写简介
  */
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Button, Typography, message, Card, Spin, Tooltip, Space, Divider } from 'antd';
+import { Form, Input, Button, Typography, message, Card, Spin, Tooltip, Space, Divider, Checkbox } from 'antd';
 import { UserOutlined, LockOutlined, ApiOutlined, SafetyOutlined, EyeTwoTone, EyeInvisibleOutlined, GithubOutlined, GoogleOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,7 +16,7 @@ import './Login.css';
 const { Title } = Typography;
 
 const Login: React.FC = () => {
-    const { login } = useAuth();
+    const { login, getOAuthUrl } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const [loading, setLoading] = useState(false);
@@ -24,6 +24,35 @@ const Login: React.FC = () => {
 
     // 获取重定向URL，如果没有则默认跳转到首页
     const from = location.state?.from?.pathname || '/';
+
+    // 处理登录表单提交
+    const onFinish = async (values: { username: string; password: string; rememberMe?: boolean; }) => {
+        try {
+            setLoading(true);
+
+            await login(
+                values.username,
+                values.password,
+                values.rememberMe,
+                undefined,
+                undefined
+            );
+
+            setLoginSuccess(true);
+            message.success('登录成功');
+
+            // 登录成功，重定向到原来的页面或默认页面
+            const redirectPath = localStorage.getItem('redirectPath') || '/dashboard';
+            localStorage.removeItem('redirectPath'); // 使用后删除
+            console.log('登录成功，重定向到：', redirectPath);
+            navigate(redirectPath);
+        } catch (error: any) {
+            console.error('登录失败:', error);
+            message.error(error.message || '登录失败');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     // 生成随机流星元素
     const [stars, setStars] = useState<JSX.Element[]>([]);
@@ -56,31 +85,24 @@ const Login: React.FC = () => {
         setStars(newStars);
     }, []);
 
-    // 处理登录表单提交
-    const onFinish = async (values: { username: string; password: string }) => {
+    // 处理第三方登录
+    const handleThirdPartyLogin = async (provider: string) => {
         try {
             setLoading(true);
-            await login(values.username, values.password);
-            setLoginSuccess(true);
-            message.success('登录成功');
+            message.loading(`正在通过 ${provider} 登录...`, 1);
 
-            // 添加成功动画的延迟
-            setTimeout(() => {
-                // 登录成功后统一导航到仪表盘
-                navigate('/dashboard', { replace: true });
-            }, 500);
+            // 获取当前页面URL作为回调地址
+            const redirectUrl = `${window.location.origin}/oauth/callback`;
+
+            // 获取授权URL
+            const url = await getOAuthUrl(provider, redirectUrl);
+
+            // 跳转到授权页面
+            window.location.href = url;
         } catch (error: any) {
-            message.error(error.message || '登录失败');
-        } finally {
+            message.error(`${provider}登录失败: ${error.message}`);
             setLoading(false);
         }
-    };
-
-    // 处理第三方登录 (模拟)
-    const handleThirdPartyLogin = (provider: string) => {
-        message.info(`正在通过 ${provider} 登录...`);
-        // 实际应调用 AuthContext 中的函数，例如: thirdPartyLogin(provider)
-        // 然后处理回调和导航
     };
 
     return (
@@ -100,7 +122,7 @@ const Login: React.FC = () => {
 
                     <Form
                         name="login"
-                        initialValues={{ username: 'admin', password: 'admin' }}
+                        initialValues={{ rememberMe: true }}
                         onFinish={onFinish}
                         size="large"
                         layout="vertical"
@@ -112,7 +134,7 @@ const Login: React.FC = () => {
                         >
                             <Input
                                 prefix={<UserOutlined />}
-                                placeholder="用户名"
+                                placeholder="用户名或邮箱"
                                 className="custom-input"
                                 autoComplete="username"
                                 disabled={loginSuccess}
@@ -132,6 +154,13 @@ const Login: React.FC = () => {
                                 disabled={loginSuccess}
                                 iconRender={visible => (visible ? <EyeTwoTone /> : <EyeInvisibleOutlined />)}
                             />
+                        </Form.Item>
+
+                        <Form.Item name="rememberMe" valuePropName="checked">
+                            <Checkbox>记住我</Checkbox>
+                            <Link to="/forgot-password" className="forgot-password-link">
+                                忘记密码？
+                            </Link>
                         </Form.Item>
 
                         <Button
@@ -154,7 +183,7 @@ const Login: React.FC = () => {
                                 shape="circle"
                                 icon={<FaGit />}
                                 className="third-party-icon gitee"
-                                onClick={() => handleThirdPartyLogin('Gitee')}
+                                onClick={() => handleThirdPartyLogin('gitee')}
                             />
                         </Tooltip>
                         <Tooltip title="使用 GitHub 登录">
@@ -162,7 +191,7 @@ const Login: React.FC = () => {
                                 shape="circle"
                                 icon={<GithubOutlined />}
                                 className="third-party-icon github"
-                                onClick={() => handleThirdPartyLogin('GitHub')}
+                                onClick={() => handleThirdPartyLogin('github')}
                             />
                         </Tooltip>
                         <Tooltip title="使用 Google 登录">
@@ -170,14 +199,10 @@ const Login: React.FC = () => {
                                 shape="circle"
                                 icon={<GoogleOutlined />}
                                 className="third-party-icon google"
-                                onClick={() => handleThirdPartyLogin('Google')}
+                                onClick={() => handleThirdPartyLogin('google')}
                             />
                         </Tooltip>
                     </Space>
-
-                    {/* <div className="demo-info">
-                        <p>演示账号: admin / 密码: admin</p>
-                    </div> */}
 
                     {/* 添加注册入口 */}
                     <div className="login-footer-link">

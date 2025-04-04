@@ -58,7 +58,7 @@ public class User : ValidationEntity, IAuditableEntity
     /// <summary>
     /// 禁用原因
     /// </summary>
-    public string DisabledReason { get; private set; }
+    public string? DisabledReason { get; private set; }
 
     /// <summary>
     /// 创建时间
@@ -93,6 +93,7 @@ public class User : ValidationEntity, IAuditableEntity
         _roles = roles?.ToList() ?? new List<Role>();
         IsEmailVerified = false;
         Status = UserStatus.Active;
+        DisabledReason = string.Empty;
         CreatedAt = DateTime.UtcNow;
 
         ValidateAndThrow("创建用户失败，请检查输入数据");

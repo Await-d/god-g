@@ -12,6 +12,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Application.Auth.Dtos;
 using GodApi.Application.Auth;
+using Microsoft.Extensions.Caching.Memory;
+using System.ComponentModel.DataAnnotations;
 
 namespace Application.Auth
 {
@@ -23,6 +25,9 @@ namespace Application.Auth
         private readonly IAuthService _authService;
         private readonly IOAuthService _oauthService;
         private readonly JwtSettings _jwtSettings;
+        private readonly IMemoryCache _memoryCache;
+        private const int MAX_LOGIN_ATTEMPTS = 5;
+        private const int LOGIN_LOCKOUT_MINUTES = 30;
 
         /// <summary>
         /// 构造函数
@@ -30,14 +35,17 @@ namespace Application.Auth
         /// <param name="authService">认证服务</param>
         /// <param name="oauthService">OAuth服务</param>
         /// <param name="jwtSettings">JWT设置</param>
+        /// <param name="memoryCache">内存缓存</param>
         public AuthApplicationService(
             IAuthService authService,
             IOAuthService oauthService,
-            IOptions<JwtSettings> jwtSettings)
+            IOptions<JwtSettings> jwtSettings,
+            IMemoryCache memoryCache)
         {
             _authService = authService;
             _oauthService = oauthService;
             _jwtSettings = jwtSettings.Value;
+            _memoryCache = memoryCache;
         }
 
         /// <summary>
@@ -46,18 +54,36 @@ namespace Application.Auth
         /// <param name="username">用户名</param>
         /// <param name="password">密码</param>
         /// <param name="rememberMe">记住登录状态</param>
-        /// <param name="captchaCode">验证码</param>
-        /// <param name="captchaId">验证码ID</param>
+        /// <param name="captchaCode">验证码（不再使用）</param>
+        /// <param name="captchaId">验证码ID（不再使用）</param>
+        /// <param name="ipAddress">客户端IP地址</param>
         /// <returns>登录结果</returns>
-        public async Task<LoginResultDto> LoginAsync(string username, string password, bool rememberMe, string captchaCode, string captchaId)
+        public async Task<LoginResultDto> LoginAsync(string username, string password, bool rememberMe, string captchaCode, string captchaId, string ipAddress = null)
         {
-            // 验证验证码
-            // 这里简化处理，实际应用中需要验证验证码正确性
+            // 不再验证验证码，忽略captchaCode和captchaId参数
+
+            // 检查IP地址的登录失败次数，如果超过限制则拒绝登录
+            if (!string.IsNullOrEmpty(ipAddress))
+            {
+                CheckIpLockout(ipAddress);
+            }
 
             var user = await _authService.ValidateCredentialsAsync(username, password);
             if (user == null)
             {
+                // 记录登录失败次数
+                if (!string.IsNullOrEmpty(ipAddress))
+                {
+                    RecordFailedLoginAttempt(ipAddress);
+                }
+
                 throw new InvalidOperationException("用户名或密码错误");
+            }
+
+            // 登录成功，清除失败计数
+            if (!string.IsNullOrEmpty(ipAddress))
+            {
+                ResetFailedLoginAttempts(ipAddress);
             }
 
             // 生成令牌
@@ -83,17 +109,144 @@ namespace Application.Auth
         }
 
         /// <summary>
+        /// 检查IP是否被锁定
+        /// </summary>
+        /// <param name="ipAddress">IP地址</param>
+        private void CheckIpLockout(string ipAddress)
+        {
+            string cacheKey = $"login_lockout_{ipAddress}";
+            if (_memoryCache.TryGetValue(cacheKey, out DateTime lockoutEnd))
+            {
+                if (lockoutEnd > DateTime.Now)
+                {
+                    TimeSpan remaining = lockoutEnd - DateTime.Now;
+                    throw new InvalidOperationException($"由于多次登录失败，此IP已被临时锁定。请在{Math.Ceiling(remaining.TotalMinutes)}分钟后重试。");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 记录登录失败次数
+        /// </summary>
+        /// <param name="ipAddress">IP地址</param>
+        private void RecordFailedLoginAttempt(string ipAddress)
+        {
+            string attemptsKey = $"login_attempts_{ipAddress}";
+
+            if (!_memoryCache.TryGetValue(attemptsKey, out int attempts))
+            {
+                attempts = 0;
+            }
+
+            attempts++;
+
+            // 设置失败次数，过期时间为1小时
+            var cacheEntryOptions = new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromHours(1));
+
+            _memoryCache.Set(attemptsKey, attempts, cacheEntryOptions);
+
+            // 如果失败次数达到上限，锁定IP
+            if (attempts >= MAX_LOGIN_ATTEMPTS)
+            {
+                string lockoutKey = $"login_lockout_{ipAddress}";
+                var lockoutEnd = DateTime.Now.AddMinutes(LOGIN_LOCKOUT_MINUTES);
+
+                _memoryCache.Set(lockoutKey, lockoutEnd, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(LOGIN_LOCKOUT_MINUTES)));
+
+                // 重置计数器
+                _memoryCache.Remove(attemptsKey);
+            }
+        }
+
+        /// <summary>
+        /// 重置登录失败次数
+        /// </summary>
+        /// <param name="ipAddress">IP地址</param>
+        private void ResetFailedLoginAttempts(string ipAddress)
+        {
+            string attemptsKey = $"login_attempts_{ipAddress}";
+            _memoryCache.Remove(attemptsKey);
+        }
+
+        /// <summary>
         /// 用户注册
         /// </summary>
         /// <param name="username">用户名</param>
         /// <param name="email">邮箱</param>
         /// <param name="password">密码</param>
+        /// <param name="ipAddress">客户端IP地址</param>
         /// <param name="cancellationToken">取消令牌</param>
         /// <returns>用户ID</returns>
-        public async Task<string> RegisterAsync(string username, string email, string password, CancellationToken cancellationToken = default)
+        public async Task<string> RegisterAsync(string username, string email, string password, string ipAddress = null, CancellationToken cancellationToken = default)
         {
+            // 检查IP地址的注册次数，如果超过限制则拒绝注册
+            if (!string.IsNullOrEmpty(ipAddress))
+            {
+                CheckIpRegistrationLimit(ipAddress);
+
+                // 记录注册尝试
+                RecordRegistrationAttempt(ipAddress);
+            }
+
             var user = await _authService.CreateUserAsync(username, email, password, null, cancellationToken);
             return user.Id.ToString();
+        }
+
+        /// <summary>
+        /// 检查IP是否因多次注册而被锁定
+        /// </summary>
+        /// <param name="ipAddress">IP地址</param>
+        private void CheckIpRegistrationLimit(string ipAddress)
+        {
+            string cacheKey = $"register_lockout_{ipAddress}";
+            if (_memoryCache.TryGetValue(cacheKey, out DateTime lockoutEnd))
+            {
+                if (lockoutEnd > DateTime.Now)
+                {
+                    TimeSpan remaining = lockoutEnd - DateTime.Now;
+                    throw new InvalidOperationException($"由于短时间内多次注册，此IP已被临时锁定。请在{Math.Ceiling(remaining.TotalMinutes)}分钟后重试。");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 记录注册尝试次数
+        /// </summary>
+        /// <param name="ipAddress">IP地址</param>
+        private void RecordRegistrationAttempt(string ipAddress)
+        {
+            string attemptsKey = $"register_attempts_{ipAddress}";
+
+            if (!_memoryCache.TryGetValue(attemptsKey, out int attempts))
+            {
+                attempts = 0;
+            }
+
+            attempts++;
+
+            // 设置注册尝试次数，过期时间为4小时
+            var cacheEntryOptions = new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromHours(4));
+
+            _memoryCache.Set(attemptsKey, attempts, cacheEntryOptions);
+
+            // 如果注册次数达到上限（3次），锁定IP
+            // 注册限制可以设置得比登录更严格
+            if (attempts >= 3)
+            {
+                string lockoutKey = $"register_lockout_{ipAddress}";
+                var lockoutEnd = DateTime.Now.AddHours(12);  // 锁定12小时
+
+                _memoryCache.Set(lockoutKey, lockoutEnd, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromHours(12)));
+
+                // 重置计数器
+                _memoryCache.Remove(attemptsKey);
+
+                throw new InvalidOperationException("您已经多次注册，请稍后再试。");
+            }
         }
 
         /// <summary>
@@ -331,8 +484,14 @@ namespace Application.Auth
                 throw new ArgumentException("邮箱不能为空", nameof(email));
             }
 
-            // 验证验证码
-            // 实际应用中需要验证验证码的有效性
+            // 验证验证码 - 忘记密码必须提供验证码
+            if (string.IsNullOrEmpty(captchaCode) || string.IsNullOrEmpty(captchaId))
+            {
+                throw new ArgumentException("验证码不能为空");
+            }
+
+            // TODO: 实际应用中需要验证验证码的正确性
+            // 这里可以添加验证码验证的实际逻辑
 
             var user = await _authService.GetUserByUsernameAsync(email, cancellationToken);
             if (user == null)

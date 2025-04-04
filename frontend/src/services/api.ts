@@ -22,20 +22,100 @@ export interface PaginatedData<T> {
 
 // 获取全局配置
 const getConfig = () => {
-    return (window as any).GODAPI_CONFIG || {
-        baseURL: '/api/v1',
-        timeout: 10000,
-    };
+    const config = (window as any).GODAPI_CONFIG;
+    console.log('获取配置:', config);
+
+    // 如果配置不存在，使用默认值
+    if (!config) {
+        console.warn('GODAPI_CONFIG未找到，使用默认配置');
+        return {
+            baseURL: '/api',
+            timeout: 10000,
+            showApiDebug: true,
+            uploadLimit: 50,
+            enableEncryption: false,
+            defaultPageSize: 10,
+            maxCachePage: 5,
+            enableAPICache: true,
+            apiCacheExpire: 300
+        };
+    }
+
+    return config;
+};
+
+// 等待配置加载完成的函数
+const waitForConfig = async (maxRetries = 10, interval = 300): Promise<boolean> => {
+    let retries = 0;
+
+    while (retries < maxRetries && !(window as any).GODAPI_CONFIG) {
+        console.log(`等待配置加载... (${retries + 1}/${maxRetries})`);
+        await new Promise(resolve => setTimeout(resolve, interval));
+        retries++;
+    }
+
+    return !!(window as any).GODAPI_CONFIG;
 };
 
 // 创建axios实例
+const createApiInstance = async () => {
+    // 先等待配置加载
+    await waitForConfig();
+
+    // 获取配置创建实例
+    const config = getConfig();
+    console.log('创建API实例，使用配置:', config);
+
+    return axios.create({
+        baseURL: config.baseURL,
+        timeout: config.timeout,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+    });
+};
+
+// 初始化一个axios实例
 const api = axios.create({
-    baseURL: getConfig().baseURL,
-    timeout: getConfig().timeout,
-    headers: {
-        'Content-Type': 'application/json',
-    },
+    baseURL: '/api', // 默认值，稍后会更新
+    timeout: 10000,
 });
+
+// 启用全局调试
+const setupDebugInterceptors = () => {
+    const config = getConfig();
+    if (config.showApiDebug) {
+        console.log('启用全局API调试');
+
+        axios.interceptors.request.use(request => {
+            console.log('全局axios请求:', request);
+            return request;
+        });
+
+        axios.interceptors.response.use(response => {
+            console.log('全局axios响应:', response);
+            return response;
+        }, error => {
+            console.error('全局axios错误:', error);
+            return Promise.reject(error);
+        });
+    }
+};
+
+// 在初始化后调用
+(async () => {
+    try {
+        const instance = await createApiInstance();
+        // 将创建的实例属性复制到api对象
+        Object.assign(api.defaults, instance.defaults);
+        console.log('API实例已更新:', api.defaults);
+
+        // 设置调试拦截器
+        setupDebugInterceptors();
+    } catch (err) {
+        console.error('初始化API实例失败:', err);
+    }
+})();
 
 // 缓存相关
 const CACHE_PREFIX = 'godapi_cache_';
@@ -150,36 +230,57 @@ api.interceptors.request.use(
             config.headers['Authorization'] = `Bearer ${token}`;
         }
 
-        // 调试信息
+        // 仅在开发环境或开启API调试时显示调试信息
         if (getConfig().showApiDebug) {
-            console.log('API请求:', config);
+            console.log('API请求:', {
+                url: config.url,
+                method: config.method,
+                data: config.data,
+                params: config.params
+            });
         }
 
         return config;
     },
     (error) => {
+        console.error('请求拦截错误:', error);
         return Promise.reject(error);
     }
 );
 
 // 处理响应数据的函数
 const handleResponseData = (response: AxiosResponse): any => {
-    const data = response.data as ApiResponse;
-
-    // 调试信息
+    // 仅在开发环境或开启API调试时显示调试信息
     if (getConfig().showApiDebug) {
-        console.log('API响应:', data);
+        console.log('API响应:', response.data);
     }
 
-    // 判断服务端返回状态
-    if (!data.success || data.code !== 0) {
-        const error = new Error(data.message || '请求失败') as any;
-        error.code = data.code;
-        error.data = data.data;
-        return Promise.reject(error);
+    // 确保response.data存在
+    if (!response.data) {
+        console.error('响应数据为空');
+        return Promise.reject(new Error('响应数据为空'));
     }
 
-    return data;
+    const data = response.data;
+
+    // 适配不同格式的API响应
+    // 有些API可能直接返回数据而不是包装在success/code结构中
+    if (data.hasOwnProperty('success') && data.hasOwnProperty('code')) {
+        // 标准格式响应
+        if (!data.success || (data.code !== 0 && data.code !== 200)) {
+            const error = new Error(data.message || '请求失败') as any;
+            error.code = data.code;
+            error.data = data.data;
+            if (getConfig().showApiDebug) {
+                console.error('API请求失败:', error);
+            }
+            return Promise.reject(error);
+        }
+        return data;
+    } else {
+        // 非标准格式，直接返回
+        return { success: true, code: 200, data: data, message: 'OK' };
+    }
 };
 
 // 响应拦截器
@@ -193,6 +294,13 @@ api.interceptors.response.use(handleResponseData, (error: AxiosError) => {
         switch (status) {
             case 400:
                 message = '请求错误';
+
+                // 保留原始错误响应，让业务代码处理验证错误
+                if (error.response.data) {
+                    const customError = new Error(message) as any;
+                    customError.response = error.response;
+                    return Promise.reject(customError);
+                }
                 break;
             case 401:
                 message = '未授权，请重新登录';
@@ -218,7 +326,13 @@ api.interceptors.response.use(handleResponseData, (error: AxiosError) => {
     // 显示错误信息
     console.error(message, error);
 
-    return Promise.reject(error);
+    // 确保错误对象中包含response属性
+    const enhancedError = new Error(message) as any;
+    if (error.response) {
+        enhancedError.response = error.response;
+    }
+
+    return Promise.reject(enhancedError);
 });
 
 /**
@@ -228,10 +342,9 @@ export const get = <T>(
     url: string,
     params?: Record<string, any>,
     config?: AxiosRequestConfig
-): Promise<T | null> => {
+): Promise<T> => {
     return api.get(url, { params, ...config })
-        .then((res) => (res as unknown as ApiResponse<T>).data)
-        .catch(() => null);
+        .then((res) => (res as unknown as ApiResponse<T>).data);
 };
 
 /**
@@ -241,10 +354,9 @@ export const post = <T>(
     url: string,
     data?: Record<string, any>,
     config?: AxiosRequestConfig
-): Promise<T | null> => {
+): Promise<T> => {
     return api.post(url, data, config)
-        .then((res) => (res as unknown as ApiResponse<T>).data)
-        .catch(() => null);
+        .then((res) => (res as unknown as ApiResponse<T>).data);
 };
 
 /**
@@ -254,10 +366,9 @@ export const put = <T>(
     url: string,
     data?: Record<string, any>,
     config?: AxiosRequestConfig
-): Promise<T | null> => {
+): Promise<T> => {
     return api.put(url, data, config)
-        .then((res) => (res as unknown as ApiResponse<T>).data)
-        .catch(() => null);
+        .then((res) => (res as unknown as ApiResponse<T>).data);
 };
 
 /**
@@ -267,10 +378,9 @@ export const del = <T>(
     url: string,
     params?: Record<string, any>,
     config?: AxiosRequestConfig
-): Promise<T | null> => {
+): Promise<T> => {
     return api.delete(url, { params, ...config })
-        .then((res) => (res as unknown as ApiResponse<T>).data)
-        .catch(() => null);
+        .then((res) => (res as unknown as ApiResponse<T>).data);
 };
 
 /**
@@ -280,10 +390,9 @@ export const patch = <T>(
     url: string,
     data?: Record<string, any>,
     config?: AxiosRequestConfig
-): Promise<T | null> => {
+): Promise<T> => {
     return api.patch(url, data, config)
-        .then((res) => (res as unknown as ApiResponse<T>).data)
-        .catch(() => null);
+        .then((res) => (res as unknown as ApiResponse<T>).data);
 };
 
 /**

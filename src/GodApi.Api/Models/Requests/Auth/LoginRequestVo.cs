@@ -29,12 +29,12 @@ public class LoginRequestVo : BaseRequestVo
     /// <summary>
     /// 验证码（如果启用了验证码）
     /// </summary>
-    public string CaptchaCode { get; set; }
+    public string? CaptchaCode { get; set; }
 
     /// <summary>
     /// 验证码ID（如果启用了验证码）
     /// </summary>
-    public string CaptchaId { get; set; }
+    public string? CaptchaId { get; set; }
 
     /// <summary>
     /// 扩展验证逻辑
@@ -49,9 +49,8 @@ public class LoginRequestVo : BaseRequestVo
             return baseResult;
         }
 
-        // 自定义验证逻辑
-        // 例如：验证码仅在启用时验证
-        // 此处仅为演示，实际验证逻辑可能更复杂
+        // 登录不再需要验证码
+        // 移除了之前的验证码验证逻辑
 
         return null; // 验证通过
     }

@@ -9,6 +9,7 @@ using GodApi.Domain.Models.Access;
 using GodApi.Domain.Models.Route;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Services;
+using GodApi.Domain.Services.Access;
 
 namespace GodApi.Application.Routes.Services;
 
@@ -59,7 +60,7 @@ public class CustomRouteService : ICustomRouteService
         }
 
         // 检查用户配额
-        var hasQuota = await _resourceQuotaService.HasSufficientCustomRouteQuotaAsync(userId, cancellationToken);
+        var hasQuota = await _resourceQuotaService.HasSufficientCustomRouteQuotaAsync(userId);
         if (!hasQuota)
         {
             throw new InvalidOperationException("自定义路由配额不足");
@@ -96,7 +97,7 @@ public class CustomRouteService : ICustomRouteService
         await _customRouteRepository.AddAsync(customRoute);
 
         // 消耗配额
-        await _resourceQuotaService.ConsumeCustomRouteQuotaAsync(userId, cancellationToken);
+        await _resourceQuotaService.ConsumeCustomRouteQuotaAsync(userId);
 
         return customRoute.Id;
     }
@@ -265,7 +266,7 @@ public class CustomRouteService : ICustomRouteService
         _customRouteRepository.Remove(route);
 
         // 释放配额
-        await _resourceQuotaService.ReleaseCustomRouteQuotaAsync(userId, cancellationToken);
+        await _resourceQuotaService.ReleaseCustomRouteQuotaAsync(userId);
 
         return true;
     }

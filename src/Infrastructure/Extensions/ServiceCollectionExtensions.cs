@@ -24,6 +24,7 @@ using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
 using Microsoft.Extensions.Logging;
 using Application.Auth;
+using GodApi.Application.Auth;
 using GodApi.Infrastructure.Repositories;
 
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
@@ -68,6 +69,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IContentService, ContentService>();
         services.AddScoped<ICreativeService, CreativeService>();
         services.AddScoped<IRouteService, RouteService>();
+        services.AddScoped<IOAuthService, OAuthService>();
         // 注册认证服务
         services.AddScoped<GodApi.Domain.Services.Access.IAuthService, GodApi.Domain.Services.Access.AuthService>();
 
@@ -77,31 +79,11 @@ public static class ServiceCollectionExtensions
         // 添加免费路由服务
         services.AddScoped<IFreeRouteService, FreeRouteService>();
 
-        // 注册资源配额服务
-        services.AddScoped<GodApi.Domain.Services.IResourceQuotaService, GodApi.Domain.Services.ResourceQuotaService>();
-
-        // 注册路由模板服务
-        services.AddScoped<GodApi.Application.Routes.Interfaces.IRouteTemplateService, GodApi.Application.Routes.Services.RouteTemplateService>();
-
-        return services;
-    }
-
-    /// <summary>
-    /// 添加应用服务
-    /// </summary>
-    /// <param name="services">服务集合</param>
-    /// <returns>服务集合</returns>
-    public static IServiceCollection RegisterApplicationServices(this IServiceCollection services)
-    {
-        // 注册各个应用服务
-        services.AddScoped<IContentApplicationService, ContentApplicationService>();
         // 注册各种服务
         services.AddScoped<GodApi.Domain.Services.Access.IResourceQuotaService, GodApi.Domain.Services.Access.ResourceQuotaService>();
+        // 在其他服务注册之后添加
+        services.AddScoped<IRandomContentSelectionService, RandomContentSelectionService>();
 
-        // 注册用户服务
-        services.AddScoped<IUserService, UserService>();
-        // 注册认证应用服务
-        services.AddScoped<IAuthApplicationService, AuthApplicationService>();
         return services;
     }
 
@@ -357,6 +339,9 @@ public static class ServiceCollectionExtensions
 
         // 注册路由审核仓储
         services.AddScoped<IRouteReviewRepository, RouteReviewRepository>();
+
+        // 注册用户第三方账号仓储
+        services.AddScoped<IUserOAuthRepository, UserOAuthRepository>();
 
         return services;
     }

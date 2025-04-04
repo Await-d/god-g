@@ -15,18 +15,21 @@ import { Permission, UserRole } from '@/types/auth';
 import PermissionGuard from '@/components/PermissionGuard';
 
 // 导入页面组件
-import Home from '@/pages/Home'; // 导入新的门户页组件
+import Home from '@/pages/home/Home'; // 导入新的门户页组件
 import RouteManagement from '@/pages/route/RouteManagement';
 import TestRoutePage from '@/pages/route/TestRoutePage';
 import UsageMonitorPage from '@/pages/monitor/UsageMonitorPage';
-import MediaManagement from '@/pages/MediaManagement';
-import NotFound from '@/pages/NotFound';
-import Forbidden from '@/pages/Forbidden';
-import Login from '@/pages/Login';
-import Register from '@/pages/Register'; // 导入注册页面
-import FreeApiShowcase from '@/pages/FreeApiShowcase'; // 导入免费API展示页面
-import ApiDetail from '@/pages/ApiDetail'; // 导入API详情页面
-import OAuthCallback from '@/pages/OAuthCallback'; // 导入回调页面
+import MediaManagement from '@/pages/admin/MediaManagement';
+import NotFound from '@/pages/errors/NotFound';
+import Forbidden from '@/pages/errors/Forbidden';
+import Error403 from '@/pages/errors/403'; // 导入403错误页面
+import Login from '@/pages/auth/Login';
+import Register from '@/pages/auth/Register'; // 导入注册页面
+import FreeApiShowcase from '@/pages/home/FreeApiShowcase'; // 导入免费API展示页面
+import ApiDetail from '@/pages/home/ApiDetail'; // 导入API详情页面
+import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
+import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
+import Settings from '@/pages/admin/Settings'; // 导入设置页面
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -86,7 +89,7 @@ const routes: RouteConfig[] = [
         icon: <DashboardOutlined />,
         element: (
             <PermissionGuard permission={Permission.DASHBOARD_VIEW}>
-                <UnderDevelopmentPage pageName="仪表盘" />
+                <Dashboard />
             </PermissionGuard>
         ),
         permission: Permission.DASHBOARD_VIEW
@@ -176,7 +179,7 @@ const routes: RouteConfig[] = [
         icon: <SettingOutlined />,
         element: (
             <PermissionGuard permission={Permission.SYSTEM_SETTINGS}>
-                <UnderDevelopmentPage pageName="系统设置" />
+                <Settings />
             </PermissionGuard>
         ),
         permission: Permission.SYSTEM_SETTINGS,
@@ -217,7 +220,7 @@ const routes: RouteConfig[] = [
     {
         path: '/403',
         key: 'forbidden',
-        element: <Forbidden />,
+        element: <Error403 />,
         hideInMenu: true,
         isPublic: true,
         noLayout: true

@@ -1,9 +1,6 @@
-using System.Threading;
-using System.Threading.Tasks;
-using System.Collections.Generic;
 using Application.Auth.Dtos;
 
-namespace Application.Auth;
+namespace GodApi.Application.Auth;
 
 /// <summary>
 /// 认证应用服务接口
@@ -18,8 +15,9 @@ public interface IAuthApplicationService
     /// <param name="rememberMe">记住登录状态</param>
     /// <param name="captchaCode">验证码</param>
     /// <param name="captchaId">验证码ID</param>
+    /// <param name="ipAddress">客户端IP地址</param>
     /// <returns>登录结果</returns>
-    Task<LoginResultDto> LoginAsync(string username, string password, bool rememberMe, string captchaCode, string captchaId);
+    Task<LoginResultDto> LoginAsync(string username, string password, bool rememberMe, string captchaCode, string captchaId, string ipAddress = null);
 
     /// <summary>
     /// 用户注册
@@ -27,9 +25,10 @@ public interface IAuthApplicationService
     /// <param name="username">用户名</param>
     /// <param name="email">邮箱</param>
     /// <param name="password">密码</param>
+    /// <param name="ipAddress">客户端IP地址</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>用户ID</returns>
-    Task<string> RegisterAsync(string username, string email, string password, CancellationToken cancellationToken = default);
+    Task<string> RegisterAsync(string username, string email, string password, string ipAddress = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 验证邮箱
@@ -49,7 +48,7 @@ public interface IAuthApplicationService
     Task<bool> ResendVerificationEmailAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 验证令牌
+    /// 验证JWT令牌
     /// </summary>
     /// <param name="token">JWT令牌</param>
     /// <returns>是否有效</returns>

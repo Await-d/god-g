@@ -28,7 +28,7 @@ public class RegisterRequestVo : BaseRequestVo
     /// </summary>
     [Required(ErrorMessage = "密码不能为空")]
     [StringLength(50, MinimumLength = 6, ErrorMessage = "密码长度必须在6-50个字符之间")]
-    [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$", ErrorMessage = "密码必须包含大小写字母和数字")]
+    // [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$", ErrorMessage = "密码必须包含大小写字母和数字")]
     public string Password { get; set; }
 
     /// <summary>
@@ -41,12 +41,12 @@ public class RegisterRequestVo : BaseRequestVo
     /// <summary>
     /// 验证码
     /// </summary>
-    public string CaptchaCode { get; set; }
+    public string? CaptchaCode { get; set; }
 
     /// <summary>
     /// 验证码ID
     /// </summary>
-    public string CaptchaId { get; set; }
+    public string? CaptchaId { get; set; }
 
     /// <summary>
     /// 扩展验证逻辑
@@ -61,7 +61,8 @@ public class RegisterRequestVo : BaseRequestVo
             return baseResult;
         }
 
-        // 自定义验证逻辑可以在这里添加
+        // 注册不再需要验证码
+        // 移除了之前的验证码验证逻辑
 
         return null; // 验证通过
     }

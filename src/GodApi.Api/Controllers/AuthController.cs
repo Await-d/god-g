@@ -1,10 +1,11 @@
 using GodApi.Api.Models.Requests.Auth;
+using GodApi.Api.Models.Responses;
 using Application.Auth;
 using Application.Auth.Dtos;
-using GodApi.Api.Models.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
+using GodApi.Application.Auth;
 
 namespace GodApi.Api.Controllers
 {
@@ -40,14 +41,17 @@ namespace GodApi.Api.Controllers
         [AllowAnonymous]
         public async Task<ApiResult<LoginResultDto>> Login([FromBody] LoginRequestVo request)
         {
-            _logger.LogInformation("用户尝试登录: {Username}", request.Username);
+            // 获取客户端IP地址
+            string ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+            _logger.LogInformation("用户尝试登录: {Username}, IP: {IpAddress}", request.Username, ipAddress);
 
             var result = await _authService.LoginAsync(
                 request.Username,
                 request.Password,
                 request.RememberMe,
                 request.CaptchaCode,
-                request.CaptchaId);
+                request.CaptchaId,
+                ipAddress);  // 传递IP地址参数
 
             return ApiResult<LoginResultDto>.CreateSuccess(result, "登录成功");
         }
@@ -334,6 +338,54 @@ namespace GodApi.Api.Controllers
             var accounts = await _authService.GetOAuthAccountsAsync(userId);
 
             return ApiResult<List<OAuthAccountDto>>.CreateSuccess(accounts, "获取成功");
+        }
+
+        /// <summary>
+        /// 用户注册
+        /// </summary>
+        /// <param name="request">注册请求</param>
+        /// <returns>注册结果</returns>
+        [HttpPost("register")]
+        [AllowAnonymous]
+        public async Task<ApiResult<string>> Register([FromBody] RegisterRequestVo request)
+        {
+            // 获取客户端IP地址
+            string ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+            _logger.LogInformation("用户尝试注册: {Username}, {Email}, IP: {IpAddress}", request.Username, request.Email, ipAddress);
+
+            var userId = await _authService.RegisterAsync(
+                request.Username,
+                request.Email,
+                request.Password,
+                ipAddress);  // 传递IP地址参数
+
+            return ApiResult<string>.CreateSuccess(userId, "注册成功，请查收邮件激活账号");
+        }
+
+        /// <summary>
+        /// 验证令牌
+        /// </summary>
+        /// <param name="request">包含令牌的请求</param>
+        /// <returns>验证结果</returns>
+        [HttpPost("validate-token")]
+        [AllowAnonymous]
+        public ApiResult<bool> ValidateToken([FromBody] ValidateTokenRequestVo request)
+        {
+            _logger.LogInformation("验证令牌");
+
+            if (string.IsNullOrEmpty(request.Token))
+            {
+                return ApiResult<bool>.CreateFail("令牌不能为空", 400);
+            }
+
+            var isValid = _authService.ValidateToken(request.Token);
+
+            if (isValid)
+            {
+                return ApiResult<bool>.CreateSuccess(true, "令牌有效");
+            }
+
+            return ApiResult<bool>.CreateFail("令牌无效", 401);
         }
     }
 }

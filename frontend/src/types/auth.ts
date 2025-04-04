@@ -87,4 +87,96 @@ export interface UserInfo {
     permissions?: Permission[];
     avatar?: string;
     email?: string;
+}
+
+// 登录请求参数
+export interface LoginRequest {
+    username: string;
+    password: string;
+    rememberMe?: boolean;
+    captchaCode?: string;
+    captchaId?: string;
+}
+
+// 注册请求参数
+export interface RegisterRequest {
+    username: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+    captchaCode?: string;
+    captchaId?: string;
+}
+
+// 登录返回结果
+export interface LoginResult {
+    userId: string;
+    username: string;
+    accessToken: string;
+    refreshToken: string;
+    expiresAt: number;
+    roles: string[];
+}
+
+// 验证码信息
+export interface CaptchaInfo {
+    captchaId: string;
+    captchaImage: string;
+    expiresIn: number;
+}
+
+// OAuth登录URL请求
+export interface OAuthUrlRequest {
+    provider: string;
+    redirectUrl: string;
+    state?: string;
+}
+
+// OAuth回调请求
+export interface OAuthCallbackRequest {
+    provider: string;
+    code: string;
+    state?: string;
+}
+
+// 重置密码请求
+export interface ResetPasswordRequest {
+    userId: string;
+    token: string;
+    newPassword: string;
+    confirmPassword: string;
+}
+
+// 修改密码请求
+export interface ChangePasswordRequest {
+    oldPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+}
+
+// 忘记密码请求
+export interface ForgotPasswordRequest {
+    email: string;
+    captchaCode?: string;
+    captchaId?: string;
+}
+
+// 第三方账户信息
+export interface OAuthAccount {
+    provider: string;
+    providerId: string;
+    displayName: string;
+    avatarUrl: string;
+    bindTime: string;
+}
+
+// 绑定第三方账号请求
+export interface BindOAuthRequest {
+    provider: string;
+    code: string;
+}
+
+// 解绑第三方账号请求
+export interface UnbindOAuthRequest {
+    provider: string;
 } 
