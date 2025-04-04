@@ -309,6 +309,9 @@ public static class ServiceCollectionExtensions
 
         // 注册用户仓储
         services.AddScoped<IUserRepository, UserRepository>();
+        
+        services.AddScoped<IRoleRepository, RoleRepository>();
+
 
         // 注册资源使用情况仓储
         services.AddScoped<IUserResourceUsageRepository, UserResourceUsageRepository>();

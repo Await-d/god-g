@@ -26,6 +26,11 @@ public class User : ValidationEntity, IAuditableEntity
     public string Email { get; private set; }
 
     /// <summary>
+    /// 头像URL
+    /// </summary>
+    public string? AvatarUrl { get; private set; }
+
+    /// <summary>
     /// 是否已验证邮箱
     /// </summary>
     public bool IsEmailVerified { get; private set; }
@@ -113,6 +118,33 @@ public class User : ValidationEntity, IAuditableEntity
 
         Username = username;
         Email = email;
+        UpdatedAt = DateTime.UtcNow;
+
+        ValidateAndThrow("更新用户信息失败，请检查输入数据");
+    }
+
+    /// <summary>
+    /// 更新用户信息
+    /// </summary>
+    /// <param name="username">用户名</param>
+    /// <param name="email">邮箱</param>
+    /// <param name="avatarUrl">头像URL</param>
+    public void Update(string? username, string? email, string? avatarUrl)
+    {
+        if (Status != UserStatus.Active)
+        {
+            throw new InvalidOperationException("用户状态不是活跃状态，无法更新信息");
+        }
+
+        if (username != null)
+            Username = username;
+
+        if (email != null)
+            Email = email;
+
+        if (avatarUrl != null)
+            AvatarUrl = avatarUrl;
+
         UpdatedAt = DateTime.UtcNow;
 
         ValidateAndThrow("更新用户信息失败，请检查输入数据");

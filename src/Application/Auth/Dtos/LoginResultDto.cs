@@ -14,6 +14,11 @@ namespace Application.Auth.Dtos
         /// 用户名
         /// </summary>
         public string Username { get; set; }
+        
+        /// <summary>
+        /// 头像
+        /// </summary>
+        public string? Avatar { get; set; }
 
         /// <summary>
         /// 访问令牌

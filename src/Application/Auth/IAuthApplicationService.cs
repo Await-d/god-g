@@ -1,4 +1,8 @@
 using Application.Auth.Dtos;
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace GodApi.Application.Auth;
 
@@ -28,7 +32,7 @@ public interface IAuthApplicationService
     /// <param name="ipAddress">客户端IP地址</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>用户ID</returns>
-    Task<string> RegisterAsync(string username, string email, string password, string ipAddress = null, CancellationToken cancellationToken = default);
+    Task<string> RegisterAsync(string username, string email, string password, string? ipAddress = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 验证邮箱
@@ -149,4 +153,23 @@ public interface IAuthApplicationService
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>第三方账号列表</returns>
     Task<List<OAuthAccountDto>> GetOAuthAccountsAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取用户个人资料
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>用户个人资料</returns>
+    Task<UserProfileDto> GetUserProfileAsync(string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 更新用户个人资料
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <param name="username">用户名</param>
+    /// <param name="email">邮箱</param>
+    /// <param name="avatar">头像URL</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新后的用户个人资料</returns>
+    Task<UserProfileDto> UpdateUserProfileAsync(string userId, string username, string email, string avatar = null, CancellationToken cancellationToken = default);
 }

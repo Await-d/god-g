@@ -19,11 +19,9 @@ import Breadcrumb from '@/components/common/Breadcrumb';
 import PageTransition from '@/components/common/PageTransition';
 import AuthRoute from '@/components/AuthRoute';
 import ThemeSwitcher from '@/components/ui/ThemeSwitcher';
-// 导入菜单工具
-import { getSelectedMenuKeys } from '@/router/menuUtils';
 // 导入权限相关
 import { useAuth } from '@/contexts/AuthContext';
-import { Permission, ROLE_PERMISSIONS } from '@/types/auth';
+import { ROLE_PERMISSIONS } from '@/types/auth';
 // 导入主题钩子
 import { useTheme } from '@/hooks/useTheme';
 // 导入样式
@@ -146,7 +144,6 @@ const AppLayout: React.FC = () => {
                                 onClick={() => navigate('/notifications')}
                             />
                         </Badge>
-
                         <Dropdown menu={{ items: userDropdownItems }} placement="bottomRight">
                             <Space className="user-dropdown">
                                 <Avatar
@@ -231,4 +228,4 @@ const AppLayout: React.FC = () => {
     );
 };
 
-export default AppLayout; 
+export default AppLayout;

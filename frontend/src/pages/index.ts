@@ -29,6 +29,7 @@ export { default as MediaManagement } from './admin/MediaManagement';
 export { default as AccessControl } from './admin/AccessControl';
 export { default as Settings } from './admin/Settings';
 export { default as Analytics } from './admin/Analytics';
+export { default as UserProfile } from './admin/UserProfile';
 
 // Already existing subdirectories
 export { default as UsageMonitorPage } from './monitor/UsageMonitorPage';

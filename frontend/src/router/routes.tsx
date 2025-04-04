@@ -30,6 +30,7 @@ import ApiDetail from '@/pages/home/ApiDetail'; // 导入API详情页面
 import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
 import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import Settings from '@/pages/admin/Settings'; // 导入设置页面
+import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -190,7 +191,7 @@ const routes: RouteConfig[] = [
         key: 'account',
         label: '个人中心',
         icon: <UserOutlined />,
-        element: <UnderDevelopmentPage pageName="个人中心" />,
+        element: <UserProfile />,
         hideInMenu: true
     },
     {
@@ -236,14 +237,17 @@ const routes: RouteConfig[] = [
 ];
 
 // 生成菜单配置（过滤掉不在菜单中显示的项）
-export const getMenuItems = (userPermissions: Permission[] = []) => {
+export const getMenuItems = (userPermissions: Permission[] = [], userRole?: UserRole) => {
     const convertToMenuItem = (route: RouteConfig) => {
         if (route.hideInMenu) {
             return null;
         }
 
-        // 权限检查
-        if (route.permission && !userPermissions.includes(route.permission)) {
+        // 管理员可以访问所有菜单项，跳过权限检查
+        const isAdmin = userRole === UserRole.ADMIN;
+
+        // 只有非管理员才需要权限检查
+        if (!isAdmin && route.permission && !userPermissions.includes(route.permission)) {
             return null;
         }
 

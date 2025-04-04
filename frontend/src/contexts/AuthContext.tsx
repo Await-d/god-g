@@ -5,9 +5,6 @@ import { useUserStore } from '@/store/useUserStore';
 import { LoginRequest, RegisterRequest, OAuthUrlRequest, OAuthCallbackRequest } from '@/types/auth';
 import { message } from 'antd';
 
-// 判断是否为开发环境
-const isDevelopment = import.meta.env.DEV || import.meta.env.MODE === 'development';
-
 interface AuthContextType {
     user: UserInfo | null;
     loading: boolean;
@@ -150,15 +147,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const userInfo = {
                     id: loginResult.userId,
                     name: loginResult.username,
+                    avatar:loginResult.avatar,
                     email: '',  // API结果中没有email，可以根据需要调整
                     role: userRole,
                     permissions: permissions as Permission[], // 使用转换后的权限列表，确保类型正确
                 };
-
-                console.log('登录成功，用户信息：', userInfo);
-                // 打印权限信息，便于调试
-                console.log('用户权限：', permissions);
-
                 // 更新全局状态
                 storeLogin(userInfo, loginResult.accessToken);
 
@@ -457,4 +450,4 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 // 自定义Hook，方便在组件中使用AuthContext
 export const useAuth = () => useContext(AuthContext);
 
-export default AuthContext; 
+export default AuthContext;

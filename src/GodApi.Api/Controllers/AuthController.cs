@@ -6,6 +6,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using GodApi.Application.Auth;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace GodApi.Api.Controllers
 {
@@ -368,7 +373,7 @@ namespace GodApi.Api.Controllers
         /// <param name="request">包含令牌的请求</param>
         /// <returns>验证结果</returns>
         [HttpPost("validate-token")]
-        [AllowAnonymous]
+        // [AllowAnonymous]
         public ApiResult<bool> ValidateToken([FromBody] ValidateTokenRequestVo request)
         {
             _logger.LogInformation("验证令牌");
@@ -386,6 +391,53 @@ namespace GodApi.Api.Controllers
             }
 
             return ApiResult<bool>.CreateFail("令牌无效", 401);
+        }
+
+        /// <summary>
+        /// 获取当前用户个人资料
+        /// </summary>
+        /// <returns>用户个人资料</returns>
+        [HttpGet("profile")]
+        [Authorize]
+        [ProducesResponseType(typeof(ApiResult<UserProfileDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResult), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetUserProfile(CancellationToken cancellationToken)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userProfile = await _authService.GetUserProfileAsync(userId, cancellationToken);
+
+            return Ok(ApiResult<UserProfileDto>.CreateSuccess(userProfile));
+        }
+
+        /// <summary>
+        /// 更新当前用户个人资料
+        /// </summary>
+        /// <param name="request">更新资料请求</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>更新后的用户个人资料</returns>
+        [HttpPut("profile")]
+        [Authorize]
+        [ProducesResponseType(typeof(ApiResult<UserProfileDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResult), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResult), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateUserProfile([FromBody] UpdateProfileRequestVo request, CancellationToken cancellationToken)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ApiResult.CreateFail("请求数据无效"));
+            }
+
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userProfile = await _authService.UpdateUserProfileAsync(
+                userId,
+                request.Username,
+                request.Email,
+                request.Avatar,
+                cancellationToken);
+
+            return Ok(ApiResult<UserProfileDto>.CreateSuccess(userProfile));
         }
     }
 }

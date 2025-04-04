@@ -53,9 +53,6 @@ builder.Services.AddDatabase(builder.Configuration);
 // 添加仓储服务
 builder.Services.AddRepositories();
 
-// 添加基础设施服务
-builder.Services.AddInfrastructure(builder.Configuration);
-
 // 添加领域事件服务
 builder.Services.AddDomainEvents(
     typeof(GodApi.Domain.Class1).Assembly,  // 领域层程序集

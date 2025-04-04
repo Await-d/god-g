@@ -47,9 +47,12 @@ export enum Permission {
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     [UserRole.ADMIN]: Object.values(Permission),  // 管理员拥有所有权限
     [UserRole.OPERATOR]: [
+        Permission.SYSTEM_SETTINGS,
+        Permission.DASHBOARD_VIEW,
         Permission.ROUTE_VIEW,
         Permission.ROUTE_CREATE,
         Permission.ROUTE_EDIT,
+        Permission.ROUTE_DELETE,
         Permission.ROUTE_TEST,
         Permission.MONITOR_VIEW,
         Permission.MONITOR_USAGE,
@@ -60,6 +63,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
         Permission.MEDIA_DELETE,
         Permission.MEDIA_MANAGE,
         Permission.SERVICE_VIEW,
+        Permission.SERVICE_EDIT,
         Permission.SERVICE_MANAGE,
     ],
     [UserRole.USER]: [
@@ -112,6 +116,7 @@ export interface RegisterRequest {
 export interface LoginResult {
     userId: string;
     username: string;
+    avatar?: string;
     accessToken: string;
     refreshToken: string;
     expiresAt: number;
@@ -179,4 +184,4 @@ export interface BindOAuthRequest {
 // 解绑第三方账号请求
 export interface UnbindOAuthRequest {
     provider: string;
-} 
+}

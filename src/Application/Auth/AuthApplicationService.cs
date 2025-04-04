@@ -2,18 +2,14 @@ using GodApi.Domain.Models.Access;
 using GodApi.Domain.Services.Access;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using System;
-using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
 using System.Security.Claims;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using Application.Auth.Dtos;
 using GodApi.Application.Auth;
 using Microsoft.Extensions.Caching.Memory;
-using System.ComponentModel.DataAnnotations;
+using GodApi.Domain.Repositories;
+using GodApi.Domain.Models.Technical.Exceptions;
 
 namespace Application.Auth
 {
@@ -28,6 +24,9 @@ namespace Application.Auth
         private readonly IMemoryCache _memoryCache;
         private const int MAX_LOGIN_ATTEMPTS = 5;
         private const int LOGIN_LOCKOUT_MINUTES = 30;
+        private readonly IUserRepository _userRepository;
+        private readonly IRoleRepository _roleRepository;
+        private readonly IUnitOfWork _unitOfWork;
 
         /// <summary>
         /// 构造函数
@@ -36,16 +35,25 @@ namespace Application.Auth
         /// <param name="oauthService">OAuth服务</param>
         /// <param name="jwtSettings">JWT设置</param>
         /// <param name="memoryCache">内存缓存</param>
+        /// <param name="userRepository">用户仓库</param>
+        /// <param name="roleRepository">角色仓库</param>
+        /// <param name="unitOfWork">工作单元</param>
         public AuthApplicationService(
             IAuthService authService,
             IOAuthService oauthService,
             IOptions<JwtSettings> jwtSettings,
-            IMemoryCache memoryCache)
+            IMemoryCache memoryCache,
+            IUserRepository userRepository,
+            IRoleRepository roleRepository,
+            IUnitOfWork unitOfWork)
         {
             _authService = authService;
             _oauthService = oauthService;
             _jwtSettings = jwtSettings.Value;
             _memoryCache = memoryCache;
+            _userRepository = userRepository;
+            _roleRepository = roleRepository;
+            _unitOfWork = unitOfWork;
         }
 
         /// <summary>
@@ -101,6 +109,9 @@ namespace Application.Auth
             {
                 UserId = user.Id,
                 Username = user.Username,
+                Avatar = user.AvatarUrl != null && !user.AvatarUrl.StartsWith("http")
+                    ? $"http://localhost:5101{user.AvatarUrl}" // 为相对路径添加域名
+                    : user.AvatarUrl,                          // 如果已经是完整URL或为空则直接使用
                 AccessToken = accessToken,
                 RefreshToken = refreshToken,
                 ExpiresAt = expiresAt,
@@ -740,6 +751,87 @@ namespace Application.Auth
             {
                 throw new InvalidOperationException($"获取第三方账号列表失败: {ex.Message}", ex);
             }
+        }
+
+        /// <inheritdoc/>
+        public async Task<UserProfileDto> GetUserProfileAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            var userGuid = Guid.Parse(userId);
+            var user = await _userRepository.GetByIdAsync(userGuid, cancellationToken);
+            if (user == null)
+            {
+                throw EntityNotFoundException.For<User>(userId);
+            }
+
+            // 获取用户角色名称列表 - 确保角色正确加载
+            var roles = new List<string>();
+
+            // 显式检查角色集合是否为空
+            if (user.Roles != null && user.Roles.Any())
+            {
+                roles = user.Roles.Select(r => r.Name).ToList();
+            }
+
+            // 如果没有从关系中获取到角色，从角色仓储中获取
+            if (roles.Count == 0)
+            {
+                try
+                {
+                    // 通过角色仓储获取用户角色
+                    var userRoles = await _roleRepository.GetUserRolesAsync(userGuid, cancellationToken);
+                    if (userRoles != null && userRoles.Any())
+                    {
+                        roles = userRoles.Select(r => r.Name).ToList();
+                    }
+                    else
+                    {
+                        // 仍然没有角色，添加默认角色
+                        roles.Add("user");
+                        Console.WriteLine($"用户 {userId} 没有分配角色，使用默认角色 'user'");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // 记录异常但不中断流程
+                    Console.WriteLine($"获取用户角色时发生错误: {ex.Message}");
+                    // 确保至少有一个默认角色
+                    roles.Add("user");
+                }
+            }
+
+            return new UserProfileDto
+            {
+                Id = user.Id.ToString(),
+                Username = user.Username,
+                Email = user.Email,
+                Avatar = user.AvatarUrl != null && !user.AvatarUrl.StartsWith("http")
+                    ? $"http://localhost:5101{user.AvatarUrl}" // 为相对路径添加域名
+                    : user.AvatarUrl, // 如果已经是完整URL或为空则直接使用
+                Roles = roles,
+                CreatedAt = user.CreatedAt,
+                LastLoginAt = user.LastLoginAt,
+                IsEmailVerified = user.IsEmailVerified
+            };
+        }
+
+        /// <inheritdoc/>
+        public async Task<UserProfileDto> UpdateUserProfileAsync(string userId, string username, string email, string avatar = null, CancellationToken cancellationToken = default)
+        {
+            var userGuid = Guid.Parse(userId);
+            var user = await _userRepository.GetByIdAsync(userGuid, cancellationToken);
+            if (user == null)
+            {
+                throw EntityNotFoundException.For<User>(userId);
+            }
+
+            // 使用新的Update方法支持部分更新，包括头像
+            user.Update(username, email, avatar);
+
+            // 保存更改
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            // 获取更新后的用户信息
+            return await GetUserProfileAsync(userId, cancellationToken);
         }
     }
 }

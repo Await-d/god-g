@@ -11,18 +11,12 @@ import {
 } from '@ant-design/icons';
 import { getMenuItems } from '@/router/routes';
 import { Permission } from '@/types/auth';
+import { useAuth } from '@/contexts/AuthContext';
 import './AppLayout.css';
 
 const { Header, Sider, Content } = Layout;
 
-// 模拟当前用户权限，未来会从实际用户会话中获取
-const mockUserPermissions: Permission[] = [
-    Permission.DASHBOARD_VIEW,
-    Permission.ROUTE_VIEW,
-    Permission.ROUTE_TEST,
-    Permission.MONITOR_VIEW,
-    Permission.MEDIA_MANAGE
-];
+// 模拟当前用户权限已移除，现在使用AuthContext中的真实用户权限
 
 const AppLayout: React.FC = () => {
     const [collapsed, setCollapsed] = useState(false);
@@ -30,9 +24,13 @@ const AppLayout: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { token } = theme.useToken();
+    const { user, logout } = useAuth();
 
-    // 使用 useMemo 记忆菜单项
-    const menuItems = useMemo(() => getMenuItems(mockUserPermissions), []);
+    // 使用 useMemo 缓存菜单项，避免每次渲染都重新创建
+    const items = useMemo(() =>
+        getMenuItems(user?.permissions || [], user?.role),
+        [user?.permissions, user?.role]
+    );
 
     // 生成面包屑 (items 格式)
     useEffect(() => {
@@ -59,7 +57,7 @@ const AppLayout: React.FC = () => {
                     return null;
                 };
 
-                const label = findMenuLabel(menuItems, currentPath) || path.charAt(0).toUpperCase() + path.slice(1);
+                const label = findMenuLabel(items, currentPath) || path.charAt(0).toUpperCase() + path.slice(1);
 
                 const isLast = index === paths.length - 1;
 
@@ -72,7 +70,7 @@ const AppLayout: React.FC = () => {
         };
 
         generateBreadcrumbItems();
-    }, [location.pathname, menuItems, navigate]);
+    }, [location.pathname, items, navigate]);
 
     // 用户菜单项
     const userMenuItems = [
@@ -86,7 +84,10 @@ const AppLayout: React.FC = () => {
             key: '2',
             label: '退出登录',
             icon: <LogoutOutlined />,
-            onClick: () => navigate('/login')
+            onClick: () => {
+                user && logout();
+                navigate('/login');
+            }
         }
     ];
 
@@ -113,7 +114,7 @@ const AppLayout: React.FC = () => {
                     theme="dark"
                     mode="inline"
                     defaultSelectedKeys={[location.pathname]}
-                    items={menuItems}
+                    items={items}
                     onClick={({ key }) => navigate(key)}
                 />
             </Sider>
@@ -137,7 +138,7 @@ const AppLayout: React.FC = () => {
                         >
                             <div className="user-info">
                                 <Avatar icon={<UserOutlined />} />
-                                <span className="username">管理员</span>
+                                <span className="username">{user?.username || '管理员'}</span>
                             </div>
                         </Dropdown>
                     </div>

@@ -1,4 +1,4 @@
-import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
+import { get, post, put, del, patch,  PaginatedData } from './api';
 import {
     LoginRequest,
     RegisterRequest,
@@ -236,4 +236,4 @@ const authService = {
     }
 };
 
-export default authService; 
+export default authService;

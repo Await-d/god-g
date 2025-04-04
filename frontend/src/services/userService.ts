@@ -104,6 +104,56 @@ export const updateUserStatus = async (id: string, status: 'active' | 'inactive'
     return await put<void>(`/users/${id}/status`, { status });
 };
 
+// 定义API通用响应格式
+export interface ApiResponse<T> {
+    success: boolean;
+    code: number;
+    message: string;
+    data: T;
+}
+
+// 用户资料数据类型
+export interface UserProfileData {
+    username: string;
+    email: string;
+    avatar?: string;
+}
+
+// 用户资料数据类型
+export interface UserProfileResponse {
+    id: string;
+    username: string;
+    email: string;
+    avatar?: string;
+    roles: string[];
+    createdAt: string;
+    lastLoginAt?: string;
+    isEmailVerified: boolean;
+}
+
+
+// 获取当前用户个人资料
+export const getUserProfile = async () => {
+    return await get<UserProfileResponse>('/auth/profile');
+};
+
+// 更新当前用户个人资料
+export const updateUserProfile = async (data: UserProfileData) => {
+    return await put<UserProfileResponse>('/auth/profile', data);
+};
+
+// 上传用户头像
+export const uploadAvatar = async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    return await post<string>('/upload/avatar', formData, {
+        headers: {
+            'Content-Type': 'multipart/form-data'
+        }
+    });
+};
+
 const userService = {
     getUsers,
     getUser,
@@ -111,7 +161,10 @@ const userService = {
     updateUser,
     deleteUser,
     resetPassword,
-    updateUserStatus
+    updateUserStatus,
+    getUserProfile,
+    updateUserProfile,
+    uploadAvatar
 };
 
-export default userService; 
+export default userService;
