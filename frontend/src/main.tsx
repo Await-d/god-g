@@ -14,7 +14,7 @@ import '@ant-design/v5-patch-for-react-19';
 import App from './App';
 import { AuthProvider } from './contexts/AuthContext'; // 导入AuthProvider
 import ConfigProvider from './contexts/ConfigContext'; // 导入ConfigProvider
-import './index.css';
+import './main.css';
 import './styles/components/media.css'; // 导入媒体管理相关样式
 import './styles/components/page-transitions.css';
 
