@@ -18,16 +18,22 @@ import {
     Select,
     Tabs,
     message,
-    Spin
+    Spin,
+    Card,
+    Popconfirm,
+    Switch
 } from 'antd';
 import {
     PlusOutlined,
     EditOutlined,
     DeleteOutlined,
     CopyOutlined,
-    HistoryOutlined
+    HistoryOutlined,
+    LinkOutlined,
+    ExclamationCircleOutlined
 } from '@ant-design/icons';
-import routeService, { Route, RouteCreateData, RouteUpdateData, RouteVersion } from '../services/routeService';
+import routeService, { Route, RouteCreateData, RouteUpdateData, RouteVersion, CustomRoute, RouteParams } from '../services/routeService';
+import dayjs from 'dayjs';
 
 const { Title } = Typography;
 const { Option } = Select;
@@ -35,10 +41,10 @@ const { TabPane } = Tabs;
 
 const RouteManagement: React.FC = () => {
     const [loading, setLoading] = useState(false);
-    const [routes, setRoutes] = useState<Route[]>([]);
+    const [routes, setRoutes] = useState<CustomRoute[]>([]);
     const [visible, setVisible] = useState(false);
     const [editMode, setEditMode] = useState(false);
-    const [currentRoute, setCurrentRoute] = useState<Route | null>(null);
+    const [currentRoute, setCurrentRoute] = useState<CustomRoute | null>(null);
     const [form] = Form.useForm();
     const [activeTab, setActiveTab] = useState('list');
     const [routeVersions, setRouteVersions] = useState<RouteVersion[]>([]);
@@ -48,9 +54,9 @@ const RouteManagement: React.FC = () => {
     const loadRoutes = async () => {
         setLoading(true);
         try {
-            const response = await routeService.getRoutes();
+            const response = await routeService.getAllRoutes();
             if (response) {
-                setRoutes(response.items || []);
+                setRoutes(response);
             } else {
                 message.error('加载路由数据失败');
             }
@@ -88,72 +94,88 @@ const RouteManagement: React.FC = () => {
     // 表格列定义
     const columns = [
         {
-            title: '名称',
-            dataIndex: 'name',
-            key: 'name',
-        },
-        {
             title: '路径',
             dataIndex: 'path',
             key: 'path',
+            render: (text: string) => (
+                <span>
+                    <LinkOutlined style={{ marginRight: 8 }} />
+                    {text}
+                </span>
+            )
         },
         {
-            title: '方法',
-            dataIndex: 'method',
-            key: 'method',
-            render: (method: string) => {
-                let color = 'green';
-                if (method === 'POST') color = 'blue';
-                if (method === 'PUT') color = 'orange';
-                if (method === 'DELETE') color = 'red';
-                return <Tag color={color}>{method}</Tag>;
-            },
-        },
-        {
-            title: '响应类型',
-            dataIndex: 'responseType',
-            key: 'responseType',
+            title: '目标URL',
+            dataIndex: 'targetUrl',
+            key: 'targetUrl',
+            ellipsis: true
         },
         {
             title: '状态',
             dataIndex: 'isActive',
             key: 'isActive',
             render: (isActive: boolean) => (
-                isActive ? <Tag color="green">激活</Tag> : <Tag color="red">禁用</Tag>
-            ),
+                isActive ? (
+                    <Tag color="success">启用</Tag>
+                ) : (
+                    <Tag color="error">禁用</Tag>
+                )
+            )
+        },
+        {
+            title: '访问次数',
+            dataIndex: 'visitsCount',
+            key: 'visitsCount',
+            sorter: (a: CustomRoute, b: CustomRoute) => a.visitsCount - b.visitsCount
+        },
+        {
+            title: '最后访问时间',
+            dataIndex: 'lastVisitedAt',
+            key: 'lastVisitedAt',
+            render: (text: string) => text ? dayjs(text).format('YYYY-MM-DD HH:mm:ss') : '从未访问',
+            sorter: (a: CustomRoute, b: CustomRoute) => {
+                if (!a.lastVisitedAt) return -1;
+                if (!b.lastVisitedAt) return 1;
+                return dayjs(a.lastVisitedAt).unix() - dayjs(b.lastVisitedAt).unix();
+            }
+        },
+        {
+            title: '创建时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+            render: (text: string) => dayjs(text).format('YYYY-MM-DD HH:mm:ss'),
+            sorter: (a: CustomRoute, b: CustomRoute) => dayjs(a.createdAt).unix() - dayjs(b.createdAt).unix()
         },
         {
             title: '操作',
             key: 'action',
-            render: (_: any, record: Route) => (
-                <Space size="middle">
+            render: (_: any, record: CustomRoute) => (
+                <Space size="small">
                     <Button
                         type="text"
                         icon={<EditOutlined />}
-                        title="编辑"
-                        onClick={() => handleEdit(record)}
-                    />
-                    <Button
-                        type="text"
-                        icon={<DeleteOutlined />}
-                        title="删除"
-                        onClick={() => handleDelete(record.id)}
-                    />
-                    <Button
-                        type="text"
-                        icon={<CopyOutlined />}
-                        title="复制"
-                        onClick={() => handleDuplicate(record.id)}
-                    />
-                    <Button
-                        type="text"
-                        icon={<HistoryOutlined />}
-                        title="历史版本"
-                        onClick={() => handleViewVersions(record.id)}
-                    />
+                        onClick={() => showEditModal(record)}
+                    >
+                        编辑
+                    </Button>
+                    <Popconfirm
+                        title="确定要删除这个路由吗？"
+                        onConfirm={() => handleDelete(record.id)}
+                        okText="确定"
+                        cancelText="取消"
+                        icon={<ExclamationCircleOutlined style={{ color: 'red' }} />}
+                    >
+                        <Button
+                            type="text"
+                            danger
+                            icon={<DeleteOutlined />}
+                        >
+                            删除
+                        </Button>
+                    </Popconfirm>
                 </Space>
-            ),
-        },
+            )
+        }
     ];
 
     const versionColumns = [
@@ -190,7 +212,7 @@ const RouteManagement: React.FC = () => {
     ];
 
     // 处理添加新路由
-    const handleAdd = () => {
+    const showAddModal = () => {
         setEditMode(false);
         setCurrentRoute(null);
         form.resetFields();
@@ -198,65 +220,27 @@ const RouteManagement: React.FC = () => {
     };
 
     // 处理编辑路由
-    const handleEdit = (route: Route) => {
+    const showEditModal = (route: CustomRoute) => {
         setEditMode(true);
         setCurrentRoute(route);
         form.setFieldsValue({
-            name: route.name,
             path: route.path,
-            method: route.method,
-            responseType: route.responseType,
-            responseTemplate: route.responseTemplate || '',
-            description: route.description || '',
+            targetUrl: route.targetUrl,
+            isActive: route.isActive
         });
         setVisible(true);
     };
 
     // 处理删除路由
     const handleDelete = async (id: string) => {
-        Modal.confirm({
-            title: '确认删除',
-            content: '确定要删除该路由吗？此操作不可恢复。',
-            okText: '删除',
-            okType: 'danger',
-            cancelText: '取消',
-            onOk: async () => {
-                try {
-                    const success = await routeService.deleteRoute(id);
-                    if (success) {
-                        message.success('路由删除成功');
-                        loadRoutes();
-                    } else {
-                        message.error('路由删除失败');
-                    }
-                } catch (error) {
-                    console.error('路由删除失败', error);
-                    message.error('路由删除失败');
-                }
-            },
-        });
-    };
-
-    // 处理复制路由
-    const handleDuplicate = async (id: string) => {
         try {
-            const newRoute = await routeService.duplicateRoute(id);
-            if (newRoute) {
-                message.success('路由复制成功');
-                loadRoutes();
-            } else {
-                message.error('路由复制失败');
-            }
+            await routeService.deleteRoute(id);
+            message.success('路由删除成功');
+            loadRoutes();
         } catch (error) {
-            console.error('路由复制失败', error);
-            message.error('路由复制失败');
+            console.error('删除路由失败', error);
+            message.error('删除路由失败');
         }
-    };
-
-    // 处理查看版本历史
-    const handleViewVersions = (id: string) => {
-        loadVersions(id);
-        setActiveTab('versions');
     };
 
     // 处理回滚版本
@@ -291,170 +275,100 @@ const RouteManagement: React.FC = () => {
     };
 
     // 处理表单提交
-    const handleSubmit = () => {
-        form.validateFields()
-            .then(async values => {
-                // 提交表单
-                if (editMode && currentRoute) {
-                    // 更新路由
-                    const routeData: RouteUpdateData = {
-                        name: values.name,
-                        path: values.path,
-                        method: values.method,
-                        responseType: values.responseType,
-                        responseTemplate: values.responseTemplate,
-                        description: values.description,
-                    };
+    const handleSubmit = async () => {
+        try {
+            const values = await form.validateFields();
 
-                    try {
-                        const updated = await routeService.updateRoute(currentRoute.id, routeData);
-                        if (updated) {
-                            message.success('路由更新成功');
-                            loadRoutes();
-                        } else {
-                            message.error('路由更新失败');
-                        }
-                    } catch (error) {
-                        console.error('路由更新失败', error);
-                        message.error('路由更新失败');
-                    }
-                } else {
-                    // 创建新路由
-                    const routeData: RouteCreateData = {
-                        name: values.name,
-                        path: values.path,
-                        method: values.method,
-                        responseType: values.responseType,
-                        responseTemplate: values.responseTemplate,
-                        description: values.description,
-                        isActive: true,
-                    };
+            if (currentRoute) {
+                // 更新现有路由
+                await routeService.updateRoute(currentRoute.id, values);
+                message.success('路由更新成功');
+            } else {
+                // 创建新路由
+                await routeService.createRoute(values);
+                message.success('路由创建成功');
+            }
 
-                    try {
-                        const created = await routeService.createRoute(routeData);
-                        if (created) {
-                            message.success('路由创建成功');
-                            loadRoutes();
-                        } else {
-                            message.error('路由创建失败');
-                        }
-                    } catch (error) {
-                        console.error('路由创建失败', error);
-                        message.error('路由创建失败');
-                    }
-                }
-
-                // 关闭弹窗并重置表单
-                setVisible(false);
-                form.resetFields();
-            })
-            .catch(error => {
-                console.error('表单验证失败', error);
-            });
+            setVisible(false);
+            form.resetFields();
+            loadRoutes();
+        } catch (error) {
+            console.error('表单提交失败', error);
+        }
     };
 
     return (
         <div>
-            <Title level={2}>路由管理</Title>
+            <Card variant="borderless">
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+                    <Title level={2}>路由管理</Title>
+                    <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={showAddModal}
+                    >
+                        添加路由
+                    </Button>
+                </div>
 
-            <Tabs activeKey={activeTab} onChange={setActiveTab}>
-                <TabPane tab="路由列表" key="list">
-                    <div style={{ marginBottom: 16 }}>
-                        <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
-                            添加路由
-                        </Button>
-                    </div>
-                    <Spin spinning={loading}>
-                        <Table
-                            columns={columns}
-                            dataSource={routes}
-                            rowKey="id"
-                        />
-                    </Spin>
-                </TabPane>
-                <TabPane tab="版本历史" key="versions">
-                    <Spin spinning={versionLoading}>
-                        <Table
-                            columns={versionColumns}
-                            dataSource={routeVersions}
-                            rowKey="id"
-                        />
-                    </Spin>
-                </TabPane>
-            </Tabs>
+                <Table
+                    columns={columns}
+                    dataSource={routes}
+                    rowKey="id"
+                    loading={loading}
+                    pagination={{ pageSize: 10 }}
+                />
 
-            <Modal
-                title={editMode ? "编辑路由" : "添加新路由"}
-                open={visible}
-                onOk={handleSubmit}
-                onCancel={handleCancel}
-                width={600}
-            >
-                <Form
-                    form={form}
-                    layout="vertical"
+                <Modal
+                    title={currentRoute ? '编辑路由' : '添加路由'}
+                    open={visible}
+                    onOk={handleSubmit}
+                    onCancel={handleCancel}
+                    destroyOnClose
                 >
-                    <Form.Item
-                        name="name"
-                        label="路由名称"
-                        rules={[{ required: true, message: '请输入路由名称!' }]}
+                    <Form
+                        form={form}
+                        layout="vertical"
                     >
-                        <Input placeholder="例如：随机图片API" />
-                    </Form.Item>
+                        <Form.Item
+                            name="path"
+                            label="路由路径"
+                            rules={[
+                                { required: true, message: '请输入路由路径' },
+                                {
+                                    pattern: /^\/[a-zA-Z0-9\-_]*$/,
+                                    message: '路径必须以/开头，只能包含字母、数字、连字符和下划线'
+                                }
+                            ]}
+                        >
+                            <Input prefix="/" placeholder="example-path" addonBefore="/" />
+                        </Form.Item>
 
-                    <Form.Item
-                        name="path"
-                        label="路径"
-                        rules={[{ required: true, message: '请输入路由路径!' }]}
-                    >
-                        <Input placeholder="例如：/api/images/random" />
-                    </Form.Item>
+                        <Form.Item
+                            name="targetUrl"
+                            label="目标URL"
+                            rules={[
+                                { required: true, message: '请输入目标URL' },
+                                {
+                                    pattern: /^(https?:\/\/|\/)/,
+                                    message: '目标URL必须是以http://、https://开头的完整URL或以/开头的相对路径'
+                                }
+                            ]}
+                        >
+                            <Input placeholder="https://example.com/target-page" />
+                        </Form.Item>
 
-                    <Form.Item
-                        name="method"
-                        label="HTTP方法"
-                        rules={[{ required: true, message: '请选择HTTP方法!' }]}
-                    >
-                        <Select placeholder="请选择HTTP方法">
-                            <Option value="GET">GET</Option>
-                            <Option value="POST">POST</Option>
-                            <Option value="PUT">PUT</Option>
-                            <Option value="DELETE">DELETE</Option>
-                        </Select>
-                    </Form.Item>
-
-                    <Form.Item
-                        name="responseType"
-                        label="响应类型"
-                        rules={[{ required: true, message: '请选择响应类型!' }]}
-                    >
-                        <Select placeholder="请选择响应类型">
-                            <Option value="JSON">JSON</Option>
-                            <Option value="XML">XML</Option>
-                            <Option value="Text">Text</Option>
-                            <Option value="HTML">HTML</Option>
-                            <Option value="Image">Image</Option>
-                            <Option value="Video">Video</Option>
-                            <Option value="Audio">Audio</Option>
-                        </Select>
-                    </Form.Item>
-
-                    <Form.Item
-                        name="responseTemplate"
-                        label="响应模板"
-                        rules={[{ required: true, message: '请输入响应模板!' }]}
-                    >
-                        <Input.TextArea rows={4} placeholder="输入JSON、XML或其他格式的响应模板" />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="description"
-                        label="描述"
-                    >
-                        <Input.TextArea rows={2} placeholder="为路由添加描述信息" />
-                    </Form.Item>
-                </Form>
-            </Modal>
+                        <Form.Item
+                            name="isActive"
+                            label="状态"
+                            valuePropName="checked"
+                            initialValue={true}
+                        >
+                            <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+                        </Form.Item>
+                    </Form>
+                </Modal>
+            </Card>
         </div>
     );
 };

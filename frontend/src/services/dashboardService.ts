@@ -55,42 +55,42 @@ export interface ResourceUsage {
 const dashboardService = {
     // 获取仪表盘统计数据
     getStats: async (): Promise<DashboardStats | null> => {
-        return get<DashboardStats>('/dashboard/stats');
+        return get<DashboardStats>('/api/dashboard/stats');
     },
 
     // 获取热门路由
     getPopularRoutes: async (limit: number = 5): Promise<PopularRoute[] | null> => {
-        return get<PopularRoute[]>('/dashboard/popular-routes', { limit });
+        return get<PopularRoute[]>('/api/dashboard/popular-routes', { limit });
     },
 
     // 获取API使用统计
     getApiUsage: async (days: number = 7): Promise<ApiUsageStats[] | null> => {
-        return get<ApiUsageStats[]>('/dashboard/api-usage', { days });
+        return get<ApiUsageStats[]>('/api/dashboard/api-usage', { days });
     },
 
     // 获取系统概览数据
     getSystemOverview: async (): Promise<SystemOverview | null> => {
-        return get<SystemOverview>('/dashboard/overview');
+        return get<SystemOverview>('/api/dashboard/overview');
     },
 
     // 获取请求趋势数据
     getRequestTrends: async (timeRange: string = 'week'): Promise<RequestTrend[] | null> => {
-        return get<RequestTrend[]>('/dashboard/request-trends', { timeRange });
+        return get<RequestTrend[]>('/api/dashboard/request-trends', { timeRange });
     },
 
     // 获取热门路由数据
     getTopRoutes: async (limit: number = 5): Promise<TopRoute[] | null> => {
-        return get<TopRoute[]>('/dashboard/top-routes', { limit });
+        return get<TopRoute[]>('/api/dashboard/top-routes', { limit });
     },
 
     // 获取资源使用数据
     getResourceUsage: async (timeRange: string = 'day'): Promise<ResourceUsage[] | null> => {
-        return get<ResourceUsage[]>('/dashboard/resource-usage', { timeRange });
+        return get<ResourceUsage[]>('/api/dashboard/resource-usage', { timeRange });
     },
 
     // 获取最近错误数据
     getRecentErrors: async (limit: number = 10): Promise<any[] | null> => {
-        return get<any[]>('/dashboard/recent-errors', { limit });
+        return get<any[]>('/api/dashboard/recent-errors', { limit });
     }
 };
 

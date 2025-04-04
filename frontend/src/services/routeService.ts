@@ -2,7 +2,7 @@
  * @Author: Await
  * @Date: 2025-03-20 19:04:20
  * @LastEditors: Await
- * @LastEditTime: 2025-03-30 12:42:17
+ * @LastEditTime: 2025-04-04 20:28:08
  * @Description: 请填写简介
  */
 import { get, post, put, del, patch, PaginatedData } from './api';
@@ -59,61 +59,86 @@ export interface RouteQueryParams {
     isActive?: boolean;
 }
 
+// 自定义路由数据类型
+export interface CustomRoute {
+    id: string;
+    userId: string;
+    path: string;
+    targetUrl: string;
+    isActive: boolean;
+    visitsCount: number;
+    lastVisitedAt?: string;
+    createdAt: string;
+    updatedAt?: string;
+}
+
+// 创建/更新路由参数
+export interface RouteParams {
+    path: string;
+    targetUrl: string;
+    isActive: boolean;
+}
+
 const routeService = {
     // 获取路由列表
     getRoutes: async (params?: RouteQueryParams): Promise<PaginatedData<Route> | null> => {
-        return get<PaginatedData<Route>>('/routes', params);
+        return get<PaginatedData<Route>>('/api/routes', params);
     },
 
     // 获取单个路由详情
     getRoute: async (id: string): Promise<Route | null> => {
-        return get<Route>(`/routes/${id}`);
+        return get<Route>(`/api/routes/${id}`);
     },
 
     // 创建新路由
     createRoute: async (routeData: RouteCreateData): Promise<Route | null> => {
-        return post<Route>('/routes', routeData);
+        return post<Route>('/api/routes', routeData);
     },
 
     // 更新路由
     updateRoute: async (id: string, routeData: RouteUpdateData): Promise<Route | null> => {
-        return put<Route>(`/routes/${id}`, routeData);
+        return put<Route>(`/api/routes/${id}`, routeData);
     },
 
     // 删除路由
     deleteRoute: async (id: string): Promise<boolean | null> => {
-        return del<boolean>(`/routes/${id}`);
+        return del<boolean>(`/api/routes/${id}`);
     },
 
     // 激活路由
     activateRoute: async (id: string): Promise<Route | null> => {
-        return patch<Route>(`/routes/${id}/activate`);
+        return patch<Route>(`/api/routes/${id}/activate`);
     },
 
     // 禁用路由
     deactivateRoute: async (id: string): Promise<Route | null> => {
-        return patch<Route>(`/routes/${id}/deactivate`);
+        return patch<Route>(`/api/routes/${id}/deactivate`);
     },
 
     // 获取路由版本历史
     getRouteVersions: async (id: string): Promise<RouteVersion[] | null> => {
-        return get<RouteVersion[]>(`/routes/${id}/versions`);
+        return get<RouteVersion[]>(`/api/routes/${id}/versions`);
     },
 
     // 获取特定版本的路由
     getRouteVersion: async (id: string, version: number): Promise<RouteVersion | null> => {
-        return get<RouteVersion>(`/routes/${id}/versions/${version}`);
+        return get<RouteVersion>(`/api/routes/${id}/versions/${version}`);
     },
 
     // 回滚到特定版本
     rollbackToVersion: async (id: string, version: number): Promise<Route | null> => {
-        return post<Route>(`/routes/${id}/rollback`, { version });
+        return post<Route>(`/api/routes/${id}/rollback`, { version });
     },
 
     // 复制路由
     duplicateRoute: async (id: string, newName?: string): Promise<Route | null> => {
-        return post<Route>(`/routes/${id}/duplicate`, { newName });
-    }
+        return post<Route>(`/api/routes/${id}/duplicate`, { newName });
+    },
+
+    // 获取所有自定义路由
+    getAllRoutes: async () => {
+        return await get<CustomRoute[]>('/api/routes');
+    },
 };
 
 export default routeService; 

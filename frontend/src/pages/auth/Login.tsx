@@ -2,7 +2,7 @@
  * @Author: Await
  * @Date: 2025-04-02 20:28:53
  * @LastEditors: Await
- * @LastEditTime: 2025-04-04 11:31:45
+ * @LastEditTime: 2025-04-04 20:24:15
  * @Description: 请填写简介
  */
 import React, { useState, useEffect } from 'react';
@@ -127,18 +127,21 @@ const Login: React.FC = () => {
                         size="large"
                         layout="vertical"
                     >
-                        <Form.Item
-                            name="username"
-                            rules={[{ required: true, message: '请输入用户名!' }]}
-                            className="custom-form-item"
-                        >
-                            <Input
-                                prefix={<UserOutlined />}
-                                placeholder="用户名或邮箱"
-                                className="custom-input"
-                                autoComplete="username"
-                                disabled={loginSuccess}
-                            />
+                        <Form.Item>
+                            <Form.Item
+                                name="username"
+                                rules={[{ required: true, message: '请输入用户名!' }]}
+                                noStyle
+                            >
+                                <Input
+                                    prefix={<UserOutlined />}
+                                    placeholder="用户名或邮箱"
+                                    className="custom-input"
+                                    autoComplete="username"
+                                    disabled={loginSuccess}
+                                />
+                            </Form.Item>
+                            <span className="form-text">其他提示文本或元素</span>
                         </Form.Item>
 
                         <Form.Item
@@ -156,8 +159,10 @@ const Login: React.FC = () => {
                             />
                         </Form.Item>
 
-                        <Form.Item name="rememberMe" valuePropName="checked">
-                            <Checkbox>记住我</Checkbox>
+                        <Form.Item>
+                            <Form.Item name="rememberMe" valuePropName="checked" noStyle>
+                                <Checkbox>记住我</Checkbox>
+                            </Form.Item>
                             <Link to="/forgot-password" className="forgot-password-link">
                                 忘记密码？
                             </Link>

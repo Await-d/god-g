@@ -104,7 +104,7 @@ export interface MediaItemCategoryParams {
  * @param params 查询参数
  */
 export const getMediaFiles = async (params: MediaFileQueryParams): Promise<PaginatedData<MediaFile> | null> => {
-    return await get<PaginatedData<MediaFile>>('api/mediafile', params);
+    return await get<PaginatedData<MediaFile>>('/api/mediafile', params);
 };
 
 /**
@@ -112,7 +112,7 @@ export const getMediaFiles = async (params: MediaFileQueryParams): Promise<Pagin
  * @param id 媒体文件ID
  */
 export const getMediaFileById = async (id: string): Promise<MediaFile | null> => {
-    return await get<MediaFile>(`api/mediafile/${id}`);
+    return await get<MediaFile>(`/api/mediafile/${id}`);
 };
 
 /**
@@ -127,7 +127,7 @@ export const uploadMediaFile = async (params: MediaFileUploadParams): Promise<Me
         formData.append('description', params.description);
     }
 
-    return await post<MediaFile>('api/mediafile', formData, {
+    return await post<MediaFile>('/api/mediafile', formData, {
         headers: {
             'Content-Type': 'multipart/form-data'
         }
@@ -140,7 +140,7 @@ export const uploadMediaFile = async (params: MediaFileUploadParams): Promise<Me
  * @param params 更新参数
  */
 export const updateMediaFile = async (id: string, params: MediaFileUpdateParams): Promise<MediaFile | null> => {
-    return await put<MediaFile>(`api/mediafile/${id}`, params);
+    return await put<MediaFile>(`/api/mediafile/${id}`, params);
 };
 
 /**
@@ -148,7 +148,7 @@ export const updateMediaFile = async (id: string, params: MediaFileUpdateParams)
  * @param id 媒体文件ID
  */
 export const deleteMediaFile = async (id: string): Promise<boolean> => {
-    const result = await del<any>(`api/mediafile/${id}`);
+    const result = await del<any>(`/api/mediafile/${id}`);
     return result !== null;
 };
 
@@ -157,14 +157,14 @@ export const deleteMediaFile = async (id: string): Promise<boolean> => {
  * @param fileType 文件类型
  */
 export const getMediaFilesByType = async (fileType: string): Promise<MediaFile[] | null> => {
-    return await get<MediaFile[]>(`api/mediafile/type/${fileType}`);
+    return await get<MediaFile[]>(`/api/mediafile/type/${fileType}`);
 };
 
 /**
  * 获取存储使用情况
  */
 export const getStorageUsage = async (): Promise<{ used: number, total: number } | null> => {
-    return await get<{ used: number, total: number }>('api/mediafile/usage');
+    return await get<{ used: number, total: number }>('/api/mediafile/usage');
 };
 
 // ----- 媒体分类服务 -----
@@ -173,14 +173,14 @@ export const getStorageUsage = async (): Promise<{ used: number, total: number }
  * 获取分类树
  */
 export const getCategoryTree = async (): Promise<MediaCategory[] | null> => {
-    return await get<MediaCategory[]>('api/mediacategory/tree');
+    return await get<MediaCategory[]>('/api/mediacategory/tree');
 };
 
 /**
  * 获取根分类
  */
 export const getRootCategories = async (): Promise<MediaCategory[] | null> => {
-    return await get<MediaCategory[]>('api/mediacategory/root');
+    return await get<MediaCategory[]>('/api/mediacategory/root');
 };
 
 /**
@@ -188,7 +188,7 @@ export const getRootCategories = async (): Promise<MediaCategory[] | null> => {
  * @param parentId 父分类ID
  */
 export const getChildCategories = async (parentId: string): Promise<MediaCategory[] | null> => {
-    return await get<MediaCategory[]>(`api/mediacategory/children/${parentId}`);
+    return await get<MediaCategory[]>(`/api/mediacategory/children/${parentId}`);
 };
 
 /**
@@ -196,7 +196,7 @@ export const getChildCategories = async (parentId: string): Promise<MediaCategor
  * @param id 分类ID
  */
 export const getCategoryById = async (id: string): Promise<MediaCategory | null> => {
-    return await get<MediaCategory>(`api/mediacategory/${id}`);
+    return await get<MediaCategory>(`/api/mediacategory/${id}`);
 };
 
 /**
@@ -204,7 +204,7 @@ export const getCategoryById = async (id: string): Promise<MediaCategory | null>
  * @param params 创建参数
  */
 export const createCategory = async (params: CategoryCreateParams): Promise<MediaCategory | null> => {
-    return await post<MediaCategory>('api/mediacategory', params);
+    return await post<MediaCategory>('/api/mediacategory', params);
 };
 
 /**
@@ -213,7 +213,7 @@ export const createCategory = async (params: CategoryCreateParams): Promise<Medi
  * @param params 更新参数
  */
 export const updateCategory = async (id: string, params: CategoryUpdateParams): Promise<MediaCategory | null> => {
-    return await put<MediaCategory>(`api/mediacategory/${id}`, params);
+    return await put<MediaCategory>(`/api/mediacategory/${id}`, params);
 };
 
 /**
@@ -222,7 +222,7 @@ export const updateCategory = async (id: string, params: CategoryUpdateParams): 
  * @param params 移动参数
  */
 export const moveCategory = async (id: string, params: CategoryMoveParams): Promise<MediaCategory | null> => {
-    return await put<MediaCategory>(`api/mediacategory/${id}/move`, params);
+    return await put<MediaCategory>(`/api/mediacategory/${id}/move`, params);
 };
 
 /**
@@ -230,7 +230,7 @@ export const moveCategory = async (id: string, params: CategoryMoveParams): Prom
  * @param id 分类ID
  */
 export const deleteCategory = async (id: string): Promise<boolean> => {
-    const result = await del<any>(`api/mediacategory/${id}`);
+    const result = await del<any>(`/api/mediacategory/${id}`);
     return result !== null;
 };
 
@@ -239,7 +239,7 @@ export const deleteCategory = async (id: string): Promise<boolean> => {
  * @param id 分类ID
  */
 export const activateCategory = async (id: string): Promise<MediaCategory | null> => {
-    return await put<MediaCategory>(`api/mediacategory/${id}/activate`, {});
+    return await put<MediaCategory>(`/api/mediacategory/${id}/activate`, {});
 };
 
 /**
@@ -247,7 +247,7 @@ export const activateCategory = async (id: string): Promise<MediaCategory | null
  * @param id 分类ID
  */
 export const deactivateCategory = async (id: string): Promise<MediaCategory | null> => {
-    return await put<MediaCategory>(`api/mediacategory/${id}/deactivate`, {});
+    return await put<MediaCategory>(`/api/mediacategory/${id}/deactivate`, {});
 };
 
 /**
@@ -255,7 +255,7 @@ export const deactivateCategory = async (id: string): Promise<MediaCategory | nu
  * @param mediaItemId 媒体项ID
  */
 export const getCategoriesByMediaItem = async (mediaItemId: string): Promise<MediaCategory[] | null> => {
-    return await get<MediaCategory[]>(`api/mediacategory/bymediaitem/${mediaItemId}`);
+    return await get<MediaCategory[]>(`/api/mediacategory/bymediaitem/${mediaItemId}`);
 };
 
 /**
@@ -267,7 +267,7 @@ export const getMediaItemsByCategory = async (
     categoryId: string,
     includeSubcategories: boolean = false
 ): Promise<MediaItem[] | null> => {
-    return await get<MediaItem[]>(`api/mediacategory/${categoryId}/mediaitems`, { includeSubcategories });
+    return await get<MediaItem[]>(`/api/mediacategory/${categoryId}/mediaitems`, { includeSubcategories });
 };
 
 /**
@@ -275,7 +275,7 @@ export const getMediaItemsByCategory = async (
  * @param params 媒体项与分类关联参数
  */
 export const addMediaItemToCategory = async (params: MediaItemCategoryParams): Promise<boolean> => {
-    const result = await post<any>('api/mediacategory/addmediaitem', params);
+    const result = await post<any>('/api/mediacategory/addmediaitem', params);
     return result !== null;
 };
 
@@ -284,6 +284,6 @@ export const addMediaItemToCategory = async (params: MediaItemCategoryParams): P
  * @param params 媒体项与分类关联参数
  */
 export const removeMediaItemFromCategory = async (params: MediaItemCategoryParams): Promise<boolean> => {
-    const result = await post<any>('api/mediacategory/removemediaitem', params);
+    const result = await post<any>('/api/mediacategory/removemediaitem', params);
     return result !== null;
 }; 

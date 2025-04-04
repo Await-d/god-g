@@ -13,7 +13,7 @@ console.log('正在加载config.js文件...');
 
 window.GODAPI_CONFIG = {
     // API基础路径 - 直接使用后端地址，配合后端CORS
-    baseURL: 'http://localhost:5101/api',
+    baseURL: 'http://localhost:5101',
 
     // 开启API调试
     showApiDebug: true,

@@ -8,7 +8,8 @@ import {
     SettingOutlined,
     UserOutlined,
     LogoutOutlined,
-    HomeOutlined
+    HomeOutlined,
+    LinkOutlined
 } from '@ant-design/icons';
 import { Navigate } from 'react-router-dom';
 import { Permission, UserRole } from '@/types/auth';
@@ -31,6 +32,7 @@ import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
 import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import Settings from '@/pages/admin/Settings'; // 导入设置页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
+import CustomRouteManagement from '@/pages/admin/CustomRouteManagement'; // 导入自定义路由管理页面
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -172,6 +174,13 @@ const routes: RouteConfig[] = [
             </PermissionGuard>
         ),
         permission: Permission.SERVICE_MANAGE
+    },
+    {
+        path: '/custom-routes',
+        key: 'custom-routes',
+        label: '短链接管理',
+        icon: <LinkOutlined />,
+        element: <CustomRouteManagement />,
     },
     {
         path: '/settings',

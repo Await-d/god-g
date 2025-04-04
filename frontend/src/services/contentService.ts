@@ -15,7 +15,7 @@ export const getContents = async (params?: {
     isPublished?: boolean;
     tags?: string[];
 }): Promise<PaginatedResponse<ContentItem> | null> => {
-    return await get<PaginatedResponse<ContentItem>>('/contents', params);
+    return await get<PaginatedResponse<ContentItem>>('/api/contents', params);
 };
 
 /**
@@ -24,7 +24,7 @@ export const getContents = async (params?: {
  * @returns 内容详情
  */
 export const getContent = async (id: string): Promise<ContentItem | null> => {
-    return await get<ContentItem>(`/contents/${id}`);
+    return await get<ContentItem>(`/api/contents/${id}`);
 };
 
 /**
@@ -38,7 +38,7 @@ export const createContent = async (data: {
     authorId: string;
     tags?: string[];
 }): Promise<string | null> => {
-    return await post<string>('/contents', data);
+    return await post<string>('/api/contents', data);
 };
 
 /**
@@ -55,7 +55,7 @@ export const updateContent = async (
         tags?: string[];
     }
 ): Promise<boolean | null> => {
-    return await put<boolean>(`/contents/${id}`, data);
+    return await put<boolean>(`/api/contents/${id}`, data);
 };
 
 /**
@@ -72,7 +72,7 @@ export const publishContent = async (
     if (publishDate) {
         config.params = { publishDate: publishDate.toISOString() };
     }
-    return await post<boolean>(`/contents/${id}/publish`, {}, config);
+    return await post<boolean>(`/api/contents/${id}/publish`, {}, config);
 };
 
 /**
@@ -81,7 +81,7 @@ export const publishContent = async (
  * @returns 是否成功
  */
 export const unpublishContent = async (id: string): Promise<boolean | null> => {
-    return await post<boolean>(`/contents/${id}/unpublish`);
+    return await post<boolean>(`/api/contents/${id}/unpublish`);
 };
 
 /**
@@ -90,7 +90,7 @@ export const unpublishContent = async (id: string): Promise<boolean | null> => {
  * @returns 是否成功
  */
 export const deleteContent = async (id: string): Promise<boolean | null> => {
-    return await del<boolean>(`/contents/${id}`);
+    return await del<boolean>(`/api/contents/${id}`);
 };
 
 const contentService = {

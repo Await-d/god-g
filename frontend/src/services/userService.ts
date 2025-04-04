@@ -45,7 +45,7 @@ export const getUsers = async (params?: {
         pageIndex: number;
         pageSize: number;
         totalPages: number;
-    }>('/users', params);
+    }>('/api/users', params);
 };
 
 /**
@@ -54,7 +54,7 @@ export const getUsers = async (params?: {
  * @returns 用户详情
  */
 export const getUser = async (id: string) => {
-    return await get<User>(`/users/${id}`);
+    return await get<User>(`/api/users/${id}`);
 };
 
 /**
@@ -63,7 +63,7 @@ export const getUser = async (id: string) => {
  * @returns 创建结果
  */
 export const createUser = async (data: UserCreateParams) => {
-    return await post<{ id: string }>('/users', data);
+    return await post<{ id: string }>('/api/users', data);
 };
 
 /**
@@ -73,7 +73,7 @@ export const createUser = async (data: UserCreateParams) => {
  * @returns 更新结果
  */
 export const updateUser = async (id: string, data: UserUpdateParams) => {
-    return await put<void>(`/users/${id}`, data);
+    return await put<void>(`/api/users/${id}`, data);
 };
 
 /**
@@ -82,7 +82,7 @@ export const updateUser = async (id: string, data: UserUpdateParams) => {
  * @returns 删除结果
  */
 export const deleteUser = async (id: string) => {
-    return await del<void>(`/users/${id}`);
+    return await del<void>(`/api/users/${id}`);
 };
 
 /**
@@ -91,7 +91,7 @@ export const deleteUser = async (id: string) => {
  * @returns 重置结果
  */
 export const resetPassword = async (id: string) => {
-    return await post<{ password: string }>(`/users/${id}/reset-password`);
+    return await post<{ password: string }>(`/api/users/${id}/reset-password`);
 };
 
 /**
@@ -101,7 +101,7 @@ export const resetPassword = async (id: string) => {
  * @returns 更新结果
  */
 export const updateUserStatus = async (id: string, status: 'active' | 'inactive') => {
-    return await put<void>(`/users/${id}/status`, { status });
+    return await put<void>(`/api/users/${id}/status`, { status });
 };
 
 // 定义API通用响应格式
@@ -134,12 +134,12 @@ export interface UserProfileResponse {
 
 // 获取当前用户个人资料
 export const getUserProfile = async () => {
-    return await get<UserProfileResponse>('/auth/profile');
+    return await get<UserProfileResponse>('/api/auth/profile');
 };
 
 // 更新当前用户个人资料
 export const updateUserProfile = async (data: UserProfileData) => {
-    return await put<UserProfileResponse>('/auth/profile', data);
+    return await put<UserProfileResponse>('/api/auth/profile', data);
 };
 
 // 上传用户头像
@@ -147,7 +147,7 @@ export const uploadAvatar = async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
 
-    return await post<string>('/upload/avatar', formData, {
+    return await post<string>('/api/upload/avatar', formData, {
         headers: {
             'Content-Type': 'multipart/form-data'
         }
