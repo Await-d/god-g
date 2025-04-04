@@ -30,9 +30,16 @@ interface HistoryRecord {
     response: RouteTestResponse;
 }
 
-const RouteTestTool: React.FC<{ routePath?: string; routeMethod?: string }> = ({
+interface RouteTestToolProps {
+    routePath?: string;
+    routeMethod?: string;
+    onExecute?: (headers: Record<string, string>, queryParams: Record<string, string>, body: any) => Promise<any>;
+}
+
+const RouteTestTool: React.FC<RouteTestToolProps> = ({
     routePath = '',
-    routeMethod = 'GET'
+    routeMethod = 'GET',
+    onExecute
 }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
@@ -68,44 +75,94 @@ const RouteTestTool: React.FC<{ routePath?: string; routeMethod?: string }> = ({
             // 记录开始时间
             const startTime = Date.now();
 
-            // 模拟API调用
-            await new Promise(resolve => setTimeout(resolve, 800));
+            let responseData;
+
+            if (onExecute) {
+                // 使用传入的执行函数
+                const headers: Record<string, string> = {};
+                const queryParams: Record<string, string> = {};
+
+                // 处理表单中的headers
+                if (values.headers && Array.isArray(values.headers)) {
+                    values.headers.forEach((header: any) => {
+                        if (header && header.key) {
+                            headers[header.key] = header.value || '';
+                        }
+                    });
+                }
+
+                // 解析URL中的查询参数
+                try {
+                    const urlObj = new URL(values.url.startsWith('http') ? values.url : `http://example.com${values.url}`);
+                    urlObj.searchParams.forEach((value, key) => {
+                        queryParams[key] = value;
+                    });
+                } catch (e) {
+                    console.warn('解析URL参数失败:', e);
+                }
+
+                // 解析请求体
+                let parsedBody = values.body;
+                if (values.body && bodyFormat === 'json') {
+                    try {
+                        parsedBody = JSON.parse(values.body);
+                    } catch (e) {
+                        console.warn('JSON解析失败:', e);
+                    }
+                }
+
+                responseData = await onExecute(headers, queryParams, parsedBody);
+            } else {
+                // 模拟API调用
+                await new Promise(resolve => setTimeout(resolve, 800));
+
+                responseData = {
+                    status: 200,
+                    data: {
+                        success: true,
+                        data: {
+                            message: "这是一个测试响应",
+                            timestamp: new Date().toISOString(),
+                            request: {
+                                method: values.method,
+                                url: values.url
+                            }
+                        }
+                    },
+                    headers: {
+                        'content-type': 'application/json',
+                    },
+                    time: 800
+                };
+            }
 
             // 计算耗时
-            const duration = Date.now() - startTime;
+            const duration = responseData?.time || (Date.now() - startTime);
 
-            // 模拟响应结果
-            const mockResponse: RouteTestResponse = {
-                status: 200,
-                statusText: 'OK',
-                headers: {
+            // 处理响应结果
+            const testResponse: RouteTestResponse = {
+                status: responseData?.status || 200,
+                statusText: responseData?.status === 200 ? 'OK' : 'Error',
+                headers: responseData?.headers || {
                     'content-type': 'application/json',
                     'date': new Date().toUTCString(),
                     'server': 'GodApi/1.0'
                 },
-                body: JSON.stringify({
-                    success: true,
-                    data: {
-                        message: "这是一个测试响应",
-                        timestamp: new Date().toISOString(),
-                        request: {
-                            method: values.method,
-                            url: values.url
-                        }
-                    }
-                }, null, 2),
+                body: typeof responseData?.data === 'object'
+                    ? JSON.stringify(responseData.data, null, 2)
+                    : String(responseData?.data || ''),
                 duration
             };
 
             // 更新响应状态
-            setResponse(mockResponse);
+            setResponse(testResponse);
 
             // 添加到历史记录
             const historyRecord: HistoryRecord = {
                 id: Date.now().toString(),
                 timestamp: Date.now(),
                 request: requestParams,
-                response: mockResponse
+                response: testResponse
             };
 
             setHistory([historyRecord, ...history.slice(0, 9)]);

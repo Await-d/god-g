@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Card,
     Form,
@@ -55,19 +55,24 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
     readOnly = false
 }) => {
     const [config, setConfig] = useState<CacheConfig>(value || defaultConfig);
-    const [form] = Form.useForm();
+    const prevValueRef = useRef<CacheConfig | undefined>();
 
     useEffect(() => {
-        if (value) {
+        // 通过深度比较避免不必要的状态更新
+        if (value && JSON.stringify(value) !== JSON.stringify(prevValueRef.current)) {
             setConfig(value);
-            form.setFieldsValue(value);
+            prevValueRef.current = value;
         }
-    }, [value, form]);
+    }, [value]);
 
-    const handleValuesChange = (changedValues: any, allValues: any) => {
-        const newConfig = { ...config, ...changedValues };
+    const handleValueChange = (key: keyof CacheConfig, newValue: any) => {
+        const newConfig = { ...config, [key]: newValue };
         setConfig(newConfig);
-        onChange?.(newConfig);
+
+        // 避免因为小的状态变化而导致无限循环
+        if (JSON.stringify(newConfig) !== JSON.stringify(value)) {
+            onChange?.(newConfig);
+        }
     };
 
     // 计算缓存过期时间的人类可读表示
@@ -92,7 +97,7 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
     };
 
     return (
-        <Card>
+        <Card variant="outlined">
             <Title level={5}>
                 缓存配置
                 <Tooltip title="配置API路由的响应缓存策略，提高请求性能">
@@ -100,19 +105,18 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
                 </Tooltip>
             </Title>
 
-            <Form
-                form={form}
-                layout="vertical"
-                initialValues={config}
-                onValuesChange={handleValuesChange}
-                disabled={readOnly}
-            >
+            <div className="cache-config-form">
                 <Form.Item
-                    name="enabled"
-                    valuePropName="checked"
+                    label="缓存状态"
                     style={{ marginBottom: 8 }}
                 >
-                    <Switch checkedChildren="启用缓存" unCheckedChildren="关闭缓存" />
+                    <Switch
+                        checkedChildren="启用缓存"
+                        unCheckedChildren="关闭缓存"
+                        checked={config.enabled}
+                        onChange={(checked) => handleValueChange('enabled', checked)}
+                        disabled={readOnly}
+                    />
                 </Form.Item>
 
                 {config.enabled && (
@@ -126,11 +130,14 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
                         />
 
                         <Form.Item
-                            name="strategy"
                             label="缓存存储"
                             tooltip="选择缓存数据的存储方式"
                         >
-                            <Radio.Group>
+                            <Radio.Group
+                                value={config.strategy}
+                                onChange={(e) => handleValueChange('strategy', e.target.value)}
+                                disabled={readOnly}
+                            >
                                 <Radio.Button value="memory">内存</Radio.Button>
                                 <Radio.Button value="redis">Redis</Radio.Button>
                                 <Radio.Button value="file">文件</Radio.Button>
@@ -139,18 +146,27 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
 
                         <Space direction="horizontal" size="large" style={{ display: 'flex', marginBottom: 16 }}>
                             <Form.Item
-                                name="ttl"
                                 label="过期时间"
                                 style={{ marginBottom: 0 }}
                             >
-                                <InputNumber min={0} style={{ width: 120 }} />
+                                <InputNumber
+                                    min={0}
+                                    style={{ width: 120 }}
+                                    value={config.ttl}
+                                    onChange={(value) => handleValueChange('ttl', value)}
+                                    disabled={readOnly}
+                                />
                             </Form.Item>
 
                             <Form.Item
-                                name="timeUnit"
                                 style={{ marginBottom: 0 }}
                             >
-                                <Select style={{ width: 100 }}>
+                                <Select
+                                    style={{ width: 100 }}
+                                    value={config.timeUnit}
+                                    onChange={(value) => handleValueChange('timeUnit', value)}
+                                    disabled={readOnly}
+                                >
                                     <Option value="seconds">秒</Option>
                                     <Option value="minutes">分钟</Option>
                                     <Option value="hours">小时</Option>
@@ -167,26 +183,34 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
 
                         {config.strategy === 'memory' && (
                             <Form.Item
-                                name="maxSize"
                                 label="最大缓存条目数"
                                 tooltip="内存缓存的最大条目数，超过此数量将使用LRU策略淘汰"
                             >
-                                <InputNumber min={1} style={{ width: 200 }} />
+                                <InputNumber
+                                    min={1}
+                                    style={{ width: 200 }}
+                                    value={config.maxSize}
+                                    onChange={(value) => handleValueChange('maxSize', value)}
+                                    disabled={readOnly}
+                                />
                             </Form.Item>
                         )}
 
                         <Form.Item
-                            name="keyPattern"
                             label="缓存键模式"
                             tooltip="定义缓存键的生成模式，支持模板语法 {param}, {header} 等变量"
                         >
-                            <Input placeholder="例如: {method}:{path}:{query}" />
+                            <Input
+                                placeholder="例如: {method}:{path}:{query}"
+                                value={config.keyPattern}
+                                onChange={(e) => handleValueChange('keyPattern', e.target.value)}
+                                disabled={readOnly}
+                            />
                         </Form.Item>
 
                         <Divider orientation="left" plain>缓存变化因素</Divider>
 
                         <Form.Item
-                            name="varyByParams"
                             label="按参数变化"
                             tooltip="指定哪些请求参数的变化会导致使用不同的缓存"
                         >
@@ -194,11 +218,13 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
                                 mode="tags"
                                 placeholder="输入参数名称后回车"
                                 style={{ width: '100%' }}
+                                value={config.varyByParams}
+                                onChange={(value) => handleValueChange('varyByParams', value)}
+                                disabled={readOnly}
                             />
                         </Form.Item>
 
                         <Form.Item
-                            name="varyByHeaders"
                             label="按请求头变化"
                             tooltip="指定哪些请求头的变化会导致使用不同的缓存"
                         >
@@ -206,27 +232,37 @@ const RouteCacheConfig: React.FC<RouteCacheConfigProps> = ({
                                 mode="tags"
                                 placeholder="输入请求头名称后回车"
                                 style={{ width: '100%' }}
+                                value={config.varyByHeaders}
+                                onChange={(value) => handleValueChange('varyByHeaders', value)}
+                                disabled={readOnly}
                             />
                         </Form.Item>
 
                         <Form.Item
-                            name="refreshOnUpdate"
-                            valuePropName="checked"
                             label="更新时刷新缓存"
                             tooltip="当通过POST/PUT/DELETE请求修改资源时，自动刷新相关缓存"
                         >
-                            <Switch />
+                            <Switch
+                                checked={config.refreshOnUpdate}
+                                onChange={(checked) => handleValueChange('refreshOnUpdate', checked)}
+                                disabled={readOnly}
+                            />
                         </Form.Item>
 
                         <Form.Item
-                            name="description"
                             label="描述"
                         >
-                            <Input.TextArea rows={2} placeholder="缓存策略描述（可选）" />
+                            <Input.TextArea
+                                rows={2}
+                                placeholder="缓存策略描述（可选）"
+                                value={config.description}
+                                onChange={(e) => handleValueChange('description', e.target.value)}
+                                disabled={readOnly}
+                            />
                         </Form.Item>
                     </>
                 )}
-            </Form>
+            </div>
 
             {config.enabled && (
                 <Space style={{ marginTop: 8 }}>

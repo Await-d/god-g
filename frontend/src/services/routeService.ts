@@ -79,6 +79,19 @@ export interface RouteParams {
     isActive: boolean;
 }
 
+export interface TestRouteRequest {
+    headers?: Record<string, string>;
+    params?: Record<string, string>;
+    body?: any;
+}
+
+export interface TestRouteResponse {
+    status: number;
+    data: any;
+    headers: Record<string, string>;
+    time: number; // 响应时间(毫秒)
+}
+
 const routeService = {
     // 获取路由列表
     getRoutes: async (params?: RouteQueryParams): Promise<PaginatedData<Route> | null> => {
@@ -133,6 +146,16 @@ const routeService = {
     // 复制路由
     duplicateRoute: async (id: string, newName?: string): Promise<Route | null> => {
         return post<Route>(`/api/routes/${id}/duplicate`, { newName });
+    },
+
+    // 测试路由
+    testRoute: async (id: string, request: TestRouteRequest): Promise<TestRouteResponse | null> => {
+        return post<TestRouteResponse>(`/api/routes/${id}/test`, request);
+    },
+
+    // 获取路由访问日志
+    getRouteAccessLogs: async (id: string, page: number = 1, pageSize: number = 10): Promise<PaginatedData<any> | null> => {
+        return get<PaginatedData<any>>(`/api/routes/${id}/logs`, { page, pageSize });
     },
 
     // 获取所有自定义路由

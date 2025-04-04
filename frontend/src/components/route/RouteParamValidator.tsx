@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Form,
     Input,
@@ -14,7 +14,8 @@ import {
     Tooltip
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons';
-import { Rule } from 'rc-field-form/lib/interface';
+// 使用any类型代替特定的接口，以避免丢失的模块依赖
+type Rule = any;
 
 const { Option } = Select;
 const { Title, Text } = Typography;
@@ -54,30 +55,40 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
     const [params, setParams] = useState<ParamRule[]>(value);
     const [form] = Form.useForm();
     const [editingKey, setEditingKey] = useState<string>('');
+    const prevValueRef = useRef<ParamRule[] | undefined>();
 
     useEffect(() => {
-        setParams(value);
+        // 通过深度比较避免不必要的状态更新
+        if (JSON.stringify(value) !== JSON.stringify(prevValueRef.current)) {
+            setParams(value);
+            prevValueRef.current = value;
+        }
     }, [value]);
 
     const handleDelete = (key: string) => {
         const newParams = params.filter(item => item.key !== key);
         setParams(newParams);
-        onChange?.(newParams);
+
+        // 避免因为小的状态变化而导致无限循环
+        if (JSON.stringify(newParams) !== JSON.stringify(value)) {
+            onChange?.(newParams);
+        }
     };
 
     const isEditing = (record: ParamRule) => record.key === editingKey;
 
     const edit = (record: ParamRule) => {
         form.setFieldsValue({
-            name: '',
-            type: 'string',
-            required: true,
-            defaultValue: '',
-            min: undefined,
-            max: undefined,
-            pattern: '',
-            description: '',
-            ...record
+            ...record,
+            // 默认值只在记录没有值时设置
+            name: record.name || '',
+            type: record.type || 'string',
+            required: record.required ?? true,
+            defaultValue: record.defaultValue || '',
+            min: record.min,
+            max: record.max,
+            pattern: record.pattern || '',
+            description: record.description || '',
         });
         setEditingKey(record.key);
     };
@@ -97,7 +108,11 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
                 newParams.splice(index, 1, { ...item, ...row, key });
                 setParams(newParams);
                 setEditingKey('');
-                onChange?.(newParams);
+
+                // 避免因为小的状态变化而导致无限循环
+                if (JSON.stringify(newParams) !== JSON.stringify(value)) {
+                    onChange?.(newParams);
+                }
             } else {
                 const newParam = {
                     ...row,
@@ -106,7 +121,11 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
                 newParams.push(newParam);
                 setParams(newParams);
                 setEditingKey('');
-                onChange?.(newParams);
+
+                // 避免因为小的状态变化而导致无限循环
+                if (JSON.stringify(newParams) !== JSON.stringify(value)) {
+                    onChange?.(newParams);
+                }
             }
         } catch (errInfo) {
             console.error('Validate Failed:', errInfo);
@@ -223,7 +242,14 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
                     </span>
                 ) : (
                     <Space>
-                        <a disabled={editingKey !== ''} onClick={() => edit(record)}>
+                        <a
+                            onClick={() => edit(record)}
+                            style={{
+                                color: editingKey !== '' ? '#d9d9d9' : '',
+                                pointerEvents: editingKey !== '' ? 'none' : 'auto',
+                                cursor: editingKey !== '' ? 'not-allowed' : 'pointer'
+                            }}
+                        >
                             编辑
                         </a>
                         <Popconfirm
@@ -232,7 +258,15 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
                             okText="是"
                             cancelText="否"
                         >
-                            <a disabled={editingKey !== ''}>删除</a>
+                            <a
+                                style={{
+                                    color: editingKey !== '' ? '#d9d9d9' : '',
+                                    pointerEvents: editingKey !== '' ? 'none' : 'auto',
+                                    cursor: editingKey !== '' ? 'not-allowed' : 'pointer'
+                                }}
+                            >
+                                删除
+                            </a>
                         </Popconfirm>
                     </Space>
                 );
@@ -345,7 +379,7 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
     };
 
     return (
-        <Card>
+        <Card variant="outlined">
             <Title level={5}>
                 路由参数验证
                 <Tooltip title="配置API路由的参数验证规则，支持类型检查和自定义验证">
@@ -370,11 +404,8 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
             </Form>
 
             {editingKey !== '' && (
-                <Card style={{ marginTop: 16 }} size="small" title="参数详细配置">
-                    <Form
-                        form={form}
-                        layout="vertical"
-                    >
+                <Card style={{ marginTop: 16 }} size="small" title="参数详细配置" variant="outlined">
+                    <div className="param-edit-container">
                         <Form.Item name="name" label="参数名" rules={[{ required: true }]}>
                             <Input placeholder="参数名称" />
                         </Form.Item>
@@ -417,7 +448,7 @@ const RouteParamValidator: React.FC<RouteParamValidatorProps> = ({
                                 </Button>
                             </Space>
                         </Form.Item>
-                    </Form>
+                    </div>
                 </Card>
             )}
 

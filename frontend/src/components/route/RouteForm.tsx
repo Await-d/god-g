@@ -20,7 +20,6 @@ import RouteResponseTransformer, { ResponseTransformRule } from './RouteResponse
 import RouteCacheConfig, { CacheConfig } from './RouteCacheConfig';
 import RouteStepForm, { RouteStep } from './RouteStepForm';
 
-const { TabPane } = Tabs;
 const { Option } = Select;
 const { Title } = Typography;
 
@@ -29,9 +28,10 @@ export interface RouteFormData {
     name: string;
     path: string;
     method: string;
-    description?: string;
     status: 'active' | 'inactive' | 'draft';
     responseType: string;
+    responseTemplate?: string;
+    description?: string;
     tags?: string[];
     params?: ParamRule[];
     response?: ResponseTransformRule;
@@ -151,8 +151,162 @@ const RouteForm: React.FC<RouteFormProps> = ({
         form.setFieldsValue({ steps });
     };
 
+    // 定义Tabs的items
+    const tabItems = [
+        {
+            key: 'basic',
+            label: '基本信息',
+            children: (
+                <>
+                    <Row gutter={16}>
+                        <Col span={12}>
+                            <Form.Item
+                                name="name"
+                                label="路由名称"
+                                rules={[{ required: true, message: '请输入路由名称' }]}
+                            >
+                                <Input placeholder="请输入路由名称" />
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item
+                                name="path"
+                                label="路由路径"
+                                rules={[{ required: true, message: '请输入路由路径' }]}
+                            >
+                                <Input placeholder="例如: /api/users/:id" />
+                            </Form.Item>
+                        </Col>
+                    </Row>
+
+                    <Row gutter={16}>
+                        <Col span={8}>
+                            <Form.Item
+                                name="method"
+                                label="请求方法"
+                                rules={[{ required: true, message: '请选择请求方法' }]}
+                            >
+                                <Select placeholder="请选择请求方法">
+                                    {methodOptions.map(option => (
+                                        <Option key={option.value} value={option.value}>{option.label}</Option>
+                                    ))}
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col span={8}>
+                            <Form.Item
+                                name="responseType"
+                                label="响应类型"
+                                rules={[{ required: true, message: '请选择响应类型' }]}
+                            >
+                                <Select placeholder="请选择响应类型">
+                                    {responseTypeOptions.map(option => (
+                                        <Option key={option.value} value={option.value}>{option.label}</Option>
+                                    ))}
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col span={8}>
+                            <Form.Item
+                                name="status"
+                                label="状态"
+                                rules={[{ required: true, message: '请选择状态' }]}
+                            >
+                                <Radio.Group optionType="button" buttonStyle="solid">
+                                    {statusOptions.map(option => (
+                                        <Radio.Button key={option.value} value={option.value}>
+                                            {option.label}
+                                        </Radio.Button>
+                                    ))}
+                                </Radio.Group>
+                            </Form.Item>
+                        </Col>
+                    </Row>
+
+                    <Form.Item
+                        name="tags"
+                        label="标签"
+                    >
+                        <Select
+                            mode="tags"
+                            placeholder="输入标签后按回车"
+                            style={{ width: '100%' }}
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="description"
+                        label="描述"
+                    >
+                        <Input.TextArea rows={4} placeholder="请输入路由描述信息" />
+                    </Form.Item>
+                </>
+            )
+        },
+        {
+            key: 'params',
+            label: '参数验证',
+            children: (
+                <Form.Item
+                    name="params"
+                    noStyle
+                >
+                    <RouteParamValidator
+                        onChange={handleParamsChange}
+                        readOnly={isViewOnly}
+                    />
+                </Form.Item>
+            )
+        },
+        {
+            key: 'steps',
+            label: '路由步骤',
+            children: (
+                <Form.Item
+                    name="steps"
+                    noStyle
+                >
+                    <RouteStepForm
+                        onChange={handleStepsChange}
+                        readOnly={isViewOnly}
+                    />
+                </Form.Item>
+            )
+        },
+        {
+            key: 'response',
+            label: '响应转换',
+            children: (
+                <Form.Item
+                    name="response"
+                    noStyle
+                >
+                    <RouteResponseTransformer
+                        onChange={handleResponseChange}
+                        readOnly={isViewOnly}
+                    />
+                </Form.Item>
+            )
+        },
+        {
+            key: 'cache',
+            label: '缓存配置',
+            children: (
+                <Form.Item
+                    name="cache"
+                    noStyle
+                >
+                    <RouteCacheConfig
+                        onChange={handleCacheChange}
+                        readOnly={isViewOnly}
+                    />
+                </Form.Item>
+            )
+        }
+    ];
+
     return (
-        <Card bordered={false}>
+        <Card variant="borderless">
             <Form
                 form={form}
                 layout="vertical"
@@ -161,140 +315,7 @@ const RouteForm: React.FC<RouteFormProps> = ({
                 onValuesChange={handleValuesChange}
                 disabled={isViewOnly}
             >
-                <Tabs activeKey={activeTab} onChange={setActiveTab}>
-                    <TabPane tab="基本信息" key="basic">
-                        <Row gutter={16}>
-                            <Col span={12}>
-                                <Form.Item
-                                    name="name"
-                                    label="路由名称"
-                                    rules={[{ required: true, message: '请输入路由名称' }]}
-                                >
-                                    <Input placeholder="请输入路由名称" />
-                                </Form.Item>
-                            </Col>
-                            <Col span={12}>
-                                <Form.Item
-                                    name="path"
-                                    label="路由路径"
-                                    rules={[{ required: true, message: '请输入路由路径' }]}
-                                >
-                                    <Input placeholder="例如: /api/users/:id" />
-                                </Form.Item>
-                            </Col>
-                        </Row>
-
-                        <Row gutter={16}>
-                            <Col span={8}>
-                                <Form.Item
-                                    name="method"
-                                    label="请求方法"
-                                    rules={[{ required: true, message: '请选择请求方法' }]}
-                                >
-                                    <Select placeholder="请选择请求方法">
-                                        {methodOptions.map(option => (
-                                            <Option key={option.value} value={option.value}>{option.label}</Option>
-                                        ))}
-                                    </Select>
-                                </Form.Item>
-                            </Col>
-                            <Col span={8}>
-                                <Form.Item
-                                    name="responseType"
-                                    label="响应类型"
-                                    rules={[{ required: true, message: '请选择响应类型' }]}
-                                >
-                                    <Select placeholder="请选择响应类型">
-                                        {responseTypeOptions.map(option => (
-                                            <Option key={option.value} value={option.value}>{option.label}</Option>
-                                        ))}
-                                    </Select>
-                                </Form.Item>
-                            </Col>
-                            <Col span={8}>
-                                <Form.Item
-                                    name="status"
-                                    label="状态"
-                                    rules={[{ required: true, message: '请选择状态' }]}
-                                >
-                                    <Radio.Group optionType="button" buttonStyle="solid">
-                                        {statusOptions.map(option => (
-                                            <Radio.Button key={option.value} value={option.value}>
-                                                {option.label}
-                                            </Radio.Button>
-                                        ))}
-                                    </Radio.Group>
-                                </Form.Item>
-                            </Col>
-                        </Row>
-
-                        <Form.Item
-                            name="tags"
-                            label="标签"
-                        >
-                            <Select
-                                mode="tags"
-                                placeholder="输入标签后按回车"
-                                style={{ width: '100%' }}
-                            />
-                        </Form.Item>
-
-                        <Form.Item
-                            name="description"
-                            label="描述"
-                        >
-                            <Input.TextArea rows={4} placeholder="请输入路由描述信息" />
-                        </Form.Item>
-                    </TabPane>
-
-                    <TabPane tab="参数验证" key="params">
-                        <Form.Item
-                            name="params"
-                            noStyle
-                        >
-                            <RouteParamValidator
-                                onChange={handleParamsChange}
-                                readOnly={isViewOnly}
-                            />
-                        </Form.Item>
-                    </TabPane>
-
-                    <TabPane tab="路由步骤" key="steps">
-                        <Form.Item
-                            name="steps"
-                            noStyle
-                        >
-                            <RouteStepForm
-                                onChange={handleStepsChange}
-                                readOnly={isViewOnly}
-                            />
-                        </Form.Item>
-                    </TabPane>
-
-                    <TabPane tab="响应转换" key="response">
-                        <Form.Item
-                            name="response"
-                            noStyle
-                        >
-                            <RouteResponseTransformer
-                                onChange={handleResponseChange}
-                                readOnly={isViewOnly}
-                            />
-                        </Form.Item>
-                    </TabPane>
-
-                    <TabPane tab="缓存配置" key="cache">
-                        <Form.Item
-                            name="cache"
-                            noStyle
-                        >
-                            <RouteCacheConfig
-                                onChange={handleCacheChange}
-                                readOnly={isViewOnly}
-                            />
-                        </Form.Item>
-                    </TabPane>
-                </Tabs>
+                <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
 
                 {!isViewOnly && (
                     <Divider />

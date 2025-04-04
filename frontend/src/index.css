@@ -90,6 +90,55 @@ code {
   padding: 4px;
 }
 
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* 全局动画 */
+.fade-in {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.slide-up {
+  animation: slideUp 0.3s ease-in-out;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 /* 响应式样式 */
 @media (max-width: 768px) {
   .ant-table {
@@ -98,6 +147,17 @@ code {
   
   .ant-card-body {
     padding: 12px;
+  }
+}
+
+/* 打印样式优化 */
+@media print {
+  body {
+    background-color: white;
+  }
+  
+  .no-print {
+    display: none !important;
   }
 }
 
@@ -119,4 +179,35 @@ code {
 
 .app-container {
   min-height: 100vh;
+}
+
+/* 配置模块卡片样式 */
+.config-module-card {
+  transition: all 0.3s ease;
+  height: 100%;
+}
+
+.config-module-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.config-navigation {
+  position: sticky;
+  top: 24px;
+}
+
+.config-layout {
+  min-height: 80vh;
+}
+
+.config-content {
+  min-height: 500px;
+}
+
+@media (max-width: 768px) {
+  .config-navigation {
+    position: static;
+    margin-bottom: 16px;
+  }
 } 

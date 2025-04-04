@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Alert, Button, Space, message, Typography, Row, Col } from 'antd';
+import { Card, Alert, Button, Space, message, Typography, Row, Col, Spin } from 'antd';
 import { BookOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import { RouteTestTool } from '../../components/route';
@@ -23,41 +23,25 @@ const TestRoutePage: React.FC = () => {
             return;
         }
 
-        // 模拟加载路由数据
-        setLoading(true);
-        setTimeout(() => {
-            // 模拟路由数据
-            const mockRoute: Route = {
-                id: id,
-                name: '示例路由',
-                path: '/api/example',
-                method: 'GET',
-                responseType: 'application/json',
-                isActive: true,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-            };
+        const fetchRouteData = async () => {
+            try {
+                setLoading(true);
+                const routeData = await routeService.getRoute(id);
 
-            setRoute(mockRoute);
-            setLoading(false);
-        }, 800);
+                if (routeData) {
+                    setRoute(routeData);
+                } else {
+                    setError('找不到指定路由');
+                }
+            } catch (err) {
+                console.error('加载路由失败:', err);
+                setError('加载路由信息失败');
+            } finally {
+                setLoading(false);
+            }
+        };
 
-        // 实际使用时替换为以下代码
-        // routeService.getRoute(id)
-        //   .then(data => {
-        //     if (data) {
-        //       setRoute(data);
-        //     } else {
-        //       setError('找不到指定路由');
-        //     }
-        //   })
-        //   .catch(err => {
-        //     console.error('加载路由失败:', err);
-        //     setError('加载路由信息失败');
-        //   })
-        //   .finally(() => {
-        //     setLoading(false);
-        //   });
+        fetchRouteData();
     }, [id]);
 
     // 返回路由列表
@@ -72,7 +56,9 @@ const TestRoutePage: React.FC = () => {
 
     if (loading) {
         return (
-            <Card loading bordered={false} />
+            <div className="loading-container" style={{ padding: '40px', textAlign: 'center' }}>
+                <Spin size="large" tip="加载路由信息..." />
+            </div>
         );
     }
 
@@ -104,6 +90,30 @@ const TestRoutePage: React.FC = () => {
             </div>
         );
     }
+
+    // 执行测试
+    const handleExecuteTest = async (headers: any, queryParams: any, body: any) => {
+        try {
+            message.loading('执行测试请求...', 1);
+
+            const result = await routeService.testRoute(route.id, {
+                headers,
+                params: queryParams,
+                body
+            });
+
+            if (result) {
+                message.success('测试成功');
+                return result;
+            } else {
+                throw new Error('测试失败');
+            }
+        } catch (error) {
+            console.error('测试失败:', error);
+            message.error('测试失败');
+            return null;
+        }
+    };
 
     return (
         <div className="test-route-page">
@@ -140,10 +150,15 @@ const TestRoutePage: React.FC = () => {
                     animation: 'slideUp 0.5s ease'
                 }}
             >
-                <RouteTestTool routePath={route.path} routeMethod={route.method} />
+                <RouteTestTool
+                    routePath={route.path}
+                    routeMethod={route.method}
+                    onExecute={handleExecuteTest}
+                />
             </Card>
 
-            <style jsx global>{`
+            <style>
+                {`
                 .test-route-page {
                     animation: fadeIn 0.5s ease;
                 }
@@ -165,7 +180,8 @@ const TestRoutePage: React.FC = () => {
                         transform: translateY(0);
                     }
                 }
-            `}</style>
+                `}
+            </style>
         </div>
     );
 };

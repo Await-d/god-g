@@ -9,7 +9,12 @@ import {
     UserOutlined,
     LogoutOutlined,
     HomeOutlined,
-    LinkOutlined
+    LinkOutlined,
+    SafetyCertificateOutlined,
+    DatabaseOutlined,
+    BellOutlined,
+    GlobalOutlined,
+    LockOutlined
 } from '@ant-design/icons';
 import { Navigate } from 'react-router-dom';
 import { Permission, UserRole } from '@/types/auth';
@@ -33,6 +38,11 @@ import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import Settings from '@/pages/admin/Settings'; // 导入设置页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
 import CustomRouteManagement from '@/pages/admin/CustomRouteManagement'; // 导入自定义路由管理页面
+
+// 导入配置页面组件
+import ConfigLayout from '@/pages/config/ConfigLayout';
+import ConfigIndexPage from '@/pages/config/ConfigIndexPage';
+import ThirdPartyAuthPage from '@/pages/config/ThirdPartyAuthPage';
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -183,6 +193,72 @@ const routes: RouteConfig[] = [
         element: <CustomRouteManagement />,
     },
     {
+        path: '/config',
+        key: 'config',
+        label: '系统配置',
+        icon: <SettingOutlined />,
+        role: UserRole.ADMIN,
+        element: <ConfigLayout />,
+        children: [
+            {
+                path: '/config',
+                key: 'config-index',
+                hideInMenu: true,
+                element: <ConfigIndexPage />
+            },
+            {
+                path: '/config/third-party-auth',
+                key: 'third-party-auth',
+                label: '第三方认证',
+                icon: <SafetyCertificateOutlined />,
+                element: <ThirdPartyAuthPage />
+            },
+            {
+                path: '/config/users',
+                key: 'user-management',
+                label: '用户管理',
+                icon: <TeamOutlined />,
+                element: <UnderDevelopmentPage pageName="用户管理" />
+            },
+            {
+                path: '/config/api-settings',
+                key: 'api-settings',
+                label: 'API设置',
+                icon: <ApiOutlined />,
+                element: <UnderDevelopmentPage pageName="API设置" />
+            },
+            {
+                path: '/config/security',
+                key: 'security-settings',
+                label: '安全设置',
+                icon: <LockOutlined />,
+                element: <UnderDevelopmentPage pageName="安全设置" />
+            },
+            {
+                path: '/config/system',
+                key: 'system-settings',
+                label: '系统设置',
+                icon: <SettingOutlined />,
+                element: <UnderDevelopmentPage pageName="系统设置" />
+            },
+            {
+                path: '/config/notification',
+                key: 'notification-settings',
+                label: '通知设置',
+                icon: <BellOutlined />,
+                element: <UnderDevelopmentPage pageName="通知设置" />
+            },
+
+            {
+                path: '/config/storage',
+                key: 'storage-management',
+                label: '存储管理',
+                icon: <DatabaseOutlined />,
+                element: <UnderDevelopmentPage pageName="存储管理" />
+            }
+        ]
+    },
+    {
         path: '/settings',
         key: 'settings',
         label: '系统设置',
@@ -257,6 +333,11 @@ export const getMenuItems = (userPermissions: Permission[] = [], userRole?: User
 
         // 只有非管理员才需要权限检查
         if (!isAdmin && route.permission && !userPermissions.includes(route.permission)) {
+            return null;
+        }
+
+        // 角色检查
+        if (route.role && userRole !== route.role && !isAdmin) {
             return null;
         }
 

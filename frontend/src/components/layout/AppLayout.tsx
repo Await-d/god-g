@@ -10,7 +10,6 @@ import {
     BellOutlined
 } from '@ant-design/icons';
 import { getMenuItems } from '@/router/routes';
-import { Permission } from '@/types/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import './AppLayout.css';
 
@@ -153,4 +152,4 @@ const AppLayout: React.FC = () => {
     );
 };
 
-export default AppLayout; 
+export default AppLayout;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Card,
     Tabs,
@@ -84,25 +84,25 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
 }) => {
     const [rule, setRule] = useState<ResponseTransformRule>(value || defaultRule);
     const [activeTab, setActiveTab] = useState<string>(value?.type || 'template');
-    const [form] = Form.useForm();
+    const prevValueRef = useRef<ResponseTransformRule | undefined>();
 
     useEffect(() => {
-        if (value) {
+        // 通过深度比较避免不必要的状态更新
+        if (value && JSON.stringify(value) !== JSON.stringify(prevValueRef.current)) {
             setRule(value);
             setActiveTab(value.type);
-            form.setFieldsValue(value);
+            prevValueRef.current = value;
         }
-    }, [value, form]);
+    }, [value]);
 
-    const handleValuesChange = (changedValues: any, allValues: any) => {
-        const newRule = { ...rule, ...changedValues };
-
-        if (changedValues.type) {
-            setActiveTab(changedValues.type);
-        }
-
+    const handleValueChange = (key: keyof ResponseTransformRule, newValue: any) => {
+        const newRule = { ...rule, [key]: newValue };
         setRule(newRule);
-        onChange?.(newRule);
+
+        // 避免因为小的状态变化而导致无限循环
+        if (JSON.stringify(newRule) !== JSON.stringify(value)) {
+            onChange?.(newRule);
+        }
     };
 
     const handleEditorChange = (value: string, type: 'template' | 'script') => {
@@ -116,8 +116,14 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
         onChange?.(newRule);
     };
 
+    const handleTypeChange = (e: any) => {
+        const newType = e.target.value;
+        setActiveTab(newType);
+        handleValueChange('type', newType);
+    };
+
     return (
-        <Card variant="default">
+        <Card variant="outlined">
             <Title level={5}>
                 响应数据转换
                 <Tooltip title="配置API响应的数据格式转换规则，支持模板、脚本和JSON Schema">
@@ -125,27 +131,29 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
                 </Tooltip>
             </Title>
 
-            <Form
-                form={form}
-                layout="vertical"
-                initialValues={rule}
-                onValuesChange={handleValuesChange}
-                disabled={readOnly}
-            >
+            <div className="response-transformer-form">
                 <Form.Item
-                    name="enabled"
-                    valuePropName="checked"
+                    label="启用转换"
                     style={{ marginBottom: 8 }}
                 >
-                    <Switch checkedChildren="启用" unCheckedChildren="关闭" />
+                    <Switch
+                        checkedChildren="启用"
+                        unCheckedChildren="关闭"
+                        checked={rule.enabled}
+                        onChange={(checked) => handleValueChange('enabled', checked)}
+                        disabled={readOnly}
+                    />
                 </Form.Item>
 
                 <Form.Item
-                    name="type"
                     label="转换方式"
                     style={{ marginBottom: 16 }}
                 >
-                    <Radio.Group>
+                    <Radio.Group
+                        value={rule.type}
+                        onChange={handleTypeChange}
+                        disabled={readOnly}
+                    >
                         <Radio.Button value="template">模板</Radio.Button>
                         <Radio.Button value="script">脚本</Radio.Button>
                         <Radio.Button value="schema">Schema</Radio.Button>
@@ -220,9 +228,7 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
                                     onChange={(value) => {
                                         try {
                                             const newSchema = JSON.parse(value);
-                                            const newRule = { ...rule, schema: newSchema };
-                                            setRule(newRule);
-                                            onChange?.(newRule);
+                                            handleValueChange('schema', newSchema);
                                         } catch (error) {
                                             // 解析错误时不更新状态
                                             console.error('JSON解析错误:', error);
@@ -246,11 +252,14 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
 
                 <Space direction="horizontal" size="large" wrap style={{ width: '100%' }}>
                     <Form.Item
-                        name="contentType"
                         label="响应类型"
                         style={{ width: 200, marginBottom: 8 }}
                     >
-                        <Select>
+                        <Select
+                            value={rule.contentType}
+                            onChange={(value) => handleValueChange('contentType', value)}
+                            disabled={readOnly}
+                        >
                             {contentTypeOptions.map(option => (
                                 <Option key={option.value} value={option.value}>
                                     {option.label}
@@ -260,11 +269,14 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
                     </Form.Item>
 
                     <Form.Item
-                        name="statusCode"
                         label="状态码"
                         style={{ width: 200, marginBottom: 8 }}
                     >
-                        <Select>
+                        <Select
+                            value={rule.statusCode}
+                            onChange={(value) => handleValueChange('statusCode', value)}
+                            disabled={readOnly}
+                        >
                             {statusCodeOptions.map(option => (
                                 <Option key={option.value} value={option.value}>
                                     {option.label}
@@ -275,12 +287,17 @@ const RouteResponseTransformer: React.FC<RouteResponseTransformerProps> = ({
                 </Space>
 
                 <Form.Item
-                    name="description"
                     label="描述"
                 >
-                    <Input.TextArea rows={2} placeholder="转换规则描述（可选）" />
+                    <Input.TextArea
+                        rows={2}
+                        placeholder="转换规则描述（可选）"
+                        value={rule.description}
+                        onChange={(e) => handleValueChange('description', e.target.value)}
+                        disabled={readOnly}
+                    />
                 </Form.Item>
-            </Form>
+            </div>
 
             <Space style={{ marginTop: 8 }}>
                 <Text type="secondary">

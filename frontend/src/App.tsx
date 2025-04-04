@@ -13,7 +13,7 @@
  * @Description: 应用程序主组件
  */
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import AuthRoute from '@/components/AuthRoute';
 import { getRoutes, getNoLayoutRoutes } from '@/router/routes';
 import AppLayout from '@/components/layout/AppLayout';
@@ -72,4 +72,4 @@ const App: React.FC = () => {
     );
 };
 
-export default App; 
+export default App;
