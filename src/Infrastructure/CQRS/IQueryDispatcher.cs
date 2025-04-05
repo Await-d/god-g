@@ -1,8 +1,6 @@
-using System.Threading;
-using System.Threading.Tasks;
-using GodApi.Application.Common.Queries;
+using GodApi.Infrastructure.Common.Queries;
 
-namespace GodApi.Application.Common;
+namespace GodApi.Infrastructure.CQRS;
 
 /// <summary>
 /// 查询分发器接口

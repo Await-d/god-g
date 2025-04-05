@@ -1,7 +1,4 @@
-using System.Threading;
-using System.Threading.Tasks;
-
-namespace GodApi.Application.Common.Commands;
+namespace GodApi.Infrastructure.Common.Commands;
 
 /// <summary>
 /// 命令处理器接口

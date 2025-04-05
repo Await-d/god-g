@@ -3,10 +3,31 @@
  */
 export enum UserRole {
     ADMIN = 'admin',        // 管理员
-    OPERATOR = 'operator',  // 运营人员
     USER = 'user',          // 普通用户
     GUEST = 'guest'         // 访客
 }
+
+/**
+ * VIP订阅计划类型
+ */
+export enum VipPlanType {
+    NONE = 0,               // 非VIP
+    BASIC = 1,              // 基础版
+    STANDARD = 2,           // 标准版
+    PREMIUM = 3,            // 高级版
+    ULTIMATE = 4            // 旗舰版
+}
+
+/**
+ * VIP计划名称映射
+ */
+export const VipPlanNames: Record<VipPlanType, string> = {
+    [VipPlanType.NONE]: '非会员',
+    [VipPlanType.BASIC]: '基础版',
+    [VipPlanType.STANDARD]: '标准版',
+    [VipPlanType.PREMIUM]: '高级版',
+    [VipPlanType.ULTIMATE]: '旗舰版'
+};
 
 /**
  * 权限定义
@@ -46,26 +67,7 @@ export enum Permission {
  */
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     [UserRole.ADMIN]: Object.values(Permission),  // 管理员拥有所有权限
-    [UserRole.OPERATOR]: [
-        Permission.SYSTEM_SETTINGS,
-        Permission.DASHBOARD_VIEW,
-        Permission.ROUTE_VIEW,
-        Permission.ROUTE_CREATE,
-        Permission.ROUTE_EDIT,
-        Permission.ROUTE_DELETE,
-        Permission.ROUTE_TEST,
-        Permission.MONITOR_VIEW,
-        Permission.MONITOR_USAGE,
-        Permission.MONITOR_PERFORMANCE,
-        Permission.MEDIA_VIEW,
-        Permission.MEDIA_UPLOAD,
-        Permission.MEDIA_EDIT,
-        Permission.MEDIA_DELETE,
-        Permission.MEDIA_MANAGE,
-        Permission.SERVICE_VIEW,
-        Permission.SERVICE_EDIT,
-        Permission.SERVICE_MANAGE,
-    ],
+
     [UserRole.USER]: [
         Permission.ROUTE_VIEW,
         Permission.ROUTE_TEST,
@@ -184,4 +186,24 @@ export interface BindOAuthRequest {
 // 解绑第三方账号请求
 export interface UnbindOAuthRequest {
     provider: string;
+}
+
+// 认证提供商类型
+export interface AuthProvider {
+    id: string;
+    type: string;
+    name: string;
+    enabled: boolean;
+    clientId: string;
+    clientSecret: string;
+    redirectUri: string;
+    scope: string[];
+    iconUrl?: string;
+    color?: string;
+    order: number;
+    autoRegister: boolean;
+    defaultRole: string;
+    config: Record<string, any>;
+    createdAt?: string;
+    updatedAt?: string;
 }

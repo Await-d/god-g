@@ -1,8 +1,6 @@
-using System.Threading;
-using System.Threading.Tasks;
-using GodApi.Application.Common.Commands;
+using GodApi.Infrastructure.Common.Commands;
 
-namespace GodApi.Application.Common;
+namespace GodApi.Infrastructure.CQRS;
 
 /// <summary>
 /// 命令分发器接口

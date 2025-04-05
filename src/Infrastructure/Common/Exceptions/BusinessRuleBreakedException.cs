@@ -1,6 +1,4 @@
-using System;
-
-namespace GodApi.Application.Common.Exceptions;
+namespace GodApi.Infrastructure.Common.Exceptions;
 
 /// <summary>
 /// 业务规则违反异常

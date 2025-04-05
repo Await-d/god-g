@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using GodApi.Api.Models.Requests;
 using GodApi.Api.Models.Responses;
+using GodApi.Application.Responses;
 using GodApi.Domain.Models.Access;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Services.Access;

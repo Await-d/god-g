@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using System.Net;
 using GodApi.Api.Models.Responses;
+using GodApi.Application.Responses;
 
 namespace GodApi.Api.Filters
 {

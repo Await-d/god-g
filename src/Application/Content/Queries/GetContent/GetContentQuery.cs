@@ -1,6 +1,6 @@
 using System;
-using GodApi.Application.Common.Queries;
 using GodApi.Application.Content.Queries.GetContent.Models;
+using GodApi.Infrastructure.Common.Queries;
 
 namespace GodApi.Application.Content.Queries.GetContent;
 

@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
-
-namespace GodApi.Application.Common.Exceptions;
+namespace GodApi.Infrastructure.Common.Exceptions;
 
 /// <summary>
 /// 查询验证异常

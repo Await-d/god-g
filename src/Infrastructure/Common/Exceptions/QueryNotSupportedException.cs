@@ -1,6 +1,4 @@
-using System;
-
-namespace GodApi.Application.Common.Exceptions;
+namespace GodApi.Infrastructure.Common.Exceptions;
 
 /// <summary>
 /// 查询不支持异常

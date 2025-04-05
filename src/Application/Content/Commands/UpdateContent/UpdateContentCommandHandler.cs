@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using GodApi.Application.Common.Commands;
-using GodApi.Application.Common.Exceptions;
 using GodApi.Domain.Services.Content;
+using GodApi.Infrastructure.Common.Commands;
+using GodApi.Infrastructure.Common.Exceptions;
 
 namespace GodApi.Application.Content.Commands.UpdateContent;
 

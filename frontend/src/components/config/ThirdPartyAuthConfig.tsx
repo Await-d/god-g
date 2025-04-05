@@ -42,6 +42,8 @@ import {
     CheckOutlined,
     ReloadOutlined
 } from '@ant-design/icons';
+import authService from '@/services/authService';
+import { AuthProvider } from '@/types/auth';
 
 // Gitee图标组件
 const GiteeIcon = () => (
@@ -54,23 +56,6 @@ const { Option } = Select;
 const { Title, Text, Paragraph } = Typography;
 const { TabPane } = Tabs;
 const { Panel } = Collapse;
-
-export interface AuthProvider {
-    id: string;
-    type: string;
-    name: string;
-    enabled: boolean;
-    clientId: string;
-    clientSecret: string;
-    redirectUri: string;
-    scope: string[];
-    iconUrl?: string;
-    color?: string;
-    order: number;
-    autoRegister: boolean;
-    defaultRole: string;
-    config: Record<string, any>;
-}
 
 export interface ThirdPartyAuthConfigProps {
     value?: AuthProvider[];
@@ -123,73 +108,6 @@ const providerColors: Record<string, string> = {
     linkedin: '#0A66C2'
 };
 
-const mockApiService = {
-    getAuthProviders: () => {
-        return Promise.resolve([
-            {
-                id: 'github',
-                type: 'github',
-                name: 'GitHub',
-                enabled: true,
-                clientId: 'your-github-client-id',
-                clientSecret: 'your-github-client-secret',
-                redirectUri: 'http://localhost:3000/auth/github/callback',
-                scope: ['user:email', 'read:user'],
-                order: 0,
-                autoRegister: true,
-                defaultRole: 'user',
-                config: {}
-            },
-            {
-                id: 'gitee',
-                type: 'gitee',
-                name: 'Gitee',
-                enabled: false,
-                clientId: '',
-                clientSecret: '',
-                redirectUri: 'http://localhost:3000/auth/gitee/callback',
-                scope: ['user_info', 'emails'],
-                order: 1,
-                autoRegister: true,
-                defaultRole: 'user',
-                config: {}
-            },
-            {
-                id: 'google',
-                type: 'google',
-                name: 'Google',
-                enabled: false,
-                clientId: '',
-                clientSecret: '',
-                redirectUri: 'http://localhost:3000/auth/google/callback',
-                scope: ['email', 'profile'],
-                order: 2,
-                autoRegister: true,
-                defaultRole: 'user',
-                config: {}
-            },
-            {
-                id: 'wechat',
-                type: 'wechat',
-                name: '微信',
-                enabled: false,
-                clientId: '',
-                clientSecret: '',
-                redirectUri: 'http://localhost:3000/auth/wechat/callback',
-                scope: ['snsapi_login'],
-                order: 3,
-                autoRegister: true,
-                defaultRole: 'user',
-                config: {}
-            }
-        ]);
-    },
-    saveAuthProviders: (providers: AuthProvider[]) => {
-        console.log('Saving providers:', providers);
-        return Promise.resolve(providers);
-    }
-};
-
 const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
     value,
     onChange,
@@ -218,7 +136,7 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
     const loadAuthProviders = async () => {
         setLoading(true);
         try {
-            const providers = await mockApiService.getAuthProviders();
+            const providers = await authService.getAuthProviders();
             setAuthProviders(providers);
             if (onChange) {
                 onChange(providers);
@@ -234,7 +152,11 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
     const handleSaveProviders = async () => {
         setSaving(true);
         try {
-            await mockApiService.saveAuthProviders(authProviders);
+            const savedProviders = await authService.saveAuthProviders(authProviders);
+            setAuthProviders(savedProviders);
+            if (onChange) {
+                onChange(savedProviders);
+            }
             message.success('保存第三方认证配置成功');
         } catch (error) {
             console.error('保存第三方认证配置失败:', error);
@@ -255,12 +177,27 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
         }
     };
 
-    const handleToggleProvider = (id: string, enabled: boolean) => {
-        const newProviders = authProviders.map(provider =>
-            provider.id === id ? { ...provider, enabled } : provider
-        );
-        setAuthProviders(newProviders);
-        onChange?.(newProviders);
+    const handleToggleProvider = async (id: string, enabled: boolean) => {
+        try {
+            let updatedProvider: AuthProvider | null;
+
+            if (enabled) {
+                updatedProvider = await authService.enableAuthProvider(id);
+            } else {
+                updatedProvider = await authService.disableAuthProvider(id);
+            }
+
+            if (updatedProvider) {
+                const newProviders = authProviders.map(provider =>
+                    provider.id === id ? updatedProvider! : provider
+                );
+                setAuthProviders(newProviders);
+                onChange?.(newProviders);
+            }
+        } catch (error) {
+            console.error(`${enabled ? '启用' : '禁用'}认证提供商失败:`, error);
+            message.error(`${enabled ? '启用' : '禁用'}认证提供商失败`);
+        }
     };
 
     const handleEditProvider = (id: string) => {
@@ -283,12 +220,30 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
             const values = await form.validateFields();
             const updatedProvider = { ...values };
 
-            handleProviderChange(updatedProvider);
+            if (updatedProvider.id) {
+                // 更新现有提供商
+                const savedProvider = await authService.updateAuthProvider(updatedProvider.id, updatedProvider);
+                if (savedProvider) {
+                    handleProviderChange(savedProvider);
+                    message.success('更新认证提供商成功');
+                }
+            } else {
+                // 创建新提供商
+                const savedProvider = await authService.createAuthProvider(updatedProvider);
+                if (savedProvider) {
+                    const newProviders = [...authProviders, savedProvider];
+                    setAuthProviders(newProviders);
+                    onChange?.(newProviders);
+                    message.success('创建认证提供商成功');
+                }
+            }
+
             setActiveKey(null);
             setEditingProvider(null);
             form.resetFields();
         } catch (error) {
-            console.error('验证失败:', error);
+            console.error('保存认证提供商失败:', error);
+            message.error('保存认证提供商失败，请检查输入');
         }
     };
 
@@ -301,17 +256,27 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
 
         if (availableProviders.length > 0) {
             // 添加一个新的认证提供商
-            const newProvider = availableProviders[0];
-            const newProviders = [...authProviders, newProvider];
-            setAuthProviders(newProviders);
-            onChange?.(newProviders);
-
-            // 自动进入编辑模式
-            setTimeout(() => {
-                handleEditProvider(newProvider.id);
-            }, 100);
+            const newProvider = { ...availableProviders[0], id: '' };  // 清空ID以表示新提供商
+            form.setFieldsValue(newProvider);
+            setActiveKey('new');
+            setEditingProvider('new');
         } else {
             message.info('已添加所有支持的认证提供商');
+        }
+    };
+
+    const handleDeleteProvider = async (id: string) => {
+        try {
+            const success = await authService.deleteAuthProvider(id);
+            if (success) {
+                const newProviders = authProviders.filter(p => p.id !== id);
+                setAuthProviders(newProviders);
+                onChange?.(newProviders);
+                message.success('删除认证提供商成功');
+            }
+        } catch (error) {
+            console.error('删除认证提供商失败:', error);
+            message.error('删除认证提供商失败');
         }
     };
 
@@ -399,32 +364,10 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
                         label="授权范围"
                         rules={[{ required: true, message: '请选择授权范围' }]}
                         tooltip="向第三方认证服务请求的权限范围"
+                        initialValue={[]}
                     >
                         <Select mode="tags" placeholder="输入授权范围">
-                            {provider.type === 'github' && (
-                                <>
-                                    <Option value="user:email">用户邮箱</Option>
-                                    <Option value="read:user">用户信息</Option>
-                                    <Option value="user">完整用户信息</Option>
-                                </>
-                            )}
-                            {provider.type === 'gitee' && (
-                                <>
-                                    <Option value="user_info">用户信息</Option>
-                                    <Option value="projects">项目</Option>
-                                    <Option value="pull_requests">PR</Option>
-                                    <Option value="issues">Issues</Option>
-                                    <Option value="notes">评论</Option>
-                                    <Option value="emails">邮箱</Option>
-                                </>
-                            )}
-                            {provider.type === 'google' && (
-                                <>
-                                    <Option value="email">电子邮件</Option>
-                                    <Option value="profile">用户资料</Option>
-                                    <Option value="openid">OpenID</Option>
-                                </>
-                            )}
+                            {/* 移除预设选项 */}
                         </Select>
                     </Form.Item>
 
@@ -503,6 +446,26 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
                             >
                                 编辑
                             </Button>
+                            <Popconfirm
+                                title="确定要删除此认证提供商吗？"
+                                description="删除后将无法还原，用户将无法使用此方式登录"
+                                onConfirm={(e) => {
+                                    e?.stopPropagation();
+                                    handleDeleteProvider(provider.id);
+                                }}
+                                onCancel={(e) => e?.stopPropagation()}
+                                okText="确定"
+                                cancelText="取消"
+                            >
+                                <Button
+                                    icon={<DeleteOutlined />}
+                                    type="link"
+                                    danger
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    删除
+                                </Button>
+                            </Popconfirm>
                         </Space>
                     </div>
                     {provider.clientId && provider.enabled && (
@@ -570,7 +533,7 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
                         onClick={handleSaveProviders}
                         loading={saving}
                     >
-                        保存配置
+                        保存全部配置
                     </Button>
                 </Space>
                 <Button
@@ -581,6 +544,170 @@ const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
                     添加认证提供商
                 </Button>
             </div>
+
+            {/* 添加新提供商的表单 */}
+            {editingProvider === 'new' && (
+                <Card
+                    title="添加新认证提供商"
+                    extra={<Button type="link" icon={<CloseOutlined />} onClick={handleCancelEdit} />}
+                    style={{ marginBottom: 16 }}
+                >
+                    <Form
+                        form={form}
+                        layout="vertical"
+                        onFinish={handleSaveProvider}
+                    >
+                        <Form.Item name="id" hidden initialValue="">
+                            <Input />
+                        </Form.Item>
+
+                        <Row gutter={16}>
+                            <Col span={12}>
+                                <Form.Item
+                                    name="type"
+                                    label="认证类型"
+                                    rules={[{ required: true, message: '请选择认证类型' }]}
+                                >
+                                    <Select placeholder="选择认证类型">
+                                        {defaultProviders.map(p => (
+                                            <Option key={p.type} value={p.type}>
+                                                <Space>
+                                                    {providerIcons[p.type]}
+                                                    <span>{p.name}</span>
+                                                </Space>
+                                            </Option>
+                                        ))}
+                                    </Select>
+                                </Form.Item>
+                            </Col>
+                            <Col span={12}>
+                                <Form.Item
+                                    name="name"
+                                    label="提供商名称"
+                                    rules={[{ required: true, message: '请输入名称' }]}
+                                >
+                                    <Input placeholder="如: GitHub, Google等" />
+                                </Form.Item>
+                            </Col>
+                        </Row>
+
+                        <Row gutter={16}>
+                            <Col span={12}>
+                                <Form.Item
+                                    name="clientId"
+                                    label="Client ID"
+                                    rules={[{ required: true, message: '请输入Client ID' }]}
+                                    tooltip="在第三方认证服务提供商处获取的应用ID"
+                                >
+                                    <Input placeholder="输入应用的Client ID" />
+                                </Form.Item>
+                            </Col>
+                            <Col span={12}>
+                                <Form.Item
+                                    name="clientSecret"
+                                    label="Client Secret"
+                                    rules={[{ required: true, message: '请输入Client Secret' }]}
+                                    tooltip="在第三方认证服务提供商处获取的应用密钥"
+                                >
+                                    <Input.Password placeholder="输入应用的Client Secret" />
+                                </Form.Item>
+                            </Col>
+                        </Row>
+
+                        <Form.Item
+                            name="redirectUri"
+                            label="回调地址"
+                            rules={[{ required: true, message: '请输入回调地址' }]}
+                            tooltip="认证完成后的回调地址，需要与第三方认证服务提供商配置的一致"
+                        >
+                            <Input placeholder="如: https://yourdomain.com/auth/callback" />
+                        </Form.Item>
+
+                        <Form.Item
+                            name="scope"
+                            label="授权范围"
+                            rules={[{ required: true, message: '请选择授权范围' }]}
+                            tooltip="向第三方认证服务请求的权限范围"
+                            initialValue={[]}
+                        >
+                            <Select mode="tags" placeholder="输入授权范围">
+                                {/* 移除预设选项 */}
+                            </Select>
+                        </Form.Item>
+
+                        <Row gutter={16}>
+                            <Col span={12}>
+                                <Form.Item
+                                    name="enabled"
+                                    label="启用状态"
+                                    valuePropName="checked"
+                                    initialValue={false}
+                                >
+                                    <Switch
+                                        checkedChildren="启用"
+                                        unCheckedChildren="停用"
+                                    />
+                                </Form.Item>
+                            </Col>
+                            <Col span={12}>
+                                <Form.Item
+                                    name="autoRegister"
+                                    label="自动注册"
+                                    valuePropName="checked"
+                                    tooltip="是否允许第三方登录用户首次登录时自动创建账号"
+                                    initialValue={true}
+                                >
+                                    <Switch
+                                        checkedChildren="允许"
+                                        unCheckedChildren="禁止"
+                                    />
+                                </Form.Item>
+                            </Col>
+                        </Row>
+
+                        <Form.Item
+                            name="defaultRole"
+                            label="默认角色"
+                            tooltip="自动注册用户的默认角色"
+                            initialValue="user"
+                        >
+                            <Radio.Group>
+                                <Radio value="guest">访客</Radio>
+                                <Radio value="user">普通用户</Radio>
+                                <Radio value="member">会员</Radio>
+                            </Radio.Group>
+                        </Form.Item>
+
+                        <Form.Item
+                            name="order"
+                            label="显示顺序"
+                            tooltip="控制前端显示顺序，数字越小越靠前"
+                            initialValue={0}
+                        >
+                            <Input type="number" min={0} />
+                        </Form.Item>
+
+                        <Form.Item
+                            name="config"
+                            hidden
+                            initialValue={{}}
+                        >
+                            <Input />
+                        </Form.Item>
+
+                        <Form.Item>
+                            <Space>
+                                <Button type="primary" htmlType="submit">
+                                    创建提供商
+                                </Button>
+                                <Button onClick={handleCancelEdit}>
+                                    取消
+                                </Button>
+                            </Space>
+                        </Form.Item>
+                    </Form>
+                </Card>
+            )}
 
             <Collapse
                 activeKey={activeKey || undefined}

@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using System.Threading.Tasks;
 using GodApi.Api.Models.Responses;
+using GodApi.Application.Responses;
 using GodApi.Domain.Models.Technical.Exceptions;
 using GodApi.Domain.Models.Technical.Validation;
 using Microsoft.AspNetCore.Http;

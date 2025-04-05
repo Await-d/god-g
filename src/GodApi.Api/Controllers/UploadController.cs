@@ -7,6 +7,7 @@ using System;
 using System.IO;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using GodApi.Application.Responses;
 
 namespace GodApi.Api.Controllers
 {

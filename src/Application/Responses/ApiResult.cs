@@ -1,6 +1,4 @@
-using System.Text.Json.Serialization;
-
-namespace GodApi.Api.Models.Responses;
+namespace GodApi.Application.Responses;
 
 /// <summary>
 /// API统一返回结果

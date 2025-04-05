@@ -1,19 +1,12 @@
-using System;
-using System.Linq;
 using System.Reflection;
-using GodApi.Application.Common;
-using GodApi.Application.Common.Commands;
-using GodApi.Application.Common.Queries;
-using GodApi.Application.Content;
-using GodApi.Domain.Models.Technical;
 using GodApi.Domain.Repositories;
+using GodApi.Domain.Repositories.Auth;
 using GodApi.Domain.Services;
 using GodApi.Domain.Services.Access;
 using GodApi.Domain.Services.Analytics;
 using GodApi.Domain.Services.Content;
 using GodApi.Domain.Services.Creative;
 using GodApi.Domain.Services.Route;
-using GodApi.Infrastructure.CQRS;
 using GodApi.Infrastructure.Data;
 using GodApi.Infrastructure.Data.Repositories;
 using GodApi.Infrastructure.DomainEvents;
@@ -23,9 +16,8 @@ using Microsoft.Extensions.DependencyInjection;
 using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
 using Microsoft.Extensions.Logging;
-using Application.Auth;
-using GodApi.Application.Auth;
 using GodApi.Infrastructure.Repositories;
+using GodApi.Infrastructure.Services;
 
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
@@ -83,7 +75,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<GodApi.Domain.Services.Access.IResourceQuotaService, GodApi.Domain.Services.Access.ResourceQuotaService>();
         // 在其他服务注册之后添加
         services.AddScoped<IRandomContentSelectionService, RandomContentSelectionService>();
-
+        // 添加密码哈希服务
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
         return services;
     }
 
@@ -295,7 +288,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// 添加仓储
+    /// 添加仓储服务
     /// </summary>
     /// <param name="services">服务集合</param>
     /// <returns>服务集合</returns>
@@ -304,14 +297,16 @@ public static class ServiceCollectionExtensions
         // 注册工作单元
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
+        // 注册通用仓储
+        services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
         // 注册内容仓储
         services.AddScoped<IContentRepository, ContentRepository>();
 
         // 注册用户仓储
         services.AddScoped<IUserRepository, UserRepository>();
-        
-        services.AddScoped<IRoleRepository, RoleRepository>();
 
+        services.AddScoped<IRoleRepository, RoleRepository>();
 
         // 注册资源使用情况仓储
         services.AddScoped<IUserResourceUsageRepository, UserResourceUsageRepository>();
@@ -346,26 +341,7 @@ public static class ServiceCollectionExtensions
         // 注册用户第三方账号仓储
         services.AddScoped<IUserOAuthRepository, UserOAuthRepository>();
 
-        return services;
-    }
-
-    /// <summary>
-    /// 添加CQRS服务
-    /// </summary>
-    /// <param name="services">服务集合</param>
-    /// <param name="assemblies">包含命令和查询处理程序的程序集</param>
-    /// <returns>服务集合</returns>
-    public static IServiceCollection AddCqrs(this IServiceCollection services, params Assembly[] assemblies)
-    {
-        // 注册命令和查询分发器
-        services.AddScoped<ICommandDispatcher, CommandDispatcher>();
-        services.AddScoped<IQueryDispatcher, QueryDispatcher>();
-
-        // 自动注册命令和查询处理程序
-        if (assemblies != null && assemblies.Length > 0)
-        {
-            RegisterCommandAndQueryHandlers(services, assemblies);
-        }
+        services.AddScoped<IAuthProviderRepository, AuthProviderRepository>();
 
         return services;
     }
@@ -410,81 +386,4 @@ public static class ServiceCollectionExtensions
         }
     }
 
-    /// <summary>
-    /// 注册命令和查询处理程序
-    /// </summary>
-    private static void RegisterCommandAndQueryHandlers(IServiceCollection services, Assembly[] assemblies)
-    {
-        // 注册命令处理程序
-        RegisterCommandHandlers(services, assemblies);
-
-        // 注册查询处理程序
-        RegisterQueryHandlers(services, assemblies);
-    }
-
-    /// <summary>
-    /// 注册命令处理程序
-    /// </summary>
-    private static void RegisterCommandHandlers(IServiceCollection services, Assembly[] assemblies)
-    {
-        // 查找所有不带返回值的命令处理程序
-        var commandHandlerTypes = assemblies
-            .SelectMany(a => a.GetTypes())
-            .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<>)));
-
-        foreach (var handlerType in commandHandlerTypes)
-        {
-            var handlerInterfaces = handlerType.GetInterfaces()
-                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<>));
-
-            foreach (var handlerInterface in handlerInterfaces)
-            {
-                services.AddScoped(handlerInterface, handlerType);
-            }
-        }
-
-        // 查找所有带返回值的命令处理程序
-        var commandWithResultHandlerTypes = assemblies
-            .SelectMany(a => a.GetTypes())
-            .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)));
-
-        foreach (var handlerType in commandWithResultHandlerTypes)
-        {
-            var handlerInterfaces = handlerType.GetInterfaces()
-                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>));
-
-            foreach (var handlerInterface in handlerInterfaces)
-            {
-                services.AddScoped(handlerInterface, handlerType);
-            }
-        }
-    }
-
-    /// <summary>
-    /// 注册查询处理程序
-    /// </summary>
-    private static void RegisterQueryHandlers(IServiceCollection services, Assembly[] assemblies)
-    {
-        // 查找所有查询处理程序
-        var queryHandlerTypes = assemblies
-            .SelectMany(a => a.GetTypes())
-            .Where(t => !t.IsAbstract && !t.IsInterface)
-            .Where(t => t.GetInterfaces().Any(i =>
-                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>)));
-
-        foreach (var handlerType in queryHandlerTypes)
-        {
-            var handlerInterfaces = handlerType.GetInterfaces()
-                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>));
-
-            foreach (var handlerInterface in handlerInterfaces)
-            {
-                services.AddScoped(handlerInterface, handlerType);
-            }
-        }
-    }
 }

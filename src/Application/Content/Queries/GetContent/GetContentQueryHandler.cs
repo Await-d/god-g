@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using GodApi.Application.Common.Exceptions;
-using GodApi.Application.Common.Queries;
 using GodApi.Application.Content.Queries.GetContent.Models;
 using GodApi.Domain.Models.Content;
 using GodApi.Domain.Models.Technical.Exceptions;
+using GodApi.Infrastructure.Common.Exceptions;
+using GodApi.Infrastructure.Common.Queries;
 
 namespace GodApi.Application.Content.Queries.GetContent;
 

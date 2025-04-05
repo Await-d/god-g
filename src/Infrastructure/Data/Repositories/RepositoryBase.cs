@@ -26,6 +26,11 @@ public abstract class RepositoryBase<TEntity> : IRepository<TEntity> where TEnti
         DbSet = DbContext.Set<TEntity>();
     }
 
+    public IQueryable<TEntity> Query()
+    {
+        return DbContext.Set<TEntity>();
+    }
+
     public virtual async Task<TEntity> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await DbSet.FindAsync(new object[] { id }, cancellationToken);

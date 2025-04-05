@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using GodApi.Application.Responses;
 
 namespace GodApi.Api.Controllers;
 

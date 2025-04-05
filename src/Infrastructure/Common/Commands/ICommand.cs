@@ -1,4 +1,4 @@
-namespace GodApi.Application.Common.Commands;
+namespace GodApi.Infrastructure.Common.Commands;
 
 /// <summary>
 /// 命令接口

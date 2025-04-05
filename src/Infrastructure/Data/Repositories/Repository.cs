@@ -28,7 +28,12 @@ public class Repository<TEntity> : IRepository<TEntity> where TEntity : Entity
         _dbContext = dbContext;
         _dbSet = _dbContext.Set<TEntity>();
     }
-    
+
+    public IQueryable<TEntity> Query()
+    {
+        return _dbContext.Set<TEntity>();
+    }
+
     /// <summary>
     /// 获取实体
     /// </summary>

@@ -1,4 +1,4 @@
-namespace GodApi.Application.Common.Queries;
+namespace GodApi.Infrastructure.Common.Queries;
 
 /// <summary>
 /// 查询接口

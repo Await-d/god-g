@@ -1,11 +1,20 @@
+/*
+ * @Author: Await
+ * @Date: 2025-03-29 21:50:42
+ * @LastEditors: Await
+ * @LastEditTime: 2025-04-05 16:53:49
+ * @Description: 请填写简介
+ */
 import { get, post, put, del } from './api';
+import { UserRole, VipPlanType } from '@/types/auth';
 
 export interface User {
     id: string;
     username: string;
     email: string;
-    role: string;
-    status: 'active' | 'inactive';
+    role: UserRole;
+    vipPlan: VipPlanType;
+    status: 'active' | 'inactive' | 'locked';
     avatar?: string;
     createdAt: string;
     lastLogin?: string;
@@ -15,15 +24,18 @@ export interface UserCreateParams {
     username: string;
     email: string;
     password: string;
-    role: string;
+    role: UserRole;
+    vipPlan?: VipPlanType;
+    status?: 'active' | 'inactive';
 }
 
 export interface UserUpdateParams {
     username?: string;
     email?: string;
     password?: string;
-    role?: string;
-    status?: 'active' | 'inactive';
+    role?: UserRole;
+    vipPlan?: VipPlanType;
+    status?: 'active' | 'inactive' | 'locked';
     avatar?: string;
 }
 
@@ -100,7 +112,7 @@ export const resetPassword = async (id: string) => {
  * @param status 状态
  * @returns 更新结果
  */
-export const updateUserStatus = async (id: string, status: 'active' | 'inactive') => {
+export const updateUserStatus = async (id: string, status: 'active' | 'inactive' | 'locked') => {
     return await put<void>(`/api/users/${id}/status`, { status });
 };
 

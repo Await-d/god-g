@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Domain\GodApi.Domain.csproj" />
+    <ProjectReference Include="..\Infrastructure\GodApi.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

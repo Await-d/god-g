@@ -1,13 +1,17 @@
+using System;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using GodApi.Domain.Models.Access;
-using GodApi.Domain.Models.Content;
-using GodApi.Domain.Models.Technical;
-using GodApi.Infrastructure.Data.EntityConfigurations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 using GodApi.Domain.Models.Analytics;
+using GodApi.Domain.Models.Auth;
+using GodApi.Domain.Models.Content;
 using GodApi.Domain.Models.Route;
+using GodApi.Domain.Models.Technical;
 
 namespace GodApi.Infrastructure.Data;
 
@@ -32,6 +36,11 @@ public class GodApiDbContext : DbContext
     /// 权限
     /// </summary>
     public DbSet<Permission> Permissions { get; set; }
+
+    /// <summary>
+    /// 第三方认证提供商
+    /// </summary>
+    public DbSet<AuthProvider> AuthProviders { get; set; }
 
     /// <summary>
     /// 内容
@@ -120,7 +129,7 @@ public class GodApiDbContext : DbContext
         else
         {
             // 应用所有实体配置
-            modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(GodApiDbContext).Assembly);
         }
 
         // 应用软删除过滤器
@@ -174,6 +183,44 @@ public class GodApiDbContext : DbContext
             entity.HasIndex(e => e.AuthorId);
             entity.HasIndex(e => e.PublishDate);
             entity.HasIndex(e => e.Status);
+        });
+
+        // 配置第三方认证提供商实体
+        modelBuilder.Entity<GodApi.Domain.Models.Auth.AuthProvider>(entity =>
+        {
+            entity.ToTable("auth_providers");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Type).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Enabled).IsRequired();
+            entity.Property(e => e.ClientId).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.ClientSecret).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.RedirectUri).IsRequired().HasMaxLength(255);
+            entity.Property(e => e.IconUrl).HasMaxLength(255);
+            entity.Property(e => e.Color).HasMaxLength(20);
+            entity.Property(e => e.Order).IsRequired();
+            entity.Property(e => e.AutoRegister).IsRequired();
+            entity.Property(e => e.DefaultRole).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.CreatedAt).IsRequired();
+            entity.Property(e => e.UpdatedAt).IsRequired();
+
+            // 将Scope列表转换为JSON字符串存储
+            entity.Property(e => e.Scope)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, new System.Text.Json.JsonSerializerOptions()),
+                    v => System.Text.Json.JsonSerializer.Deserialize<List<string>>(v, new System.Text.Json.JsonSerializerOptions()));
+
+            // 将Config字典转换为JSON字符串存储
+            entity.Property(e => e.Config)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => System.Text.Json.JsonSerializer.Serialize(v, new System.Text.Json.JsonSerializerOptions()),
+                    v => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(v, new System.Text.Json.JsonSerializerOptions()));
+
+            // 创建唯一索引
+            entity.HasIndex(e => e.Type).IsUnique();
         });
 
         // 配置其他使用SQL Server特有类型的实体...

@@ -5,6 +5,7 @@ using GodApi.Api.Models.Requests.Media;
 using GodApi.Api.Models.Responses;
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
+using GodApi.Application.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;

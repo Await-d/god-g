@@ -1,7 +1,4 @@
-using System.Threading;
-using System.Threading.Tasks;
-
-namespace GodApi.Application.Common.Queries;
+namespace GodApi.Infrastructure.Common.Queries;
 
 /// <summary>
 /// 查询处理器接口

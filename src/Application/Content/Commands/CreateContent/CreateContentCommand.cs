@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using GodApi.Application.Common.Commands;
+using GodApi.Infrastructure.Common.Commands;
 
 namespace GodApi.Application.Content.Commands.CreateContent;
 

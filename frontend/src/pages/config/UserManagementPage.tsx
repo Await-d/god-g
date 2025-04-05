@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useTransition } from 'react';
 import {
     Table, Button, Space, Tag, Modal, Form, Input,
     Select, Switch, message, Card, Typography, Popconfirm,
@@ -7,26 +7,16 @@ import {
 import {
     PlusOutlined, DeleteOutlined, EditOutlined,
     LockOutlined, UserOutlined, ReloadOutlined,
-    SearchOutlined, ExclamationCircleOutlined
+    SearchOutlined, ExclamationCircleOutlined,
+    CrownOutlined, UnlockOutlined, StopOutlined
 } from '@ant-design/icons';
 import type { TablePaginationConfig } from 'antd/es/table';
 import type { FilterValue, SorterResult } from 'antd/es/table/interface';
-import { UserRole } from '@/types/auth';
+import { UserRole, VipPlanType, VipPlanNames } from '@/types/auth';
+import userService, { User, UserCreateParams, UserUpdateParams } from '@/services/userService';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
-
-// 模拟用户数据
-interface User {
-    id: string;
-    username: string;
-    email: string;
-    role: UserRole;
-    avatar?: string;
-    status: 'active' | 'inactive' | 'locked';
-    lastLogin?: string;
-    createdAt: string;
-}
 
 // 状态颜色映射
 const statusColors = {
@@ -38,67 +28,17 @@ const statusColors = {
 // 角色中文名称映射
 const roleLabels: Record<UserRole, string> = {
     [UserRole.ADMIN]: '管理员',
-    [UserRole.OPERATOR]: '运营人员',
     [UserRole.USER]: '普通用户',
     [UserRole.GUEST]: '访客'
 };
 
-// 模拟API服务
-const mockUserService = {
-    getUsers: (page: number, pageSize: number): Promise<{ data: User[], total: number }> => {
-        // 模拟数据，实际应从后端获取
-        const mockUsers: User[] = Array(100).fill(0).map((_, index) => ({
-            id: `user-${index + 1}`,
-            username: `user${index + 1}`,
-            email: `user${index + 1}@example.com`,
-            role: index === 0
-                ? UserRole.ADMIN
-                : index < 5
-                    ? UserRole.OPERATOR
-                    : index < 20
-                        ? UserRole.USER
-                        : UserRole.GUEST,
-            status: index % 10 === 0 ? 'locked' : index % 5 === 0 ? 'inactive' : 'active',
-            lastLogin: index % 3 === 0 ? new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 30).toISOString() : undefined,
-            createdAt: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 90).toISOString()
-        }));
-
-        // 模拟分页
-        const start = (page - 1) * pageSize;
-        const end = start + pageSize;
-        return Promise.resolve({
-            data: mockUsers.slice(start, end),
-            total: mockUsers.length
-        });
-    },
-
-    addUser: (user: Omit<User, 'id' | 'createdAt'>): Promise<User> => {
-        const newUser: User = {
-            ...user,
-            id: `user-${Date.now()}`,
-            createdAt: new Date().toISOString()
-        };
-        return Promise.resolve(newUser);
-    },
-
-    updateUser: (id: string, user: Partial<User>): Promise<User> => {
-        return Promise.resolve({
-            id,
-            username: user.username || 'updated-user',
-            email: user.email || 'updated@example.com',
-            role: user.role || UserRole.USER,
-            status: user.status || 'active',
-            createdAt: new Date().toISOString()
-        });
-    },
-
-    deleteUser: (id: string): Promise<boolean> => {
-        return Promise.resolve(true);
-    },
-
-    resetPassword: (id: string): Promise<{ tempPassword: string }> => {
-        return Promise.resolve({ tempPassword: Math.random().toString(36).slice(2, 10) });
-    }
+// VIP等级颜色映射
+const vipPlanColors: Record<VipPlanType, string> = {
+    [VipPlanType.NONE]: 'default',
+    [VipPlanType.BASIC]: 'blue',
+    [VipPlanType.STANDARD]: 'green',
+    [VipPlanType.PREMIUM]: 'purple',
+    [VipPlanType.ULTIMATE]: 'gold'
 };
 
 // 用户管理页面组件
@@ -108,7 +48,7 @@ const UserManagementPage: React.FC = () => {
     const [total, setTotal] = useState(0);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
-    const [filterParams, setFilterParams] = useState({});
+    const [filterParams, setFilterParams] = useState<any>({});
     const [sortParams, setSortParams] = useState<{ field: string; order: string } | null>(null);
 
     const [modalVisible, setModalVisible] = useState(false);
@@ -116,13 +56,23 @@ const UserManagementPage: React.FC = () => {
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [form] = Form.useForm();
 
+    // 添加过渡状态以支持React 19的Actions特性
+    const [isPending, startTransition] = useTransition();
+
     // 加载用户数据
     const loadUsers = async () => {
         setLoading(true);
         try {
-            const { data, total } = await mockUserService.getUsers(currentPage, pageSize);
-            setUsers(data);
-            setTotal(total);
+            const params = {
+                pageIndex: currentPage,
+                pageSize,
+                ...filterParams,
+                ...(sortParams ? { sortField: sortParams.field, sortOrder: sortParams.order } : {})
+            };
+
+            const response = await userService.getUsers(params);
+            setUsers(response.items);
+            setTotal(response.totalCount);
         } catch (error) {
             console.error('加载用户数据失败:', error);
             message.error('加载用户数据失败');
@@ -144,8 +94,21 @@ const UserManagementPage: React.FC = () => {
     ) => {
         setCurrentPage(pagination.current || 1);
         setPageSize(pagination.pageSize || 10);
-        setFilterParams(filters);
 
+        // 构建过滤参数
+        const filterObj: any = {};
+        if (filters.role && filters.role.length) {
+            filterObj.role = filters.role[0];
+        }
+        if (filters.status && filters.status.length) {
+            filterObj.status = filters.status[0];
+        }
+        if (filters.vipPlan && filters.vipPlan.length) {
+            filterObj.vipPlan = filters.vipPlan[0];
+        }
+        setFilterParams(filterObj);
+
+        // 构建排序参数
         if (!Array.isArray(sorter) && sorter.field && sorter.order) {
             setSortParams({
                 field: sorter.field as string,
@@ -161,6 +124,12 @@ const UserManagementPage: React.FC = () => {
         setModalTitle('创建新用户');
         setEditingUser(null);
         form.resetFields();
+        // 设置默认值
+        form.setFieldsValue({
+            role: UserRole.USER,
+            vipPlan: VipPlanType.NONE,
+            status: true
+        });
         setModalVisible(true);
     };
 
@@ -168,72 +137,164 @@ const UserManagementPage: React.FC = () => {
     const showEditModal = (user: User) => {
         setModalTitle('编辑用户');
         setEditingUser(user);
-        form.setFieldsValue({
-            username: user.username,
-            email: user.email,
-            role: user.role,
-            status: user.status === 'active'
-        });
+
+        // 使用setTimeout保证在modal显示后才设置表单值
+        setTimeout(() => {
+            form.setFieldsValue({
+                username: user.username,
+                email: user.email,
+                role: user.role,
+                vipPlan: user.vipPlan,
+                status: user.status === 'active'
+            });
+        }, 0);
+
         setModalVisible(true);
     };
 
-    // 提交表单
-    const handleSubmit = async () => {
-        try {
-            const values = await form.validateFields();
+    // 提交表单 - 使用React 19的Actions特性
+    const handleSubmit = () => {
+        setLoading(true);
+        form.validateFields()
+            .then(values => {
+                // 转换状态
+                const userData = {
+                    ...values,
+                    status: values.status ? 'active' : 'inactive'
+                };
 
-            // 转换状态
-            const userData = {
-                ...values,
-                status: values.status ? 'active' : 'inactive'
-            };
-
-            if (editingUser) {
-                // 更新用户
-                await mockUserService.updateUser(editingUser.id, userData);
-                message.success('用户更新成功');
-            } else {
-                // 创建用户
-                await mockUserService.addUser(userData);
-                message.success('用户创建成功');
-            }
-
-            setModalVisible(false);
-            loadUsers();
-        } catch (error) {
-            console.error('提交表单失败:', error);
-        }
+                if (editingUser) {
+                    // 更新用户
+                    return userService.updateUser(editingUser.id, userData)
+                        .then(() => {
+                            message.success('用户更新成功');
+                            setModalVisible(false);
+                            loadUsers();
+                        });
+                } else {
+                    // 创建用户
+                    return userService.createUser(userData)
+                        .then(() => {
+                            message.success('用户创建成功');
+                            setModalVisible(false);
+                            loadUsers();
+                        });
+                }
+            })
+            .catch(error => {
+                console.error('提交表单失败:', error);
+            })
+            .finally(() => {
+                setLoading(false);
+            });
     };
 
     // 删除用户
-    const handleDelete = async (id: string) => {
-        try {
-            await mockUserService.deleteUser(id);
-            message.success('用户删除成功');
-            loadUsers();
-        } catch (error) {
-            console.error('删除用户失败:', error);
-            message.error('删除用户失败');
-        }
+    const handleDelete = (id: string) => {
+        setLoading(true);
+        userService.deleteUser(id)
+            .then(() => {
+                message.success('用户删除成功');
+                loadUsers();
+            })
+            .catch(error => {
+                console.error('删除用户失败:', error);
+                message.error('删除用户失败');
+            })
+            .finally(() => {
+                setLoading(false);
+            });
     };
 
     // 重置密码
-    const handleResetPassword = async (id: string) => {
-        try {
-            const { tempPassword } = await mockUserService.resetPassword(id);
-            Modal.success({
-                title: '密码重置成功',
-                content: (
-                    <div>
-                        <p>已为该用户重置密码，临时密码为：</p>
-                        <p style={{ fontWeight: 'bold', color: '#1890ff' }}>{tempPassword}</p>
-                        <p>请通知用户尽快登录并修改此密码。</p>
-                    </div>
-                )
+    const handleResetPassword = (id: string) => {
+        setLoading(true);
+        userService.resetPassword(id)
+            .then(({ password }) => {
+                Modal.success({
+                    title: '密码重置成功',
+                    content: (
+                        <div>
+                            <p>已为该用户重置密码，临时密码为：</p>
+                            <p style={{ fontWeight: 'bold', color: '#1890ff' }}>{password}</p>
+                            <p>请通知用户尽快登录并修改此密码。</p>
+                        </div>
+                    )
+                });
+            })
+            .catch(error => {
+                console.error('重置密码失败:', error);
+                message.error('重置密码失败');
+            })
+            .finally(() => {
+                setLoading(false);
             });
+    };
+
+    // 锁定用户
+    const handleLockUser = (id: string) => {
+        Modal.confirm({
+            title: '锁定用户',
+            icon: <ExclamationCircleOutlined style={{ color: 'orange' }} />,
+            content: (
+                <Form>
+                    <Form.Item
+                        label="锁定原因"
+                        name="reason"
+                        rules={[{ required: true, message: '请输入锁定原因' }]}
+                    >
+                        <Input placeholder="请输入锁定用户的原因" />
+                    </Form.Item>
+                </Form>
+            ),
+            okText: '确认锁定',
+            cancelText: '取消',
+            onOk: async (close) => {
+                const form = document.querySelector('.ant-modal-content form') as HTMLFormElement;
+                const formData = new FormData(form);
+                const reason = formData.get('reason') as string;
+
+                if (!reason) {
+                    message.error('请输入锁定原因');
+                    return false;
+                }
+
+                try {
+                    setLoading(true);
+                    await userService.updateUserStatus(id, 'locked');
+                    message.success('用户已被锁定');
+                    loadUsers();
+                    close();
+                } catch (error) {
+                    console.error('锁定用户失败:', error);
+                    message.error('锁定用户失败');
+                } finally {
+                    setLoading(false);
+                }
+            }
+        });
+    };
+
+    // 解锁用户
+    const handleUnlockUser = (id: string) => {
+        try {
+            setLoading(true);
+            userService.updateUserStatus(id, 'active')
+                .then(() => {
+                    message.success('用户已被解锁');
+                    loadUsers();
+                })
+                .catch((error) => {
+                    console.error('解锁用户失败:', error);
+                    message.error('解锁用户失败');
+                })
+                .finally(() => {
+                    setLoading(false);
+                });
         } catch (error) {
-            console.error('重置密码失败:', error);
-            message.error('重置密码失败');
+            console.error('解锁用户失败:', error);
+            message.error('解锁用户失败');
+            setLoading(false);
         }
     };
 
@@ -273,11 +334,29 @@ const UserManagementPage: React.FC = () => {
             render: (role: UserRole) => {
                 const colors = {
                     [UserRole.ADMIN]: 'red',
-                    [UserRole.OPERATOR]: 'orange',
                     [UserRole.USER]: 'blue',
                     [UserRole.GUEST]: 'default'
                 };
                 return <Tag color={colors[role]}>{roleLabels[role]}</Tag>;
+            }
+        },
+        {
+            title: 'VIP等级',
+            dataIndex: 'vipPlan',
+            key: 'vipPlan',
+            filters: Object.values(VipPlanType).map(plan => ({
+                text: VipPlanNames[plan as VipPlanType],
+                value: plan
+            })),
+            render: (vipPlan: VipPlanType) => {
+                if (vipPlan === VipPlanType.NONE) {
+                    return <Text type="secondary">非会员</Text>;
+                }
+                return (
+                    <Tag color={vipPlanColors[vipPlan]} icon={<CrownOutlined />}>
+                        {VipPlanNames[vipPlan]}
+                    </Tag>
+                );
             }
         },
         {
@@ -338,6 +417,25 @@ const UserManagementPage: React.FC = () => {
                             onClick={() => handleResetPassword(record.id)}
                         />
                     </Tooltip>
+
+                    {record.status === 'active' ? (
+                        <Tooltip title="锁定用户">
+                            <Button
+                                type="text"
+                                icon={<StopOutlined />}
+                                onClick={() => handleLockUser(record.id)}
+                            />
+                        </Tooltip>
+                    ) : record.status === 'locked' ? (
+                        <Tooltip title="解锁用户">
+                            <Button
+                                type="text"
+                                icon={<UnlockOutlined />}
+                                onClick={() => handleUnlockUser(record.id)}
+                            />
+                        </Tooltip>
+                    ) : null}
+
                     <Tooltip title="删除用户">
                         <Popconfirm
                             title="确定要删除此用户吗？"
@@ -403,12 +501,14 @@ const UserManagementPage: React.FC = () => {
                 onOk={handleSubmit}
                 onCancel={() => setModalVisible(false)}
                 maskClosable={false}
+                confirmLoading={isPending}
                 destroyOnClose
             >
                 <Form
                     form={form}
                     layout="vertical"
                     requiredMark="optional"
+                    preserve={false}
                 >
                     <Form.Item
                         name="username"
@@ -442,17 +542,39 @@ const UserManagementPage: React.FC = () => {
                         </Form.Item>
                     )}
 
-                    <Form.Item
-                        name="role"
-                        label="角色"
-                        rules={[{ required: true, message: '请选择角色' }]}
-                    >
-                        <Select placeholder="请选择角色">
-                            {Object.values(UserRole).map(role => (
-                                <Option key={role} value={role}>{roleLabels[role]}</Option>
-                            ))}
-                        </Select>
-                    </Form.Item>
+                    <Row gutter={16}>
+                        <Col span={12}>
+                            <Form.Item
+                                name="role"
+                                label="角色"
+                                rules={[{ required: true, message: '请选择角色' }]}
+                            >
+                                <Select placeholder="请选择角色">
+                                    {Object.values(UserRole).map(role => (
+                                        <Option key={role} value={role}>{roleLabels[role]}</Option>
+                                    ))}
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                        <Col span={12}>
+                            <Form.Item
+                                name="vipPlan"
+                                label="VIP等级"
+                                rules={[{ required: true, message: '请选择VIP等级' }]}
+                            >
+                                <Select placeholder="请选择VIP等级">
+                                    {Object.values(VipPlanType).map(plan => (
+                                        <Option key={plan} value={plan}>
+                                            <Space>
+                                                {plan !== VipPlanType.NONE && <CrownOutlined />}
+                                                {VipPlanNames[plan as VipPlanType]}
+                                            </Space>
+                                        </Option>
+                                    ))}
+                                </Select>
+                            </Form.Item>
+                        </Col>
+                    </Row>
 
                     <Form.Item
                         name="status"

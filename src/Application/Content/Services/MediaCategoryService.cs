@@ -4,11 +4,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
-using GodApi.Application.Common.Exceptions;
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Domain.Models.Content;
 using GodApi.Domain.Repositories;
+using GodApi.Infrastructure.Common.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace GodApi.Application.Content.Services;

@@ -11,7 +11,8 @@ import {
     ForgotPasswordRequest,
     OAuthAccount,
     BindOAuthRequest,
-    UnbindOAuthRequest
+    UnbindOAuthRequest,
+    AuthProvider
 } from '@/types/auth';
 
 export interface TokenData {
@@ -240,6 +241,47 @@ const authService = {
     // 获取令牌使用记录
     getTokenUsage: async (id: string, startDate?: string, endDate?: string): Promise<TokenUsageData[] | null> => {
         return get<TokenUsageData[]>(`/api/tokens/${id}/usage`, { params: { startDate, endDate } });
+    },
+
+    // 获取所有认证提供商
+    getAuthProviders: async (): Promise<AuthProvider[]> => {
+        return get<AuthProvider[]>('/api/auth-providers');
+    },
+
+    // 获取单个认证提供商
+    getAuthProvider: async (id: string): Promise<AuthProvider | null> => {
+        return get<AuthProvider>(`/api/auth-providers/${id}`);
+    },
+
+    // 创建认证提供商
+    createAuthProvider: async (provider: Omit<AuthProvider, 'id'>): Promise<AuthProvider | null> => {
+        return post<AuthProvider>('/api/auth-providers', provider);
+    },
+
+    // 更新认证提供商
+    updateAuthProvider: async (id: string, provider: Partial<AuthProvider>): Promise<AuthProvider | null> => {
+        return put<AuthProvider>(`/api/auth-providers/${id}`, provider);
+    },
+
+    // 启用认证提供商
+    enableAuthProvider: async (id: string): Promise<AuthProvider | null> => {
+        return patch<AuthProvider>(`/api/auth-providers/${id}/enable`);
+    },
+
+    // 禁用认证提供商
+    disableAuthProvider: async (id: string): Promise<AuthProvider | null> => {
+        return patch<AuthProvider>(`/api/auth-providers/${id}/disable`);
+    },
+
+    // 删除认证提供商
+    deleteAuthProvider: async (id: string): Promise<boolean> => {
+        const result = await del<EmptyResponseData>(`/api/auth-providers/${id}`);
+        return result ? result.success : false;
+    },
+
+    // 批量保存认证提供商配置
+    saveAuthProviders: async (providers: AuthProvider[]): Promise<AuthProvider[]> => {
+        return post<AuthProvider[]>('/api/auth-providers/batch', providers);
     }
 };
 

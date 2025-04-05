@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
 using GodApi.Application.Common;
-using GodApi.Application.Common.Exceptions;
 using GodApi.Application.Content.Commands.CreateContent;
 using GodApi.Application.Content.Commands.UpdateContent;
 using GodApi.Application.Content.DTOs;
@@ -13,6 +12,8 @@ using GodApi.Application.Content.Queries.GetContent;
 using GodApi.Application.Content.Queries.GetContent.Models;
 using GodApi.Domain.Models.Content;
 using GodApi.Domain.Services.Content;
+using GodApi.Infrastructure.Common.Exceptions;
+using GodApi.Infrastructure.CQRS;
 using Microsoft.Extensions.Logging;
 
 namespace GodApi.Application.Content;

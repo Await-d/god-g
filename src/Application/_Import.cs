@@ -1,0 +1,1 @@
+﻿global using GodApi.Application.Responses;

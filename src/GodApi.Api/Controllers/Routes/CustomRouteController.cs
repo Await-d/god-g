@@ -10,6 +10,7 @@ using GodApi.Application.Routes.Interfaces;
 using GodApi.Application.Routes.DTOs;
 using System.Linq;
 using System.Security.Claims;
+using GodApi.Application.Responses;
 using Microsoft.Extensions.Logging;
 using GodApi.Domain.Models.Route;
 
@@ -520,7 +521,7 @@ public class CustomRouteController : ControllerBase
     /// <response code="401">未授权访问</response>
     /// <response code="403">无权访问</response>
     [HttpGet("reviews/pending")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "admin")]
     [ProducesResponseType(typeof(ApiResult<List<RouteReviewDto>>), 200)]
     [ProducesResponseType(401)]
     [ProducesResponseType(403)]

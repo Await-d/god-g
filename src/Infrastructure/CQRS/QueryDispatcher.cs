@@ -1,9 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GodApi.Application.Common;
-using GodApi.Application.Common.Exceptions;
-using GodApi.Application.Common.Queries;
+using GodApi.Infrastructure.Common.Exceptions;
+using GodApi.Infrastructure.Common.Queries;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GodApi.Infrastructure.CQRS;

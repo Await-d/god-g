@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using System.Net;
 using FluentValidation;
 using GodApi.Api.Models.Responses;
+using GodApi.Application.Responses;
 
 namespace GodApi.Api.Filters
 {

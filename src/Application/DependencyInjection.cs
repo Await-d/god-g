@@ -1,15 +1,21 @@
+using System.Reflection;
 using Application.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using GodApi.Application.Analytics.Interfaces;
 using GodApi.Application.Analytics.Services;
 using GodApi.Application.Auth;
+using GodApi.Application.Common;
 using GodApi.Application.Content;
 using GodApi.Domain.Services.Content;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Content.Services;
 using GodApi.Application.Routes.Interfaces;
 using GodApi.Application.Routes.Services;
+using GodApi.Domain.Services;
 using GodApi.Domain.Services.Access;
+using GodApi.Infrastructure.Common.Commands;
+using GodApi.Infrastructure.Common.Queries;
+using GodApi.Infrastructure.CQRS;
 
 namespace GodApi.Application;
 
@@ -37,9 +43,113 @@ public static class DependencyInjection
         // 注册用户服务
         services.AddScoped<IUserService, UserService>();
         // 注册认证应用服务
-        services.AddScoped<IAuthApplicationService, AuthApplicationService>();
+        services.AddScoped<IAuthProviderApplicationService, AuthProviderApplicationService>();
+        
+        services.AddScoped<IUserApplicationService, UserApplicationService>();
         
         ServiceCollectionExtensions.AddAutoMapper(services);
         return services;
     }
+    
+    
+    /// <summary>
+    /// 添加CQRS服务
+    /// </summary>
+    /// <param name="services">服务集合</param>
+    /// <param name="assemblies">包含命令和查询处理程序的程序集</param>
+    /// <returns>服务集合</returns>
+    public static IServiceCollection AddCqrs(this IServiceCollection services, params Assembly[] assemblies)
+    {
+        // 注册命令和查询分发器
+        services.AddScoped<ICommandDispatcher, CommandDispatcher>();
+        services.AddScoped<IQueryDispatcher, QueryDispatcher>();
+
+        // 自动注册命令和查询处理程序
+        if (assemblies != null && assemblies.Length > 0)
+        {
+            RegisterCommandAndQueryHandlers(services, assemblies);
+        }
+
+        return services;
+    }
+   
+
+    /// <summary>
+    /// 注册命令和查询处理程序
+    /// </summary>
+    private static void RegisterCommandAndQueryHandlers(IServiceCollection services, Assembly[] assemblies)
+    {
+        // 注册命令处理程序
+        RegisterCommandHandlers(services, assemblies);
+
+        // 注册查询处理程序
+        RegisterQueryHandlers(services, assemblies);
+    }
+
+    /// <summary>
+    /// 注册命令处理程序
+    /// </summary>
+    private static void RegisterCommandHandlers(IServiceCollection services, Assembly[] assemblies)
+    {
+        // 查找所有不带返回值的命令处理程序
+        var commandHandlerTypes = assemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => !t.IsAbstract && !t.IsInterface)
+            .Where(t => t.GetInterfaces().Any(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<>)));
+
+        foreach (var handlerType in commandHandlerTypes)
+        {
+            var handlerInterfaces = handlerType.GetInterfaces()
+                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<>));
+
+            foreach (var handlerInterface in handlerInterfaces)
+            {
+                services.AddScoped(handlerInterface, handlerType);
+            }
+        }
+
+        // 查找所有带返回值的命令处理程序
+        var commandWithResultHandlerTypes = assemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => !t.IsAbstract && !t.IsInterface)
+            .Where(t => t.GetInterfaces().Any(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)));
+
+        foreach (var handlerType in commandWithResultHandlerTypes)
+        {
+            var handlerInterfaces = handlerType.GetInterfaces()
+                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>));
+
+            foreach (var handlerInterface in handlerInterfaces)
+            {
+                services.AddScoped(handlerInterface, handlerType);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 注册查询处理程序
+    /// </summary>
+    private static void RegisterQueryHandlers(IServiceCollection services, Assembly[] assemblies)
+    {
+        // 查找所有查询处理程序
+        var queryHandlerTypes = assemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => !t.IsAbstract && !t.IsInterface)
+            .Where(t => t.GetInterfaces().Any(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>)));
+
+        foreach (var handlerType in queryHandlerTypes)
+        {
+            var handlerInterfaces = handlerType.GetInterfaces()
+                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>));
+
+            foreach (var handlerInterface in handlerInterfaces)
+            {
+                services.AddScoped(handlerInterface, handlerType);
+            }
+        }
+    }
+    
 }
