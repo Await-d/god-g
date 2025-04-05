@@ -1,0 +1,41 @@
+.config-navigation {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+    border-radius: 4px;
+    transition: all 0.3s;
+}
+
+.config-navigation .ant-menu-item {
+    margin-bottom: 8px !important;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.config-navigation .ant-menu-item:hover {
+    background-color: #f0f5ff;
+}
+
+.config-navigation .ant-menu-item-selected {
+    background-color: #e6f7ff !important;
+    font-weight: bold;
+}
+
+/* 在移动设备上增加特殊处理 */
+@media (max-width: 768px) {
+    .config-navigation {
+        margin-bottom: 16px;
+    }
+    
+    .config-navigation .ant-menu {
+        display: flex;
+        flex-wrap: wrap;
+        border-right: none;
+    }
+    
+    .config-navigation .ant-menu-item {
+        margin-right: 8px;
+        margin-bottom: 8px !important;
+        padding: 0 12px;
+        height: 32px;
+        line-height: 32px;
+    }
+} 

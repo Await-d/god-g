@@ -13,7 +13,6 @@ import {
     SafetyCertificateOutlined,
     DatabaseOutlined,
     BellOutlined,
-    GlobalOutlined,
     LockOutlined
 } from '@ant-design/icons';
 import { Navigate } from 'react-router-dom';
@@ -43,6 +42,12 @@ import CustomRouteManagement from '@/pages/admin/CustomRouteManagement'; // 导�
 import ConfigLayout from '@/pages/config/ConfigLayout';
 import ConfigIndexPage from '@/pages/config/ConfigIndexPage';
 import ThirdPartyAuthPage from '@/pages/config/ThirdPartyAuthPage';
+import UserManagementPage from '@/pages/config/UserManagementPage';
+import ApiSettingsPage from '@/pages/config/ApiSettingsPage';
+import SecuritySettingsPage from '@/pages/config/SecuritySettingsPage';
+import SystemSettingsPage from '@/pages/config/SystemSettingsPage';
+import NotificationSettingsPage from '@/pages/config/NotificationSettingsPage';
+import StorageManagementPage from '@/pages/config/StorageManagementPage';
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -54,8 +59,9 @@ const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
 
 // 路由类型定义
 export interface RouteConfig {
-    path: string;
+    path?: string;
     key: string;
+    index?: boolean;
     label?: string;
     icon?: React.ReactNode;
     element?: React.ReactNode;
@@ -201,60 +207,59 @@ const routes: RouteConfig[] = [
         element: <ConfigLayout />,
         children: [
             {
-                path: '/config',
+                index: true,
                 key: 'config-index',
                 hideInMenu: true,
                 element: <ConfigIndexPage />
             },
             {
-                path: '/config/third-party-auth',
+                path: 'third-party-auth',
                 key: 'third-party-auth',
                 label: '第三方认证',
                 icon: <SafetyCertificateOutlined />,
                 element: <ThirdPartyAuthPage />
             },
             {
-                path: '/config/users',
+                path: 'users',
                 key: 'user-management',
                 label: '用户管理',
                 icon: <TeamOutlined />,
-                element: <UnderDevelopmentPage pageName="用户管理" />
+                element: <UserManagementPage />
             },
             {
-                path: '/config/api-settings',
+                path: 'api-settings',
                 key: 'api-settings',
                 label: 'API设置',
                 icon: <ApiOutlined />,
-                element: <UnderDevelopmentPage pageName="API设置" />
+                element: <ApiSettingsPage />
             },
             {
-                path: '/config/security',
+                path: 'security',
                 key: 'security-settings',
                 label: '安全设置',
                 icon: <LockOutlined />,
-                element: <UnderDevelopmentPage pageName="安全设置" />
+                element: <SecuritySettingsPage />
             },
             {
-                path: '/config/system',
+                path: 'system',
                 key: 'system-settings',
                 label: '系统设置',
                 icon: <SettingOutlined />,
-                element: <UnderDevelopmentPage pageName="系统设置" />
+                element: <SystemSettingsPage />
             },
             {
-                path: '/config/notification',
+                path: 'notification',
                 key: 'notification-settings',
                 label: '通知设置',
                 icon: <BellOutlined />,
-                element: <UnderDevelopmentPage pageName="通知设置" />
+                element: <NotificationSettingsPage />
             },
-
             {
-                path: '/config/storage',
+                path: 'storage',
                 key: 'storage-management',
                 label: '存储管理',
                 icon: <DatabaseOutlined />,
-                element: <UnderDevelopmentPage pageName="存储管理" />
+                element: <StorageManagementPage />
             }
         ]
     },
@@ -347,6 +352,12 @@ export const getMenuItems = (userPermissions: Permission[] = [], userRole?: User
             label: route.label
         };
 
+        // 特殊处理 '/config' 路由，使其在侧边栏中只显示为一个菜单项，没有子菜单
+        // 通过外部导航进入后，内部导航再提供子菜单项
+        if (route.path === '/config') {
+            return menuItem;
+        }
+
         if (route.children && route.children.length > 0) {
             const childItems = route.children
                 .map(convertToMenuItem)
@@ -355,8 +366,10 @@ export const getMenuItems = (userPermissions: Permission[] = [], userRole?: User
             if (childItems.length) {
                 menuItem.children = childItems;
             } else {
-                // 如果没有可见的子菜单，则不显示此菜单项
-                return null;
+                // 如果没有可见的子菜单，则不显示此菜单项 (除非父菜单本身没有权限要求)
+                if (route.permission || route.role) {
+                    return null;
+                }
             }
         }
 
@@ -381,4 +394,6 @@ export const getNoLayoutRoutes = () => {
     return routes.filter(route => route.noLayout);
 };
 
+// 重新导出所有函数，确保它们可以被正确导入
+export { routes };
 export default routes; 

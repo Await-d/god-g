@@ -1,17 +1,35 @@
 import React, { useEffect } from 'react';
 import { Row, Col, Card, Alert, Breadcrumb, Typography, Space } from 'antd';
 import { HomeOutlined, SettingOutlined } from '@ant-design/icons';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import ConfigNavigation from '../../components/config/ConfigNavigation';
 import { useAuth } from '../../contexts/AuthContext';
 import { UserRole } from '../../types/auth';
+import type { BreadcrumbItemType } from 'antd/es/breadcrumb/Breadcrumb';
 
 const { Title } = Typography;
+
+// 根据路径获取页面标题
+const getPageTitle = (pathname: string): string => {
+    if (pathname === '/config') return '系统配置面板';
+    if (pathname.includes('third-party-auth')) return '第三方认证配置';
+    if (pathname.includes('users')) return '用户管理配置';
+    if (pathname.includes('api-settings')) return 'API设置配置';
+    if (pathname.includes('security')) return '安全设置配置';
+    if (pathname.includes('system')) return '系统设置配置';
+    if (pathname.includes('notification')) return '通知设置配置';
+    if (pathname.includes('storage')) return '存储管理配置';
+    return '系统配置';
+};
 
 const ConfigLayout: React.FC = () => {
     const { user, hasRole } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
     const isAdmin = hasRole(UserRole.ADMIN);
+
+    // 获取当前页面标题
+    const pageTitle = getPageTitle(location.pathname);
 
     // 权限控制：只有管理员可以访问配置页面
     useEffect(() => {
@@ -31,20 +49,30 @@ const ConfigLayout: React.FC = () => {
         return null; // 等待重定向，不渲染内容
     }
 
+    // 构建面包屑导航项
+    const breadcrumbItems: BreadcrumbItemType[] = [
+        {
+            title: <Link to="/"><HomeOutlined /> 首页</Link>
+        },
+        {
+            title: <Link to="/config"><SettingOutlined /> 系统设置</Link>
+        }
+    ];
+
+    // 如果不是配置首页，添加当前页面标题
+    if (location.pathname !== '/config') {
+        breadcrumbItems.push({
+            title: pageTitle
+        });
+    }
+
     return (
         <div className="config-layout" style={{ animation: 'fadeIn 0.3s ease-in-out' }}>
-            <Card bordered={false} style={{ marginBottom: 16 }}>
-                <Breadcrumb>
-                    <Breadcrumb.Item>
-                        <Link to="/"><HomeOutlined /> 首页</Link>
-                    </Breadcrumb.Item>
-                    <Breadcrumb.Item>
-                        <Link to="/config"><SettingOutlined /> 系统设置</Link>
-                    </Breadcrumb.Item>
-                </Breadcrumb>
+            <Card variant="borderless" style={{ marginBottom: 16 }}>
+                <Breadcrumb items={breadcrumbItems} />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-                    <Title level={3}>系统配置面板</Title>
+                    <Title level={3}>{pageTitle}</Title>
                 </div>
 
                 <Alert
@@ -61,7 +89,7 @@ const ConfigLayout: React.FC = () => {
                     <ConfigNavigation />
                 </Col>
                 <Col xs={24} sm={24} md={18} lg={19} xl={20}>
-                    <Card className="config-content">
+                    <Card className="config-content" variant="borderless">
                         <Outlet />
                     </Card>
                 </Col>

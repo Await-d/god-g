@@ -9,7 +9,7 @@ import {
     LogoutOutlined,
     BellOutlined
 } from '@ant-design/icons';
-import { getMenuItems } from '@/router/routes';
+import { getMenuItems } from '@/router';
 import { useAuth } from '@/contexts/AuthContext';
 import './AppLayout.css';
 
@@ -112,9 +112,13 @@ const AppLayout: React.FC = () => {
                 <Menu
                     theme="dark"
                     mode="inline"
-                    defaultSelectedKeys={[location.pathname]}
+                    defaultSelectedKeys={[location.pathname.startsWith('/config') ? '/config' : location.pathname]}
+                    selectedKeys={[location.pathname.startsWith('/config') ? '/config' : location.pathname]}
                     items={items}
-                    onClick={({ key }) => navigate(key)}
+                    onClick={({ key }) => {
+                        // 为了确保导航正常工作，这里直接导航到指定路径
+                        navigate(key);
+                    }}
                 />
             </Sider>
             <Layout>

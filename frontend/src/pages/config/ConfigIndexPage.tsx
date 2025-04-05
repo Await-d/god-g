@@ -5,7 +5,6 @@ import {
     LockOutlined,
     TeamOutlined,
     SettingOutlined,
-    GlobalOutlined,
     SafetyCertificateOutlined,
     DatabaseOutlined,
     BellOutlined
@@ -31,7 +30,7 @@ const configModules: ConfigModule[] = [
         title: '第三方认证',
         description: '配置OAuth第三方登录认证，如GitHub、微信等',
         icon: <SafetyCertificateOutlined style={{ fontSize: 24 }} />,
-        path: '/config/third-party-auth',
+        path: 'third-party-auth',
         adminOnly: true
     },
     {
@@ -39,7 +38,7 @@ const configModules: ConfigModule[] = [
         title: '用户管理',
         description: '管理系统用户账号、角色和权限',
         icon: <TeamOutlined style={{ fontSize: 24 }} />,
-        path: '/config/users',
+        path: 'users',
         adminOnly: true
     },
     {
@@ -47,7 +46,7 @@ const configModules: ConfigModule[] = [
         title: 'API设置',
         description: '全局API配置、限流策略和安全设置',
         icon: <ApiOutlined style={{ fontSize: 24 }} />,
-        path: '/config/api-settings',
+        path: 'api-settings',
         adminOnly: true
     },
     {
@@ -55,7 +54,7 @@ const configModules: ConfigModule[] = [
         title: '安全设置',
         description: '系统安全策略和访问控制设置',
         icon: <LockOutlined style={{ fontSize: 24 }} />,
-        path: '/config/security',
+        path: 'security',
         adminOnly: true
     },
     {
@@ -63,7 +62,7 @@ const configModules: ConfigModule[] = [
         title: '系统设置',
         description: '基础系统参数和运行环境配置',
         icon: <SettingOutlined style={{ fontSize: 24 }} />,
-        path: '/config/system',
+        path: 'system',
         adminOnly: true
     },
     {
@@ -71,15 +70,7 @@ const configModules: ConfigModule[] = [
         title: '通知设置',
         description: '系统通知和提醒方式配置',
         icon: <BellOutlined style={{ fontSize: 24 }} />,
-        path: '/config/notification',
-        adminOnly: false
-    },
-    {
-        key: 'locale',
-        title: '国际化',
-        description: '语言、时区和地区设置',
-        icon: <GlobalOutlined style={{ fontSize: 24 }} />,
-        path: '/config/locale',
+        path: 'notification',
         adminOnly: false
     },
     {
@@ -87,7 +78,7 @@ const configModules: ConfigModule[] = [
         title: '存储管理',
         description: '文件存储和媒体资源管理设置',
         icon: <DatabaseOutlined style={{ fontSize: 24 }} />,
-        path: '/config/storage',
+        path: 'storage',
         adminOnly: true
     }
 ];
