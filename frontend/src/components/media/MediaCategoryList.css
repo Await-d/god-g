@@ -1,0 +1,102 @@
+.media-category-list {
+    margin-bottom: 24px;
+}
+
+.category-tree {
+    padding: 12px;
+}
+
+/* 强制 Tree 节点内容 wrapper 使用 Flex 并垂直居中 */
+.category-tree .ant-tree-treenode {
+    display: flex;
+    align-items: center; /* 垂直对齐 switcher 和 content */
+    padding: 2px 0 !important; /* 重置默认内边距 */
+}
+
+.category-tree .ant-tree-node-content-wrapper {
+    display: flex;       /* 让 wrapper 内部也用 flex */
+    align-items: center; /* 垂直居中 wrapper 内的 title */
+    flex-grow: 1;      /* 让 wrapper 占据剩余空间 */
+    padding: 0 4px;    /* 调整内边距 */
+    overflow: hidden;    /* 防止内容溢出 */
+    height: auto;      /* 允许高度自适应 */
+    line-height: initial; /* 重置行高 */
+}
+
+/* 确保自定义节点内容填满 wrapper 并垂直居中 */
+.category-tree-node {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    /* padding: 4px 0; /* 从这里移除 padding，交给 wrapper 控制 */
+}
+
+/* 节点名称和标签部分 */
+.category-tree-node .node-name-section {
+    display: flex;
+    align-items: center;
+    flex-grow: 1; /* 占据主要空间 */
+    overflow: hidden; /* 防止长名称溢出 */
+    margin-right: 8px; /* 与右侧按钮保持距离 */
+}
+
+.category-tree-node .node-name-section > span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis; /* 处理长名称 */
+}
+
+.category-tree-node-actions {
+    visibility: hidden;
+    margin-left: auto; /* 推到最右边 */
+    flex-shrink: 0; /* 防止被压缩 */
+    display: flex;    /* 让内部按钮也用 flex */
+    align-items: center;
+}
+
+.ant-tree-node-content-wrapper:hover .category-tree-node-actions {
+    visibility: visible;
+}
+
+.ant-tree-treenode-leaf-last {
+    margin-bottom: 4px;
+}
+
+/* 给不同层级添加缩进 */
+.ant-tree-indent-unit {
+    width: 20px !important;
+}
+
+/* 确保 switcher (展开/折叠图标) 垂直居中 */
+.ant-tree-switcher {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: auto !important; /* 移除可能固定的高度 */
+    align-self: center; /* 让 switcher 在 flex item 中居中 */
+}
+
+/* 让按钮紧凑一些 */
+.category-tree-node-actions .ant-btn {
+    height: 22px;
+    width: 22px;
+    min-width: 22px;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 让开关更小 */
+.category-tree-node-actions .ant-switch-small {
+    min-width: 28px;
+    height: 16px;
+    line-height: 16px;
+}
+
+/* 移除默认 focus 边框，如果需要的话 */
+/* .ant-tree .ant-tree-node-content-wrapper:focus,
+.ant-tree .ant-tree-node-content-wrapper.ant-tree-node-selected {
+    background-color: transparent !important;
+} */ 

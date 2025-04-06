@@ -2,9 +2,11 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using GodApi.Domain.Services.Storage;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using IHostingEnvironment = Microsoft.Extensions.Hosting.IHostEnvironment;
 
 namespace GodApi.Infrastructure.Storage;
 
@@ -13,7 +15,7 @@ namespace GodApi.Infrastructure.Storage;
 /// </summary>
 public class LocalFileStorageService : IFileStorageService
 {
-    private readonly IHostEnvironment _environment;
+    private readonly IHostingEnvironment _environment;
     private readonly FileStorageOptions _options;
     private readonly ILogger<LocalFileStorageService> _logger;
 
@@ -24,7 +26,7 @@ public class LocalFileStorageService : IFileStorageService
     /// <param name="options">文件存储配置选项</param>
     /// <param name="logger">日志记录器</param>
     public LocalFileStorageService(
-        IHostEnvironment environment,
+        IHostingEnvironment environment,
         IOptions<FileStorageOptions> options,
         ILogger<LocalFileStorageService> logger)
     {
@@ -179,5 +181,143 @@ public class LocalFileStorageService : IFileStorageService
         // 本地实现简单返回URL，不支持过期
         string url = $"{_options.BaseUrl}/{fileId}".Replace("//", "/");
         return Task.FromResult(url);
+    }
+    
+    /// <summary>
+    /// 保存文件分片
+    /// </summary>
+    /// <param name="fileName">文件名</param>
+    /// <param name="content">分片内容</param>
+    /// <param name="contentType">内容类型</param>
+    /// <param name="chunkIndex">分片索引</param>
+    /// <param name="totalChunks">总分片数</param>
+    /// <param name="tempId">临时文件ID</param>
+    /// <returns>临时分片路径</returns>
+    public async Task<string> SaveChunkAsync(string fileName, Stream content, string contentType, int chunkIndex, int totalChunks, string tempId)
+    {
+        try
+        {
+            // 创建临时目录路径 - 使用wwwroot目录
+            string tempPath = Path.Combine("upload_temp", tempId);
+            string absoluteTempPath = Path.Combine(_environment.ContentRootPath, tempPath);
+            
+            // 确保目录存在
+            if (!Directory.Exists(absoluteTempPath))
+            {
+                Directory.CreateDirectory(absoluteTempPath);
+            }
+            
+            // 构建分片文件名
+            string chunkFileName = $"chunk_{chunkIndex:D5}.part";
+            string chunkFilePath = Path.Combine(absoluteTempPath, chunkFileName);
+            
+            // 保存分片文件
+            using (var fileStream = new FileStream(chunkFilePath, FileMode.Create))
+            {
+                content.Position = 0;
+                await content.CopyToAsync(fileStream);
+            }
+            
+            // 返回临时路径 - 基于wwwroot的相对路径
+            return Path.Combine(tempPath, chunkFileName).Replace("\\", "/");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "保存文件分片时发生错误: {FileName}, {ChunkIndex}/{TotalChunks}", fileName, chunkIndex, totalChunks);
+            throw;
+        }
+    }
+    
+    /// <summary>
+    /// 合并分片
+    /// </summary>
+    /// <param name="fileName">文件名</param>
+    /// <param name="contentType">内容类型</param>
+    /// <param name="totalChunks">总分片数</param>
+    /// <param name="tempId">临时文件ID</param>
+    /// <returns>合并后的文件路径</returns>
+    public async Task<string> MergeChunksAsync(string fileName, string contentType, int totalChunks, string tempId)
+    {
+        // 临时目录路径 - 使用wwwroot目录
+        string tempPath = Path.Combine("upload_temp", tempId);
+        string absoluteTempPath = Path.Combine(_environment.ContentRootPath, tempPath);
+            
+        try
+        {
+            // 验证临时目录是否存在
+            if (!Directory.Exists(absoluteTempPath))
+            {
+                throw new DirectoryNotFoundException($"临时目录不存在: {tempPath}");
+            }
+            
+            // 验证所有分片是否存在
+            for (int i = 0; i < totalChunks; i++)
+            {
+                string chunkFileName = $"chunk_{i:D5}.part";
+                string chunkFilePath = Path.Combine(absoluteTempPath, chunkFileName);
+                
+                if (!File.Exists(chunkFilePath))
+                {
+                    throw new FileNotFoundException($"分片文件不存在: {chunkFileName}");
+                }
+            }
+            
+            // 创建最终文件的存储路径
+            string fileId = Guid.NewGuid().ToString();
+            string extension = Path.GetExtension(fileName);
+            string relativePath = DateTime.UtcNow.ToString("yyyy/MM/dd");
+            string directoryPath = Path.Combine(_options.LocalRootPath, relativePath);
+            
+            // 构建绝对路径
+            string absoluteDirectoryPath = _options.UseRelativePath
+                ? Path.Combine(_environment.ContentRootPath, directoryPath)
+                : directoryPath;
+            
+            // 确保目录存在
+            if (!Directory.Exists(absoluteDirectoryPath))
+            {
+                Directory.CreateDirectory(absoluteDirectoryPath);
+            }
+            
+            // 构建最终文件名
+            string newFileName = $"{fileId}{extension}";
+            string filePath = Path.Combine(absoluteDirectoryPath, newFileName);
+            
+            // 合并文件
+            using (var outputStream = new FileStream(filePath, FileMode.Create))
+            {
+                for (int i = 0; i < totalChunks; i++)
+                {
+                    string chunkFileName = $"chunk_{i:D5}.part";
+                    string chunkFilePath = Path.Combine(absoluteTempPath, chunkFileName);
+                    
+                    using (var inputStream = new FileStream(chunkFilePath, FileMode.Open))
+                    {
+                        await inputStream.CopyToAsync(outputStream);
+                    }
+                }
+            }
+            
+            // 返回文件的存储路径
+            string storagePath = Path.Combine(relativePath, newFileName).Replace("\\", "/");
+            
+            // 清理临时文件
+            try
+            {
+                Directory.Delete(absoluteTempPath, true);
+            }
+            catch (Exception ex)
+            {
+                // 记录但不抛出异常
+                _logger.LogWarning(ex, "清理临时文件时发生错误: {TempPath}", absoluteTempPath);
+            }
+            
+            return storagePath;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "合并文件分片时发生错误: {FileName}, {TotalChunks}, {TempId}", fileName, totalChunks, tempId);
+            throw;
+        }
     }
 } 

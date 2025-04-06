@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     Table,
     Button,
@@ -11,7 +11,11 @@ import {
     Select,
     Switch,
     Card,
-    Progress
+    Progress,
+    Radio,
+    Row,
+    Col,
+    Tooltip
 } from 'antd';
 import {
     SearchOutlined,
@@ -23,7 +27,10 @@ import {
     FileOutlined,
     FilePdfOutlined,
     FileZipOutlined,
-    FileUnknownOutlined
+    FileUnknownOutlined,
+    AppstoreOutlined,
+    BarsOutlined,
+    ReloadOutlined
 } from '@ant-design/icons';
 import {
     getMediaFiles,
@@ -31,92 +38,136 @@ import {
     deleteMediaFile,
     updateMediaFile,
     MediaFile,
-    MediaFileQueryParams
+    MediaFileQueryParams,
+    StorageUsageInfo
 } from '@/services/mediaService';
 import UploadMediaModal from './UploadMediaModal';
 import EditMediaModal from './EditMediaModal';
 import { formatDate, formatFileSize } from '@/utils/formatter';
 
 const { Option } = Select;
+const { Search } = Input;
+
+// 文件类型图标映射
+const fileTypeIcons: { [key: string]: React.ReactNode } = {
+    'image/jpeg': <FileImageOutlined />,
+    'image/png': <FileImageOutlined />,
+    'image/gif': <FileImageOutlined />,
+    'image/webp': <FileImageOutlined />,
+    'application/pdf': <FilePdfOutlined />,
+    'application/zip': <FileZipOutlined />,
+    'application/x-zip-compressed': <FileZipOutlined />,
+    // ...可以添加更多类型
+};
+
+/**
+ * 获取文件对应的图标
+ */
+const getFileIcon = (fileType: string) => {
+    for (const key in fileTypeIcons) {
+        if (fileType.startsWith(key)) {
+            return fileTypeIcons[key];
+        }
+    }
+    return <FileOutlined />; // 默认图标
+};
 
 /**
  * 媒体文件列表组件
  */
 const MediaFileList: React.FC = () => {
-    // 状态
-    const [files, setFiles] = useState<MediaFile[]>([]);
+    const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
-    const [total, setTotal] = useState<number>(0);
+    const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
+    const [filters, setFilters] = useState<Partial<MediaFileQueryParams>>({ fileType: '', keyword: '', onlyActive: undefined });
+    const [storageUsage, setStorageUsage] = useState<StorageUsageInfo | null>(null);
+    const [loadingStorage, setLoadingStorage] = useState<boolean>(false);
     const [uploadVisible, setUploadVisible] = useState<boolean>(false);
     const [editVisible, setEditVisible] = useState<boolean>(false);
     const [currentFile, setCurrentFile] = useState<MediaFile | null>(null);
-    const [storageUsage, setStorageUsage] = useState<{ used: number, total: number }>({ used: 0, total: 1 });
+    const [displayMode, setDisplayMode] = useState<'list' | 'card'>('list'); // 添加显示模式状态，默认为列表
 
-    // 查询参数
-    const [queryParams, setQueryParams] = useState<MediaFileQueryParams>({
-        pageIndex: 1,
-        pageSize: 10,
-        onlyActive: undefined,
-        fileType: undefined,
-        keyword: undefined
-    });
-
-    // 加载数据
-    const loadData = async () => {
+    // 获取媒体文件列表
+    const fetchMediaFiles = useCallback(async (page = pagination.current, size = pagination.pageSize) => {
         setLoading(true);
         try {
-            const result = await getMediaFiles(queryParams);
-            if (result) {
-                setFiles(result.items);
-                setTotal(result.total);
-            }
+            const params: MediaFileQueryParams = {
+                pageIndex: page,
+                pageSize: size,
+                ...filters,
+            };
+            // 移除空字符串的过滤条件
+            if (params.fileType === '') delete params.fileType;
+            if (params.keyword === '') delete params.keyword;
 
-            // 加载存储使用情况
-            const usage = await getStorageUsage();
-            if (usage) {
-                setStorageUsage(usage);
+            const result = await getMediaFiles(params);
+            if (result) {
+                setMediaFiles(result.items || []);
+                setPagination({
+                    current: result.page,
+                    pageSize: result.pageSize,
+                    total: result.total,
+                });
+            } else {
+                setMediaFiles([]);
+                setPagination({ current: 1, pageSize: 10, total: 0 });
+                message.error('获取媒体文件列表失败');
             }
         } catch (error) {
-            console.error('加载媒体文件失败', error);
-            message.error('加载媒体文件失败');
+            console.error('获取媒体文件列表失败', error);
+            message.error('获取媒体文件列表失败');
         } finally {
             setLoading(false);
         }
-    };
+    }, [filters, pagination.current, pagination.pageSize]);
 
-    // 首次加载
-    useEffect(() => {
-        loadData();
+    // 获取存储使用情况
+    const fetchStorageUsage = useCallback(async () => {
+        setLoadingStorage(true);
+        try {
+            const result = await getStorageUsage();
+            if (result) {
+                setStorageUsage(result);
+            } else {
+                message.error('获取存储空间信息失败');
+            }
+        } catch (error) {
+            console.error('获取存储空间信息失败', error);
+            message.error('获取存储空间信息失败');
+        } finally {
+            setLoadingStorage(false);
+        }
     }, []);
 
-    // 参数变化时重新加载
+    // 初始化加载
     useEffect(() => {
-        loadData();
-    }, [queryParams]);
-
-    // 处理搜索
-    const handleSearch = (value: string) => {
-        setQueryParams({ ...queryParams, keyword: value, pageIndex: 1 });
-    };
-
-    // 处理文件类型筛选
-    const handleFileTypeChange = (value: string) => {
-        setQueryParams({ ...queryParams, fileType: value, pageIndex: 1 });
-    };
-
-    // 处理状态筛选
-    const handleStatusChange = (value: boolean | undefined) => {
-        setQueryParams({ ...queryParams, onlyActive: value, pageIndex: 1 });
-    };
+        fetchMediaFiles();
+        fetchStorageUsage();
+    }, [fetchMediaFiles, fetchStorageUsage]);
 
     // 处理分页变化
-    const handlePageChange = (page: number, pageSize?: number) => {
-        setQueryParams({
-            ...queryParams,
-            pageIndex: page,
-            pageSize: pageSize || queryParams.pageSize
-        });
+    const handleTableChange = (page: number, pageSize?: number) => {
+        fetchMediaFiles(page, pageSize || pagination.pageSize);
     };
+
+    // 处理筛选变化
+    const handleFilterChange = (changedFilters: Partial<MediaFileQueryParams>) => {
+        setFilters(prev => ({ ...prev, ...changedFilters, pageIndex: 1 })); // 重置页码到第一页
+        // 注意：实际的获取数据将在useEffect中因为filters变化而触发
+    };
+
+    // 搜索处理
+    const handleSearch = (value: string) => {
+        handleFilterChange({ keyword: value });
+        fetchMediaFiles(1); // 立即触发搜索
+    };
+
+    // 刷新数据
+    const handleRefresh = () => {
+        fetchMediaFiles();
+        fetchStorageUsage();
+        message.success('数据已刷新');
+    }
 
     // 处理删除
     const handleDelete = async (id: string) => {
@@ -124,27 +175,14 @@ const MediaFileList: React.FC = () => {
             const success = await deleteMediaFile(id);
             if (success) {
                 message.success('删除成功');
-                loadData();
+                fetchMediaFiles(); // 重新加载列表
+                fetchStorageUsage(); // 更新存储空间
             } else {
                 message.error('删除失败');
             }
         } catch (error) {
-            console.error('删除文件失败', error);
-            message.error('删除文件失败');
-        }
-    };
-
-    // 处理状态切换
-    const handleStatusToggle = async (file: MediaFile, active: boolean) => {
-        try {
-            const result = await updateMediaFile(file.id, { isActive: active });
-            if (result) {
-                message.success(`文件已${active ? '激活' : '停用'}`);
-                loadData();
-            }
-        } catch (error) {
-            console.error('更新文件状态失败', error);
-            message.error('更新文件状态失败');
+            console.error('删除失败', error);
+            message.error('删除失败');
         }
     };
 
@@ -154,193 +192,261 @@ const MediaFileList: React.FC = () => {
         setEditVisible(true);
     };
 
-    // 上传完成回调
-    const handleUploadSuccess = () => {
-        setUploadVisible(false);
-        loadData();
-        message.success('上传成功');
-    };
-
-    // 编辑完成回调
+    // 编辑成功回调
     const handleEditSuccess = () => {
         setEditVisible(false);
-        loadData();
-        message.success('更新成功');
+        setCurrentFile(null);
+        fetchMediaFiles(); // 重新加载列表以更新信息
     };
 
-    // 获取文件图标
-    const getFileIcon = (fileType: string) => {
-        if (fileType.startsWith('image/')) {
-            return <FileImageOutlined />;
-        } else if (fileType.startsWith('application/pdf')) {
-            return <FilePdfOutlined />;
-        } else if (fileType.includes('zip') || fileType.includes('compressed')) {
-            return <FileZipOutlined />;
-        } else {
-            return <FileUnknownOutlined />;
+    // 上传成功回调
+    const handleUploadSuccess = () => {
+        setUploadVisible(false);
+        fetchMediaFiles(); // 重新加载列表
+        fetchStorageUsage(); // 更新存储空间
+    };
+
+    // 切换文件状态
+    const handleToggleActive = async (file: MediaFile) => {
+        try {
+            const updatedFile = await updateMediaFile(file.id, { isActive: !file.isActive });
+            if (updatedFile) {
+                message.success(`文件 "${updatedFile.fileName}" 状态已${updatedFile.isActive ? '启用' : '禁用'}`);
+                // 更新列表中的数据，避免重新请求
+                setMediaFiles(prevFiles => prevFiles.map(f => f.id === updatedFile.id ? updatedFile : f));
+            } else {
+                message.error('更新文件状态失败');
+            }
+        } catch (error) {
+            console.error('更新文件状态失败', error);
+            message.error('更新文件状态失败');
         }
     };
 
-    // 表格列定义
+    // 列表视图的列定义
     const columns = [
+        {
+            title: '预览',
+            dataIndex: 'url',
+            key: 'preview',
+            width: 80,
+            align: 'center' as const,
+            render: (url: string, record: MediaFile) => (
+                <Button
+                    icon={getFileIcon(record.fileType)}
+                    type="text"
+                    onClick={() => window.open(url, '_blank')} // 暂时用新标签页打开
+                />
+            ),
+        },
         {
             title: '文件名',
             dataIndex: 'fileName',
             key: 'fileName',
-            render: (text: string, record: MediaFile) => (
-                <Space>
-                    {getFileIcon(record.fileType)}
-                    <a href={record.url} target="_blank" rel="noopener noreferrer">
-                        {text}
-                    </a>
-                </Space>
-            ),
+            sorter: (a: MediaFile, b: MediaFile) => a.fileName.localeCompare(b.fileName),
+            render: (text: string) => <Tooltip title={text}><span>{text}</span></Tooltip>,
         },
         {
-            title: '文件类型',
+            title: '类型',
             dataIndex: 'fileType',
             key: 'fileType',
-            width: 120,
+            width: 150,
+            filters: [
+                { text: '图片', value: 'image' },
+                { text: '视频', value: 'video' },
+                { text: '音频', value: 'audio' },
+                { text: 'PDF', value: 'application/pdf' },
+                { text: '压缩包', value: 'application/zip' },
+            ],
+            onFilter: (value: string | number | boolean, record: MediaFile) => record.fileType.startsWith(value as string),
+            render: (type: string) => <Tag>{type}</Tag>,
         },
         {
             title: '大小',
             dataIndex: 'sizeInMB',
             key: 'sizeInMB',
             width: 100,
-            render: (size: number) => `${size} MB`,
+            sorter: (a: MediaFile, b: MediaFile) => a.sizeInMB - b.sizeInMB,
+            render: (sizeInMB: number) => formatFileSize(sizeInMB * 1024 * 1024),
+        },
+        {
+            title: '上传时间',
+            dataIndex: 'createdAt',
+            key: 'createdAt',
+            width: 180,
+            sorter: (a: MediaFile, b: MediaFile) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+            render: (date: string) => formatDate(date),
         },
         {
             title: '状态',
             dataIndex: 'isActive',
             key: 'isActive',
-            width: 100,
-            render: (active: boolean) => (
-                <Tag color={active ? 'green' : 'red'}>
-                    {active ? '可用' : '停用'}
-                </Tag>
+            width: 80,
+            filters: [
+                { text: '启用', value: true },
+                { text: '禁用', value: false },
+            ],
+            onFilter: (value: string | number | boolean, record: MediaFile) => record.isActive === value,
+            render: (isActive: boolean, record: MediaFile) => (
+                <Switch checked={isActive} onChange={() => handleToggleActive(record)} size="small" />
             ),
-        },
-        {
-            title: '创建时间',
-            dataIndex: 'createdAt',
-            key: 'createdAt',
-            width: 160,
-            render: (date: string) => formatDate(date),
         },
         {
             title: '操作',
             key: 'action',
-            width: 200,
-            render: (_, record: MediaFile) => (
+            width: 150,
+            align: 'center' as const,
+            render: (_: any, record: MediaFile) => (
                 <Space size="small">
-                    <Button
-                        type="text"
-                        icon={<EyeOutlined />}
-                        onClick={() => window.open(record.url, '_blank')}
-                    />
-                    <Button
-                        type="text"
-                        icon={<EditOutlined />}
-                        onClick={() => handleEdit(record)}
-                    />
-                    <Switch
-                        size="small"
-                        checked={record.isActive}
-                        onChange={(checked) => handleStatusToggle(record, checked)}
-                    />
+                    <Tooltip title="编辑">
+                        <Button icon={<EditOutlined />} type="text" onClick={() => handleEdit(record)} />
+                    </Tooltip>
                     <Popconfirm
-                        title="确定要删除该文件吗？"
+                        title={`确定删除文件 "${record.fileName}" 吗？`}
                         onConfirm={() => handleDelete(record.id)}
-                        okText="删除"
+                        okText="确定"
                         cancelText="取消"
                     >
-                        <Button type="text" danger icon={<DeleteOutlined />} />
+                        <Tooltip title="删除">
+                            <Button icon={<DeleteOutlined />} type="text" danger />
+                        </Tooltip>
                     </Popconfirm>
+                    {/* 可以添加更多操作，如下载 */}
+                    <Tooltip title="下载">
+                        <Button icon={<UploadOutlined rotate={180} />} type="text" onClick={() => window.open(record.url + '?download=true', '_blank')} />
+                    </Tooltip>
                 </Space>
             ),
         },
     ];
 
+    // 卡片渲染逻辑（稍后替换为 MediaCard 组件）
+    const renderCards = () => (
+        <Row gutter={[16, 16]}>
+            {mediaFiles.map(file => (
+                <Col key={file.id} xs={24} sm={12} md={8} lg={6} xl={4}>
+                    <Card
+                        hoverable
+                        variant="outlined"
+                        // cover={<img alt={file.fileName} src={file.url} />} // 暂时注释，需要判断类型
+                        actions={[
+                            <Tooltip title="编辑"><EditOutlined key="edit" onClick={() => handleEdit(file)} /></Tooltip>,
+                            <Tooltip title="预览"><EyeOutlined key="preview" onClick={() => window.open(file.url, '_blank')} /></Tooltip>,
+                            <Popconfirm
+                                title={`确定删除文件 "${file.fileName}" 吗？`}
+                                onConfirm={() => handleDelete(file.id)}
+                            >
+                                <Tooltip title="删除"> <DeleteOutlined key="delete" /></Tooltip>
+                            </Popconfirm>,
+                        ]}
+                    >
+                        <Card.Meta
+                            avatar={getFileIcon(file.fileType)}
+                            title={<Tooltip title={file.fileName}>{file.fileName}</Tooltip>}
+                            description={
+                                <Space direction="vertical" size="small">
+                                    <span>{formatFileSize(file.sizeInMB * 1024 * 1024)}</span>
+                                    <span>{formatDate(file.createdAt)}</span>
+                                    <Switch checked={file.isActive} onChange={() => handleToggleActive(file)} size="small" />
+                                </Space>
+                            }
+                        />
+                    </Card>
+                </Col>
+            ))}
+        </Row>
+    );
+
     return (
-        <div className="media-file-list">
-            <Card
-                title="存储使用情况"
-                size="small"
-                style={{ marginBottom: 16 }}
-            >
+        <div style={{ padding: 24 }}>
+            {/* 存储空间信息 */}
+            {storageUsage && (
                 <Progress
-                    percent={Math.round((storageUsage.used / storageUsage.total) * 100)}
-                    status={storageUsage.used > storageUsage.total * 0.9 ? 'exception' : 'normal'}
+                    percent={storageUsage.usagePercentage}
+                    format={() => `${formatFileSize(storageUsage.usedMB * 1024 * 1024)} / ${formatFileSize(storageUsage.totalMB * 1024 * 1024)}`}
+                    style={{ marginBottom: 16 }}
+                    status={storageUsage.usagePercentage > 90 ? 'exception' : storageUsage.usagePercentage > 75 ? 'warning' : 'normal'}
                 />
-                <div style={{ marginTop: 8 }}>
-                    已使用: {storageUsage.used} MB / 总容量: {storageUsage.total} MB
-                </div>
+            )}
+
+            {/* 操作栏 */}
+            <Card variant="borderless" style={{ marginBottom: 16 }}>
+                <Row justify="space-between" align="middle" gutter={16}>
+                    <Col flex="auto">
+                        <Space wrap>
+                            <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadVisible(true)}>
+                                上传文件
+                            </Button>
+                            <Select
+                                value={filters.fileType}
+                                style={{ width: 120 }}
+                                onChange={(value) => handleFilterChange({ fileType: value })}
+                                allowClear
+                                placeholder="文件类型"
+                            >
+                                <Option value="">所有类型</Option>
+                                <Option value="image">图片</Option>
+                                <Option value="video">视频</Option>
+                                <Option value="audio">音频</Option>
+                                <Option value="application/pdf">PDF</Option>
+                                <Option value="application/zip">压缩包</Option>
+                                {/* 可以添加更多类型 */}
+                            </Select>
+                            <Search
+                                placeholder="搜索文件名或描述"
+                                value={filters.keyword}
+                                onChange={(e) => handleFilterChange({ keyword: e.target.value })}
+                                onSearch={handleSearch}
+                                style={{ width: 250 }}
+                                allowClear
+                            />
+                            <Button icon={<ReloadOutlined />} onClick={handleRefresh}>刷新</Button>
+                        </Space>
+                    </Col>
+                    <Col>
+                        <Radio.Group
+                            onChange={(e) => setDisplayMode(e.target.value)}
+                            value={displayMode}
+                            optionType="button"
+                            buttonStyle="solid"
+                        >
+                            <Radio.Button value="list"><BarsOutlined /></Radio.Button>
+                            <Radio.Button value="card"><AppstoreOutlined /></Radio.Button>
+                        </Radio.Group>
+                    </Col>
+                </Row>
             </Card>
 
-            <Card>
-                <div style={{ marginBottom: 16 }}>
-                    <Space>
-                        <Input.Search
-                            placeholder="搜索文件名或描述"
-                            onSearch={handleSearch}
-                            style={{ width: 250 }}
-                            allowClear
-                        />
-                        <Select
-                            placeholder="文件类型"
-                            style={{ width: 150 }}
-                            onChange={handleFileTypeChange}
-                            allowClear
-                        >
-                            <Option value="image/jpeg">JPEG图片</Option>
-                            <Option value="image/png">PNG图片</Option>
-                            <Option value="image/gif">GIF图片</Option>
-                            <Option value="application/pdf">PDF文档</Option>
-                            <Option value="video/mp4">MP4视频</Option>
-                            <Option value="audio/mpeg">MP3音频</Option>
-                        </Select>
-                        <Select
-                            placeholder="状态"
-                            style={{ width: 100 }}
-                            onChange={handleStatusChange}
-                            allowClear
-                        >
-                            <Option value="true">可用</Option>
-                            <Option value="false">停用</Option>
-                        </Select>
-                        <Button
-                            type="primary"
-                            icon={<UploadOutlined />}
-                            onClick={() => setUploadVisible(true)}
-                        >
-                            上传文件
-                        </Button>
-                    </Space>
-                </div>
-
+            {/* 根据显示模式渲染列表或卡片 */}
+            {displayMode === 'list' ? (
                 <Table
                     columns={columns}
-                    dataSource={files}
-                    rowKey="id"
+                    dataSource={mediaFiles}
                     loading={loading}
-                    pagination={false}
+                    rowKey="id"
+                    pagination={false} // 使用自定义分页
+                    scroll={{ x: 'max-content' }} // 保证表格横向滚动
                 />
+            ) : (
+                renderCards()
+            )}
 
-                <div style={{ marginTop: 16, textAlign: 'right' }}>
-                    <Pagination
-                        current={queryParams.pageIndex}
-                        pageSize={queryParams.pageSize}
-                        total={total}
-                        showSizeChanger
-                        showQuickJumper
-                        showTotal={(total) => `共 ${total} 条记录`}
-                        onChange={handlePageChange}
-                        onShowSizeChange={(current, size) => handlePageChange(1, size)}
-                    />
-                </div>
-            </Card>
+            {/* 自定义分页 */}
+            {pagination.total > 0 && (
+                <Pagination
+                    style={{ marginTop: 16, textAlign: 'right' }}
+                    current={pagination.current}
+                    pageSize={pagination.pageSize}
+                    total={pagination.total}
+                    showSizeChanger
+                    showQuickJumper
+                    pageSizeOptions={['10', '20', '50', '100']}
+                    onChange={handleTableChange}
+                    onShowSizeChange={handleTableChange}
+                />
+            )}
 
-            {/* 上传文件弹窗 */}
+            {/* 上传弹窗 */}
             {uploadVisible && (
                 <UploadMediaModal
                     visible={uploadVisible}
@@ -349,7 +455,7 @@ const MediaFileList: React.FC = () => {
                 />
             )}
 
-            {/* 编辑文件弹窗 */}
+            {/* 编辑弹窗 */}
             {editVisible && currentFile && (
                 <EditMediaModal
                     visible={editVisible}

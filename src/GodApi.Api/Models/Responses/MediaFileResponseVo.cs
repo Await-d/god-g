@@ -67,3 +67,29 @@ public class MediaFileResponseVo
     /// </summary>
     public DateTime UpdatedAt { get; set; }
 }
+
+/// <summary>
+/// 分片上传响应模型
+/// </summary>
+public class ChunkUploadResponseVo
+{
+    /// <summary>
+    /// 分片索引
+    /// </summary>
+    public int ChunkIndex { get; set; }
+    
+    /// <summary>
+    /// 文件名
+    /// </summary>
+    public string FileName { get; set; }
+    
+    /// <summary>
+    /// 临时ID
+    /// </summary>
+    public string TempId { get; set; }
+    
+    /// <summary>
+    /// 是否上传成功
+    /// </summary>
+    public bool Success { get; set; }
+}

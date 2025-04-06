@@ -4,7 +4,7 @@ public class MediaItem
 {
     public Guid Id { get; private set; }
     public string Name { get; private set; }
-    public string Description { get; private set; }
+    public string? Description { get; private set; }
     public MediaType Type { get; private set; }
     public string ContentPath { get; private set; }
     public string MimeType { get; private set; }

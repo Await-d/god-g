@@ -35,4 +35,26 @@ public interface IFileStorageService : IDomainService
     /// <param name="expiryTime">过期时间（分钟）</param>
     /// <returns>可访问的URL</returns>
     Task<string> GetFileUrlAsync(string fileId, int expiryTime = 60);
+    
+    /// <summary>
+    /// 保存文件分片
+    /// </summary>
+    /// <param name="fileName">文件名</param>
+    /// <param name="content">分片内容</param>
+    /// <param name="contentType">内容类型</param>
+    /// <param name="chunkIndex">分片索引</param>
+    /// <param name="totalChunks">总分片数</param>
+    /// <param name="tempId">临时文件ID</param>
+    /// <returns>临时分片路径</returns>
+    Task<string> SaveChunkAsync(string fileName, Stream content, string contentType, int chunkIndex, int totalChunks, string tempId);
+    
+    /// <summary>
+    /// 合并分片
+    /// </summary>
+    /// <param name="fileName">文件名</param>
+    /// <param name="contentType">内容类型</param>
+    /// <param name="totalChunks">总分片数</param>
+    /// <param name="tempId">临时文件ID</param>
+    /// <returns>合并后的文件路径</returns>
+    Task<string> MergeChunksAsync(string fileName, string contentType, int totalChunks, string tempId);
 } 

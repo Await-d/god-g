@@ -7,6 +7,9 @@ using GodApi.Api.Extensions;
 using GodApi.Api.BackgroundServices;
 using GodApi.Application;
 using GodApi.Infrastructure;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +20,25 @@ GodApi.Api.Extensions.ServiceCollectionExtensions.AddOpenApi(builder.Services);
 // 添加API控制器服务
 builder.Services.AddControllers();
 builder.Services.AddMemoryCache();  // 添加到Startup.cs或Program.cs中
+
+// 配置文件上传大小限制
+builder.Services.Configure<IISServerOptions>(options =>
+{
+    options.MaxRequestBodySize = 524288000; // 500MB
+});
+
+builder.Services.Configure<KestrelServerOptions>(options =>
+{
+    options.Limits.MaxRequestBodySize = 524288000; // 500MB 
+});
+
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.ValueLengthLimit = 524288000; // 500MB
+    options.MultipartBodyLengthLimit = 524288000; // 500MB
+    options.MultipartHeadersLengthLimit = 8192;
+});
+
 // 配置JWT认证
 builder.Services.Configure<GodApi.Application.Auth.JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddAuthentication(options =>

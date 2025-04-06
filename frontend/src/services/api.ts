@@ -89,7 +89,7 @@ const createApiInstance = async () => {
 // 初始化一个axios实例
 const api = axios.create({
     baseURL: '/api', // 默认值，稍后会更新
-    timeout: 10000,
+    timeout: 60000, // 默认60秒超时
 });
 
 // 启用全局调试
@@ -345,6 +345,14 @@ api.interceptors.response.use(handleResponseData, (error: AxiosError) => {
 
     return Promise.reject(enhancedError);
 });
+
+// 定义请求超时常量
+export const REQUEST_TIMEOUTS = {
+    DEFAULT: 60000, // 60秒
+    UPLOAD: 300000, // 5分钟
+    DOWNLOAD: 300000, // 5分钟
+    LONG_RUNNING: 600000 // 10分钟
+};
 
 /**
  * GET请求

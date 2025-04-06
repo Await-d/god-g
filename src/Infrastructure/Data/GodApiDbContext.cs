@@ -43,6 +43,26 @@ public class GodApiDbContext : DbContext
     public DbSet<AuthProvider> AuthProviders { get; set; }
 
     /// <summary>
+    /// 媒体文件
+    /// </summary>
+    public DbSet<MediaFile> MediaFiles { get; set; }
+
+    /// <summary>
+    /// 用户资源使用情况
+    /// </summary>
+    public DbSet<UserResourceUsage> UserResourceUsages { get; set; }
+
+    /// <summary>
+    /// 媒体分类
+    /// </summary>
+    public DbSet<MediaCategory> MediaCategorys { get; set; }
+
+    /// <summary>   
+    /// 媒体分类项
+    /// </summary>
+    public DbSet<MediaCategoryItem> MediaCategoryItems { get; set; }
+
+    /// <summary>
     /// 内容
     /// </summary>
     public DbSet<Content> Contents { get; set; }

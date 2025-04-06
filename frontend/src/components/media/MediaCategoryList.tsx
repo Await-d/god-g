@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
     Tree,
     Button,
@@ -10,7 +10,8 @@ import {
     Form,
     Popconfirm,
     Switch,
-    Tag
+    Tag,
+    TreeProps
 } from 'antd';
 import {
     PlusOutlined,
@@ -30,7 +31,13 @@ import {
     moveCategory,
     MediaCategory
 } from '@/services/mediaService';
-import { DataNode } from 'antd/lib/tree';
+import { DataNode, EventDataNode } from 'antd/lib/tree';
+import './MediaCategoryList.css'; // 确保有相应的CSS文件
+
+// 扩展 DataNode 类型以包含原始分类数据
+interface CategoryDataNode extends DataNode {
+    categoryData: MediaCategory;
+}
 
 /**
  * 媒体分类管理组件
@@ -39,7 +46,7 @@ const MediaCategoryList: React.FC = () => {
     // 状态
     const [categories, setCategories] = useState<MediaCategory[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
-    const [treeData, setTreeData] = useState<DataNode[]>([]);
+    const [treeData, setTreeData] = useState<CategoryDataNode[]>([]); // 使用扩展类型
     const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [modalVisible, setModalVisible] = useState<boolean>(false);
@@ -49,70 +56,62 @@ const MediaCategoryList: React.FC = () => {
     const [form] = Form.useForm();
 
     // 加载分类树
-    const loadCategories = async () => {
+    const loadCategories = useCallback(async () => {
         setLoading(true);
         try {
             const result = await getCategoryTree();
             if (result) {
                 setCategories(result);
+
                 // 转换为Tree组件需要的数据结构
                 const treeData = convertToTreeData(result);
                 setTreeData(treeData);
-                // 默认展开所有一级节点
-                const rootKeys = result
-                    .filter(item => !item.parentId)
-                    .map(item => item.id);
-                setExpandedKeys(rootKeys);
+
+                // 提取所有节点ID以便默认全部展开
+                const getAllKeys = (data: CategoryDataNode[]): string[] => {
+                    let keys: string[] = [];
+                    data.forEach(node => {
+                        keys.push(node.key as string);
+                        if (node.children) {
+                            keys = [...keys, ...getAllKeys(node.children as CategoryDataNode[])];
+                        }
+                    });
+                    return keys;
+                };
+
+                // 设置所有节点为展开状态
+                const allKeys = getAllKeys(treeData);
+                setExpandedKeys(allKeys);
             }
         } catch (error) {
-            console.error('加载分类失败', error);
             message.error('加载分类失败');
         } finally {
             setLoading(false);
         }
-    };
+    }, []); // 添加 useCallback
 
     // 初次加载
     useEffect(() => {
         loadCategories();
-    }, []);
+    }, [loadCategories]); // 依赖 loadCategories
 
     // 将分类数据转换为树形结构
-    const convertToTreeData = (categories: MediaCategory[]): DataNode[] => {
-        // 构建ID到节点的映射
-        const idToNodeMap = new Map<string, MediaCategory>();
-        categories.forEach(category => {
-            idToNodeMap.set(category.id, { ...category, children: [] });
-        });
+    const convertToTreeData = (categories: MediaCategory[]): CategoryDataNode[] => {
+        const convertNode = (node: MediaCategory): CategoryDataNode => {
 
-        // 构建树形结构
-        const treeData: MediaCategory[] = [];
-        categories.forEach(category => {
-            const currentNode = idToNodeMap.get(category.id);
-            if (currentNode) {
-                if (category.parentId) {
-                    const parentNode = idToNodeMap.get(category.parentId);
-                    if (parentNode && parentNode.children) {
-                        parentNode.children.push(currentNode);
-                    }
-                } else {
-                    treeData.push(currentNode);
-                }
-            }
-        });
-
-        // 转换为Tree组件需要的数据结构
-        const convertNode = (node: MediaCategory): DataNode => {
-            return {
+            const nodeData: CategoryDataNode = {
                 key: node.id,
                 title: (
                     <div className="category-tree-node">
-                        <span style={{ marginRight: 8 }}>
-                            {node.name}
-                        </span>
-                        {!node.isActive && (
-                            <Tag color="red" style={{ marginRight: 8 }}>已停用</Tag>
-                        )}
+                        <div className="node-name-section">
+                            <span>{node.name}</span>
+                            {node.mediaItemCount !== undefined && (
+                                <Tag color="blue" style={{ marginLeft: 8, flexShrink: 0 }}>{node.mediaItemCount}</Tag>
+                            )}
+                            {!node.isActive && (
+                                <Tag color="red" style={{ marginLeft: 8, flexShrink: 0 }}>已停用</Tag>
+                            )}
+                        </div>
                         <div className="category-tree-node-actions">
                             <Space size="small">
                                 <Button
@@ -170,16 +169,24 @@ const MediaCategoryList: React.FC = () => {
                     </div>
                 ),
                 isLeaf: !node.children || node.children.length === 0,
-                children: node.children?.map(child => convertNode(child)),
-                icon: ({ expanded }) => expanded ? <FolderOpenOutlined /> : <FolderOutlined />
+                icon: ({ expanded }) => expanded ? <FolderOpenOutlined /> : <FolderOutlined />,
+                categoryData: node, // 存储原始数据
             };
+
+            // 处理子节点
+            if (node.children && node.children.length > 0) {
+                nodeData.children = node.children.map(child => convertNode(child));
+            }
+
+            return nodeData;
         };
 
-        return treeData.map(node => convertNode(node));
+        // 转换根节点
+        return categories.map(category => convertNode(category));
     };
 
     // 处理选择分类
-    const handleSelectCategory = (selectedKeys: React.Key[]) => {
+    const handleSelectCategory = (selectedKeys: React.Key[], info: { node: EventDataNode<CategoryDataNode> }) => {
         setSelectedKey(selectedKeys[0] as string);
     };
 
@@ -224,7 +231,6 @@ const MediaCategoryList: React.FC = () => {
                 message.error('删除失败');
             }
         } catch (error) {
-            console.error('删除分类失败', error);
             message.error('删除分类失败，请确保该分类下没有媒体项或子分类');
         }
     };
@@ -243,7 +249,6 @@ const MediaCategoryList: React.FC = () => {
                 message.error(`${active ? '激活' : '停用'}失败`);
             }
         } catch (error) {
-            console.error('更新分类状态失败', error);
             message.error('更新分类状态失败');
         }
     };
@@ -269,7 +274,7 @@ const MediaCategoryList: React.FC = () => {
                     loadCategories();
                     // 如果是子分类，展开父节点
                     if (parentId) {
-                        setExpandedKeys([...expandedKeys, parentId]);
+                        setExpandedKeys(prevKeys => [...prevKeys, parentId]);
                     }
                 } else {
                     message.error('创建失败');
@@ -291,8 +296,49 @@ const MediaCategoryList: React.FC = () => {
                 }
             }
         } catch (error) {
-            console.error('操作失败', error);
             message.error('操作失败');
+        }
+    };
+
+    // 每次选择和展开节点时打印信息
+    const handleExpand = (expandedKeysValue: React.Key[]) => {
+        setExpandedKeys(expandedKeysValue);
+    };
+
+    // 处理拖拽放置
+    const onDrop: TreeProps['onDrop'] = async (info) => {
+        const dragNode = info.dragNode as EventDataNode<CategoryDataNode>; // 强制类型转换
+        const dropNode = info.node as EventDataNode<CategoryDataNode>;     // 强制类型转换
+        const dropKey = dropNode.key as string;
+        const dragKey = dragNode.key as string;
+        const dropPos = info.node.pos.split('-');
+        const dropPosition = info.dropPosition - Number(dropPos[dropPos.length - 1]); // 计算精确放置位置
+        // 暂时只处理移动到不同父节点的情况 (放置到内部)
+        if (dropPosition === 0) {
+            // 移动到目标节点内部，即修改父节点
+            const newParentId = dropKey;
+            if (dragNode.categoryData.parentId === newParentId) {
+                message.info('未改变父分类');
+                return;
+            }
+
+            try {
+                setLoading(true);
+                const result = await moveCategory(dragKey, { parentId: newParentId });
+                if (result) {
+                    message.success('分类移动成功');
+                    loadCategories(); // 重新加载数据以更新树
+                } else {
+                    message.error('分类移动失败');
+                }
+            } catch (error) {
+                message.error('移动分类失败');
+            } finally {
+                setLoading(false);
+            }
+        } else {
+            // 拖拽到节点前后 (排序) - 暂不支持
+            message.warning('暂不支持同级排序，仅支持移动到不同分类下。');
         }
     };
 
@@ -309,23 +355,54 @@ const MediaCategoryList: React.FC = () => {
                         添加根分类
                     </Button>
                 }
+                loading={loading} // 添加加载状态
             >
                 {/* 分类树 */}
                 <Tree
                     showIcon
-                    showLine
+                    showLine={{ showLeafIcon: false }}
                     treeData={treeData}
                     expandedKeys={expandedKeys}
-                    onExpand={setExpandedKeys}
+                    onExpand={handleExpand}
                     onSelect={handleSelectCategory}
-                    loading={loading}
+                    defaultExpandAll={false} // 初始不展开，由useEffect控制
+                    selectable={true}
+                    blockNode
+                    autoExpandParent={true}
+                    className="category-tree"
+                    fieldNames={{ key: 'key', title: 'title', children: 'children' }}
+                    draggable // 启用拖拽
+                    onDrop={onDrop} // 处理拖拽放置事件
                 />
 
                 {/* 空状态提示 */}
-                {categories.length === 0 && !loading && (
+                {!loading && categories.length === 0 && (
                     <div style={{ textAlign: 'center', padding: '20px 0' }}>
                         <ExclamationCircleOutlined style={{ fontSize: 24, marginBottom: 16 }} />
                         <p>暂无分类，请点击"添加根分类"创建</p>
+                    </div>
+                )}
+
+                {/* 调试信息 */}
+                {process.env.NODE_ENV === 'development' && (
+                    <div style={{ marginTop: 20, padding: 16, background: '#f5f5f5', borderRadius: 4 }}>
+                        <h4>API数据结构验证</h4>
+                        <div>
+                            <p>根分类数量: {categories.length}</p>
+                            <ul>
+                                {categories.map(category => (
+                                    <li key={category.id}>
+                                        {category.name}
+                                        {category.children && category.children.length > 0 && (
+                                            <span> - 子分类数量: {category.children.length}</span>
+                                        )}
+                                        {category.mediaItemCount !== undefined && (
+                                            <Tag color="geekblue" style={{ marginLeft: 5 }}>媒体项: {category.mediaItemCount}</Tag>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
                     </div>
                 )}
             </Card>
@@ -361,7 +438,7 @@ const MediaCategoryList: React.FC = () => {
                     <Form.Item
                         name="sortOrder"
                         label="排序序号"
-                        rules={[{ type: 'number', min: 0, message: '序号必须大于等于0' }]}
+                        rules={[{ type: 'number', min: 0, message: '序号必须大于等于0' }]} // 确保是数字
                     >
                         <Input type="number" placeholder="请输入排序序号，数字越小越靠前" />
                     </Form.Item>

@@ -136,19 +136,8 @@ const UserManagementPage: React.FC = () => {
     // 打开编辑用户模态框
     const showEditModal = (user: User) => {
         setModalTitle('编辑用户');
+        form.resetFields(); // 先重置表单
         setEditingUser(user);
-
-        // 使用setTimeout保证在modal显示后才设置表单值
-        setTimeout(() => {
-            form.setFieldsValue({
-                username: user.username,
-                email: user.email,
-                role: user.role,
-                vipPlan: user.vipPlan,
-                status: user.status === 'active'
-            });
-        }, 0);
-
         setModalVisible(true);
     };
 
@@ -157,9 +146,10 @@ const UserManagementPage: React.FC = () => {
         setLoading(true);
         form.validateFields()
             .then(values => {
-                // 转换状态
+                // 转换状态和确保vipPlan是正确的类型
                 const userData = {
                     ...values,
+                    vipPlan: Number(values.vipPlan), // 确保vipPlan是数字类型
                     status: values.status ? 'active' : 'inactive'
                 };
 
@@ -502,13 +492,24 @@ const UserManagementPage: React.FC = () => {
                 onCancel={() => setModalVisible(false)}
                 maskClosable={false}
                 confirmLoading={isPending}
-                destroyOnClose
+                forceRender
             >
                 <Form
                     form={form}
                     layout="vertical"
                     requiredMark="optional"
-                    preserve={false}
+                    preserve={true}
+                    initialValues={editingUser ? {
+                        username: editingUser.username,
+                        email: editingUser.email,
+                        role: editingUser.role,
+                        vipPlan: Number(editingUser.vipPlan), // 确保vipPlan是数字类型
+                        status: editingUser.status === 'active'
+                    } : {
+                        role: UserRole.USER,
+                        vipPlan: VipPlanType.NONE,
+                        status: true
+                    }}
                 >
                     <Form.Item
                         name="username"

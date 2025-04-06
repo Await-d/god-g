@@ -42,7 +42,7 @@ public class MediaFile : ValidationEntity
     /// <summary>
     /// 文件描述
     /// </summary>
-    public string Description { get; private set; }
+    public string? Description { get; private set; }
     
     /// <summary>
     /// 是否启用
@@ -224,5 +224,12 @@ public class MediaFile : ValidationEntity
         }
         
         return result;
+    }
+
+    public void UpdateInfo(string requestFileName, string? requestDescription, bool? requestIsActive)
+    {
+        FileName = requestFileName;
+        Description = requestDescription;
+        IsActive = requestIsActive ?? IsActive;
     }
 } 
