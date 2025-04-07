@@ -42,7 +42,8 @@ import {
     MediaCategory,
     smartUploadFile,
     getStorageUsage,
-    StorageUsageInfo
+    StorageUsageInfo,
+    MediaFile
 } from '@/services/mediaService';
 import { DataNode } from 'antd/lib/tree';
 import { formatFileSize } from '@/utils/formatter';
@@ -137,14 +138,14 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
 
     // 处理提交
     const handleSubmit = async () => {
-        if (fileList.length === 0) {
-            message.error('请选择要上传的文件');
-            return;
-        }
-
         try {
-            await form.validateFields();
-            const values = form.getFieldsValue();
+            // 先通过JavaScript检查文件列表
+            if (fileList.length === 0) {
+                message.error('请选择要上传的文件');
+                return;
+            }
+
+            const values = await form.validateFields();
             const selectedCategoryId = values.categoryId; // 获取选中的分类ID
 
             // --- 检查存储空间 --- 
@@ -174,7 +175,7 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
             // --- 存储空间检查结束 ---
 
             setUploading(true);
-            setUploadProgress({}); // 重置上传进度
+            setUploadProgress({});
 
             if (isMultipleMode) {
                 // 多文件上传模式
@@ -187,76 +188,119 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
                 });
                 setUploadProgress(initialProgress);
 
-                // 处理大文件分片上传
-                const results: any[] = [];
-                let uploadErrorOccurred = false;
-                for (let i = 0; i < files.length; i++) {
-                    const file = files[i];
-                    const fileName = file.name;
+                try {
+                    // 识别和分离大文件
+                    const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB
+                    const normalFiles: File[] = [];
+                    const largeFiles: File[] = [];
 
-                    // 进度回调函数
-                    const onProgress = (progress: number) => {
-                        setUploadProgress(prev => ({
-                            ...prev,
-                            [fileName]: progress
-                        }));
-                    };
-
-                    try {
-                        // 使用智能上传函数，自动判断是否需要分片上传
-                        const result = await smartUploadFile(
-                            file,
-                            fileName,
-                            undefined, // 描述暂不提供
-                            selectedCategoryId,
-                            onProgress
-                        );
-
-                        if (result) {
-                            results.push(result);
-                            setUploadProgress(prev => ({
-                                ...prev,
-                                [fileName]: 100 // 设置为100%表示完成
-                            }));
-                        }
-                    } catch (error: any) {
-                        console.error(`文件 ${fileName} 上传失败:`, error);
-                        uploadErrorOccurred = true;
-                        // 检查是否是存储空间不足的错误
-                        if (error?.message && error.message.includes('存储空间不足')) {
-                            message.error(`文件 ${fileName} 上传失败：存储空间不足`);
+                    files.forEach(file => {
+                        if (file.size > MAX_FILE_SIZE) {
+                            largeFiles.push(file);
+                            // 大文件初始进度为0，之后会单独处理
                         } else {
-                            message.error(`文件 ${fileName} 上传失败`);
+                            normalFiles.push(file);
                         }
-                        // 设置失败状态
-                        setUploadProgress(prev => ({
-                            ...prev,
-                            [fileName]: -1 // 使用-1表示上传失败
-                        }));
-                    }
-                }
+                    });
 
-                if (results.length === files.length) {
-                    message.success(`成功上传${results.length}个文件`);
-                    form.resetFields();
-                    setFileList([]);
-                    onSuccess();
-                } else if (results.length > 0) {
-                    message.warning(`部分文件上传成功 (${results.length}/${files.length})，请检查失败的文件`);
-                } else if (!uploadErrorOccurred) { // 如果没有错误发生，但results为空，可能是意外情况
-                    message.error('上传失败，请重试');
+                    // 更新常规文件的进度到5%表示开始上传
+                    const updatedProgress: FileUploadProgress = { ...initialProgress };
+                    normalFiles.forEach(file => {
+                        updatedProgress[file.name] = 5;
+                    });
+                    setUploadProgress(updatedProgress);
+
+                    // 批量上传常规文件
+                    let results: MediaFile[] = [];
+                    if (normalFiles.length > 0) {
+                        const normalFilesResult = await uploadMultipleMediaFiles({
+                            files: normalFiles,
+                            categoryId: selectedCategoryId
+                        });
+
+                        if (normalFilesResult) {
+                            results = normalFilesResult;
+                            // 更新常规文件进度为100%
+                            const progressAfterNormal: FileUploadProgress = { ...updatedProgress };
+                            normalFiles.forEach(file => {
+                                progressAfterNormal[file.name] = 100;
+                            });
+                            setUploadProgress(progressAfterNormal);
+                        }
+                    }
+
+                    // 处理大文件
+                    if (largeFiles.length > 0) {
+                        // 顺序处理每个大文件，使用分片上传
+                        for (const largeFile of largeFiles) {
+                            const fileName = largeFile.name;
+                            try {
+                                // 为每个大文件创建一个进度回调
+                                const onProgress = (progress: number) => {
+                                    setUploadProgress(prev => ({
+                                        ...prev,
+                                        [fileName]: progress
+                                    }));
+                                };
+
+                                const result = await smartUploadFile(
+                                    largeFile,
+                                    fileName,
+                                    undefined, // 描述暂不提供
+                                    selectedCategoryId,
+                                    onProgress
+                                );
+
+                                if (result) {
+                                    results.push(result);
+                                    // smartUploadFile 已经会更新进度到100%
+                                }
+                            } catch (error: any) {
+                                console.error(`大文件 ${fileName} 上传失败:`, error);
+                                // 设置失败状态
+                                setUploadProgress(prev => ({
+                                    ...prev,
+                                    [fileName]: -1 // 使用-1表示上传失败
+                                }));
+                            }
+                        }
+                    }
+
+                    // 处理上传结果
+                    if (results.length > 0) {
+                        if (results.length === files.length) {
+                            message.success(`成功上传${results.length}个文件`);
+                            form.resetFields();
+                            setFileList([]);
+                            onSuccess();
+                        } else {
+                            message.warning(`部分文件上传成功 (${results.length}/${files.length})，请检查失败的文件`);
+                        }
+                    } else {
+                        message.error('上传失败，请重试');
+                    }
+                } catch (error: any) {
+                    console.error('批量上传文件失败:', error);
+                    message.error('批量上传文件失败: ' + (error.message || '未知错误'));
+
+                    // 设置所有未完成的文件为失败状态
+                    setUploadProgress(prev => {
+                        const failedProgress = { ...prev };
+                        Object.keys(failedProgress).forEach(fileName => {
+                            if (failedProgress[fileName] < 100) {
+                                failedProgress[fileName] = -1; // 标记为失败
+                            }
+                        });
+                        return failedProgress;
+                    });
                 }
-                // 如果有错误发生，只提示部分成功或全部失败
             } else {
                 // 单文件上传模式
-                const file = fileList[0].originFileObj as File;
-                const fileName = values.fileName || fileList[0].name;
-                const description = values.description;
+                const file = fileList[0].originFileObj as RcFile;
+                const fileName = values.fileName || file.name;
+                const description = values.description || '';
 
-                // 初始化进度
-                setUploadProgress({ [fileName]: 0 });
-
-                // 进度回调函数
+                // 创建一个跟踪上传进度的函数
                 const onProgress = (progress: number) => {
                     setUploadProgress({ [fileName]: progress });
                 };
@@ -347,11 +391,14 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
         return false; // 阻止自动上传
     };
 
+    // 处理文件列表值转换
     const normFile = (e: any) => {
+        console.log('Upload normFile:', e);
         if (Array.isArray(e)) {
             return e;
         }
-        return e && e.fileList;
+        // 确保fileList存在且不为空
+        return e?.fileList?.length ? e.fileList : undefined;
     };
 
     // 切换上传模式
@@ -1040,7 +1087,18 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
                         name="file"
                         valuePropName="fileList"
                         getValueFromEvent={normFile}
-                        rules={[{ required: true, message: '请选择文件' }]}
+                        rules={[
+                            {
+                                required: true,
+                                message: '请选择文件',
+                                validator: (_, value) => {
+                                    if (fileList.length > 0) {
+                                        return Promise.resolve();
+                                    }
+                                    return Promise.reject(new Error('请选择文件'));
+                                }
+                            }
+                        ]}
                     >
                         {viewMode === 'list' ? renderListView() : renderCardView()}
                     </Form.Item>

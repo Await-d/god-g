@@ -129,6 +129,36 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     }
 
     /// <summary>
+    /// 根据校验和查找媒体文件
+    /// </summary>
+    /// <param name="checksum">文件校验和</param>
+    /// <param name="userId">用户ID（可选，如果提供则只搜索该用户的文件）</param>
+    /// <returns>匹配校验和的媒体文件</returns>
+    public async Task<MediaFile> GetByChecksumAsync(string checksum, Guid? userId = null)
+    {
+        var query = _dbSet.Where(f => f.Checksum == checksum && f.IsActive);
+        
+        if (userId.HasValue)
+        {
+            query = query.Where(f => f.UserId == userId.Value);
+        }
+        
+        return await query.FirstOrDefaultAsync();
+    }
+
+    /// <summary>
+    /// 检查用户是否有相同校验和的文件
+    /// </summary>
+    /// <param name="checksum">文件校验和</param>
+    /// <param name="userId">用户ID</param>
+    /// <returns>是否存在相同校验和的文件</returns>
+    public async Task<bool> ExistsByChecksumAsync(string checksum, Guid userId)
+    {
+        return await _dbSet
+            .AnyAsync(f => f.Checksum == checksum && f.UserId == userId && f.IsActive);
+    }
+
+    /// <summary>
     /// 删除媒体文件
     /// </summary>
     /// <param name="id">文件ID</param>

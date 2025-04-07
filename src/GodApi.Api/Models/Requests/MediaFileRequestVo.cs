@@ -58,6 +58,18 @@ public class MediaFileBatchUploadRequestVo
 }
 
 /// <summary>
+/// 媒体文件批量删除请求模型
+/// </summary>
+public class MediaFileBatchDeleteRequestVo
+{
+    /// <summary>
+    /// 要删除的媒体文件ID列表
+    /// </summary>
+    [Required(ErrorMessage = "文件ID列表不能为空")]
+    public List<Guid> Ids { get; set; }
+}
+
+/// <summary>
 /// 媒体文件分片上传请求模型
 /// </summary>
 public class MediaFileChunkUploadRequestVo

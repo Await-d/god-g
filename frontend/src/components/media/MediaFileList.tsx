@@ -15,7 +15,8 @@ import {
     Radio,
     Row,
     Col,
-    Tooltip
+    Tooltip,
+    Modal
 } from 'antd';
 import {
     SearchOutlined,
@@ -39,7 +40,9 @@ import {
     updateMediaFile,
     MediaFile,
     MediaFileQueryParams,
-    StorageUsageInfo
+    StorageUsageInfo,
+    batchDeleteMediaFiles,
+    BatchDeleteResult
 } from '@/services/mediaService';
 import UploadMediaModal from './UploadMediaModal';
 import EditMediaModal from './EditMediaModal';
@@ -86,6 +89,12 @@ const MediaFileList: React.FC = () => {
     const [editVisible, setEditVisible] = useState<boolean>(false);
     const [currentFile, setCurrentFile] = useState<MediaFile | null>(null);
     const [displayMode, setDisplayMode] = useState<'list' | 'card'>('list'); // 添加显示模式状态，默认为列表
+    // 新增状态 - 选中的文件ID
+    const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
+    // 新增状态 - 批量删除确认对话框
+    const [batchDeleteModalVisible, setBatchDeleteModalVisible] = useState<boolean>(false);
+    // 新增状态 - 批量删除确认加载状态
+    const [batchDeleteLoading, setBatchDeleteLoading] = useState<boolean>(false);
 
     // 获取媒体文件列表
     const fetchMediaFiles = useCallback(async (page = pagination.current, size = pagination.pageSize) => {
@@ -223,6 +232,57 @@ const MediaFileList: React.FC = () => {
         }
     };
 
+    // 处理批量删除
+    const handleBatchDelete = async () => {
+        if (selectedFileIds.length === 0) {
+            message.warning('请至少选择一个文件');
+            return;
+        }
+
+        setBatchDeleteModalVisible(true);
+    };
+
+    // 执行批量删除
+    const confirmBatchDelete = async () => {
+        if (selectedFileIds.length === 0) {
+            message.warning('请至少选择一个文件');
+            setBatchDeleteModalVisible(false);
+            return;
+        }
+
+        setBatchDeleteLoading(true);
+        try {
+            const result = await batchDeleteMediaFiles(selectedFileIds);
+            if (result) {
+                message.success(`批量删除完成，成功: ${result.successCount}，失败: ${result.failCount}，总计: ${result.totalCount}`);
+                // 如果有失败的文件，可以给出提示
+                if (result.failCount > 0) {
+                    message.warning('部分文件删除失败，可能是因为文件不存在或没有权限');
+                }
+
+                fetchMediaFiles(); // 重新加载列表
+                fetchStorageUsage(); // 更新存储空间
+                setSelectedFileIds([]); // 清空选择
+            } else {
+                message.error('批量删除失败');
+            }
+        } catch (error) {
+            console.error('批量删除失败', error);
+            message.error('批量删除操作失败');
+        } finally {
+            setBatchDeleteLoading(false);
+            setBatchDeleteModalVisible(false);
+        }
+    };
+
+    // 处理表格行选择变化
+    const rowSelection = {
+        selectedRowKeys: selectedFileIds,
+        onChange: (selectedRowKeys: React.Key[]) => {
+            setSelectedFileIds(selectedRowKeys.map(key => key.toString()));
+        }
+    };
+
     // 列表视图的列定义
     const columns = [
         {
@@ -258,7 +318,8 @@ const MediaFileList: React.FC = () => {
                 { text: 'PDF', value: 'application/pdf' },
                 { text: '压缩包', value: 'application/zip' },
             ],
-            onFilter: (value: string | number | boolean, record: MediaFile) => record.fileType.startsWith(value as string),
+            onFilter: (value: string | boolean | number, record: MediaFile) =>
+                typeof value === 'string' && record.fileType.startsWith(value),
             render: (type: string) => <Tag>{type}</Tag>,
         },
         {
@@ -365,7 +426,7 @@ const MediaFileList: React.FC = () => {
                     percent={storageUsage.usagePercentage}
                     format={() => `${formatFileSize(storageUsage.usedMB * 1024 * 1024)} / ${formatFileSize(storageUsage.totalMB * 1024 * 1024)}`}
                     style={{ marginBottom: 16 }}
-                    status={storageUsage.usagePercentage > 90 ? 'exception' : storageUsage.usagePercentage > 75 ? 'warning' : 'normal'}
+                    status={storageUsage.usagePercentage > 90 ? 'exception' : undefined}
                 />
             )}
 
@@ -376,6 +437,15 @@ const MediaFileList: React.FC = () => {
                         <Space wrap>
                             <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadVisible(true)}>
                                 上传文件
+                            </Button>
+                            {/* 新增批量删除按钮 */}
+                            <Button
+                                danger
+                                icon={<DeleteOutlined />}
+                                onClick={handleBatchDelete}
+                                disabled={selectedFileIds.length === 0}
+                            >
+                                批量删除
                             </Button>
                             <Select
                                 value={filters.fileType}
@@ -426,6 +496,7 @@ const MediaFileList: React.FC = () => {
                     rowKey="id"
                     pagination={false} // 使用自定义分页
                     scroll={{ x: 'max-content' }} // 保证表格横向滚动
+                    rowSelection={rowSelection} // 新增行选择功能
                 />
             ) : (
                 renderCards()
@@ -464,6 +535,30 @@ const MediaFileList: React.FC = () => {
                     onSuccess={handleEditSuccess}
                 />
             )}
+
+            {/* 批量删除确认对话框 */}
+            <Modal
+                title="批量删除确认"
+                open={batchDeleteModalVisible}
+                onCancel={() => setBatchDeleteModalVisible(false)}
+                footer={[
+                    <Button key="cancel" onClick={() => setBatchDeleteModalVisible(false)}>
+                        取消
+                    </Button>,
+                    <Button
+                        key="submit"
+                        type="primary"
+                        danger
+                        loading={batchDeleteLoading}
+                        onClick={confirmBatchDelete}
+                    >
+                        确认删除
+                    </Button>,
+                ]}
+            >
+                <p>您确定要删除选中的 {selectedFileIds.length} 个文件吗？</p>
+                <p>此操作不可恢复，请谨慎操作。</p>
+            </Modal>
         </div>
     );
 };

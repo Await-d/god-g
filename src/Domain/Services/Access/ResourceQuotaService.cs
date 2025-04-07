@@ -15,6 +15,7 @@ namespace GodApi.Domain.Services.Access
         private readonly ICustomRouteRepository _customRouteRepository;
         private readonly IMediaFileRepository _mediaFileRepository;
         private readonly ILogger<ResourceQuotaService> _logger;
+        private readonly IUserRepository _userRepository;
 
         /// <summary>
         /// 创建资源配额服务实例
@@ -25,7 +26,8 @@ namespace GodApi.Domain.Services.Access
             ICustomRouteRepository customRouteRepository,
             IMediaFileRepository mediaFileRepository,
             IDomainEventService domainEventService,
-            ILogger<ResourceQuotaService> logger)
+            ILogger<ResourceQuotaService> logger,
+            IUserRepository userRepository)
             : base(domainEventService)
         {
             _resourceUsageRepository = resourceUsageRepository ?? throw new ArgumentNullException(nameof(resourceUsageRepository));
@@ -33,6 +35,7 @@ namespace GodApi.Domain.Services.Access
             _customRouteRepository = customRouteRepository ?? throw new ArgumentNullException(nameof(customRouteRepository));
             _mediaFileRepository = mediaFileRepository ?? throw new ArgumentNullException(nameof(mediaFileRepository));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         }
 
         /// <inheritdoc />
@@ -232,12 +235,21 @@ namespace GodApi.Domain.Services.Access
             {
                 var usage = await EnsureUserResourceUsageExistsAsync(userId);
                 var subscription = await _vipSubscriptionRepository.GetActiveSubscriptionByUserIdAsync(userId);
+                var user = await _userRepository.GetByIdAsync(userId);
 
                 var result = new QuotaInformation
                 {
                     CustomRouteUsed = usage.CustomRouteUsed,
                     MediaStorageUsed = usage.MediaStorageUsed
                 };
+
+                // 如果是管理员，设置无限配额
+                if (user != null && user.Roles.Any(r => r.Name == "admin"))
+                {
+                    result.CustomRouteQuota = int.MaxValue;
+                    result.MediaStorageQuota = long.MaxValue;
+                    return result;
+                }
 
                 // 根据订阅级别设置配额
                 if (subscription != null && subscription.IsValid())

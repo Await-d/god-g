@@ -62,6 +62,7 @@ export interface MediaFileUploadParams {
     file: File;
     fileName: string;
     description?: string;
+    categoryId?: string;
 }
 
 // 媒体文件批量上传参数
@@ -187,6 +188,9 @@ export const uploadMediaFile = async (params: MediaFileUploadParams): Promise<Me
     if (params.description) {
         formData.append('description', params.description);
     }
+    if (params.categoryId) {
+        formData.append('categoryId', params.categoryId);
+    }
 
     return await post<MediaFile>('/api/mediafile', formData, {
         headers: {
@@ -211,6 +215,22 @@ export const updateMediaFile = async (id: string, params: MediaFileUpdateParams)
 export const deleteMediaFile = async (id: string): Promise<boolean> => {
     const result = await del<any>(`/api/mediafile/${id}`);
     return result !== null;
+};
+
+/**
+ * 批量删除媒体文件
+ * @param ids 媒体文件ID列表
+ * @returns 批量删除结果
+ */
+export interface BatchDeleteResult {
+    successCount: number;
+    failCount: number;
+    totalCount: number;
+    failedIds: string[];
+}
+
+export const batchDeleteMediaFiles = async (ids: string[]): Promise<BatchDeleteResult | null> => {
+    return await del<BatchDeleteResult>('/api/mediafile/batch', { ids });
 };
 
 /**
@@ -479,7 +499,8 @@ export const smartUploadFile = async (
         const result = await uploadMediaFile({
             file,
             fileName,
-            description
+            description,
+            categoryId
         });
 
         if (onProgress) {

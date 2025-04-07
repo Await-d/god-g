@@ -45,6 +45,11 @@ public class MediaFile : ValidationEntity
     public string? Description { get; private set; }
     
     /// <summary>
+    /// 文件校验和（用于检测重复文件）
+    /// </summary>
+    public string? Checksum { get; private set; }
+    
+    /// <summary>
     /// 是否启用
     /// </summary>
     public bool IsActive { get; private set; }
@@ -73,7 +78,15 @@ public class MediaFile : ValidationEntity
     /// <param name="fileType">文件类型</param>
     /// <param name="sizeInMB">文件大小（MB）</param>
     /// <param name="description">文件描述</param>
-    public MediaFile(Guid userId, string fileName, string filePath, string fileType, long sizeInMB, string description = "")
+    /// <param name="checksum">文件校验和</param>
+    public MediaFile(
+        Guid userId, 
+        string fileName, 
+        string filePath, 
+        string fileType, 
+        long sizeInMB, 
+        string description = "",
+        string? checksum = null)
     {
         if (userId == Guid.Empty)
         {
@@ -107,46 +120,63 @@ public class MediaFile : ValidationEntity
         FileType = fileType;
         SizeInMB = sizeInMB;
         Description = description ?? "";
+        Checksum = checksum;
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
+        
+        ValidateAndThrow("创建媒体文件失败，请检查输入数据");
     }
     
     /// <summary>
-    /// 更新文件信息
+    /// 更新媒体文件信息
     /// </summary>
     /// <param name="fileName">文件名</param>
-    /// <param name="filePath">文件路径</param>
-    /// <param name="fileType">文件类型</param>
-    /// <param name="sizeInMB">文件大小（MB）</param>
     /// <param name="description">文件描述</param>
-    public void Update(string fileName, string filePath, string fileType, long sizeInMB, string description = "")
+    /// <param name="isActive">是否启用</param>
+    public void UpdateInfo(string? fileName = null, string? description = null, bool? isActive = null)
     {
         if (string.IsNullOrWhiteSpace(fileName))
         {
             throw new ArgumentException("文件名不能为空", nameof(fileName));
         }
         
-        if (string.IsNullOrWhiteSpace(filePath))
+        if (string.IsNullOrWhiteSpace(FilePath))
         {
-            throw new ArgumentException("文件路径不能为空", nameof(filePath));
+            throw new ArgumentException("文件路径不能为空", nameof(FilePath));
         }
         
-        if (string.IsNullOrWhiteSpace(fileType))
+        if (string.IsNullOrWhiteSpace(FileType))
         {
-            throw new ArgumentException("文件类型不能为空", nameof(fileType));
+            throw new ArgumentException("文件类型不能为空", nameof(FileType));
         }
         
-        if (sizeInMB <= 0)
+        if (SizeInMB <= 0)
         {
-            throw new ArgumentException("文件大小必须大于0", nameof(sizeInMB));
+            throw new ArgumentException("文件大小必须大于0", nameof(SizeInMB));
         }
         
         FileName = fileName;
-        FilePath = filePath;
-        FileType = fileType;
-        SizeInMB = sizeInMB;
+        FilePath = FilePath;
+        FileType = FileType;
+        SizeInMB = SizeInMB;
         Description = description ?? "";
+        IsActive = isActive ?? IsActive;
+        UpdatedAt = DateTime.UtcNow;
+    }
+    
+    /// <summary>
+    /// 设置文件校验和
+    /// </summary>
+    /// <param name="checksum">校验和</param>
+    public void SetChecksum(string checksum)
+    {
+        if (string.IsNullOrWhiteSpace(checksum))
+        {
+            throw new ArgumentException("校验和不能为空", nameof(checksum));
+        }
+        
+        Checksum = checksum;
         UpdatedAt = DateTime.UtcNow;
     }
     
@@ -174,62 +204,42 @@ public class MediaFile : ValidationEntity
     /// <returns>验证结果</returns>
     public override ValidationResult Validate()
     {
-        var result = ValidationResult.Success();
-        
-        if (Id == Guid.Empty)
-        {
-            result.AddError(nameof(Id), "ID不能为空");
-        }
+        var validationResult = new ValidationResult();
         
         if (UserId == Guid.Empty)
         {
-            result.AddError(nameof(UserId), "用户ID不能为空");
+            validationResult.AddError(nameof(UserId), "用户ID不能为空");
         }
         
         if (string.IsNullOrWhiteSpace(FileName))
         {
-            result.AddError(nameof(FileName), "文件名不能为空");
+            validationResult.AddError(nameof(FileName), "文件名不能为空");
         }
-        else if (FileName.Length > 200)
+        else if (FileName.Length > 255)
         {
-            result.AddError(nameof(FileName), "文件名不能超过200个字符");
+            validationResult.AddError(nameof(FileName), "文件名不能超过255个字符");
         }
         
         if (string.IsNullOrWhiteSpace(FilePath))
         {
-            result.AddError(nameof(FilePath), "文件路径不能为空");
-        }
-        else if (FilePath.Length > 500)
-        {
-            result.AddError(nameof(FilePath), "文件路径不能超过500个字符");
+            validationResult.AddError(nameof(FilePath), "文件路径不能为空");
         }
         
         if (string.IsNullOrWhiteSpace(FileType))
         {
-            result.AddError(nameof(FileType), "文件类型不能为空");
-        }
-        else if (FileType.Length > 50)
-        {
-            result.AddError(nameof(FileType), "文件类型不能超过50个字符");
+            validationResult.AddError(nameof(FileType), "文件类型不能为空");
         }
         
         if (SizeInMB <= 0)
         {
-            result.AddError(nameof(SizeInMB), "文件大小必须大于0");
+            validationResult.AddError(nameof(SizeInMB), "文件大小必须大于0");
         }
         
-        if (Description != null && Description.Length > 500)
+        if (Description?.Length > 1000)
         {
-            result.AddError(nameof(Description), "文件描述不能超过500个字符");
+            validationResult.AddError(nameof(Description), "文件描述不能超过1000个字符");
         }
         
-        return result;
-    }
-
-    public void UpdateInfo(string requestFileName, string? requestDescription, bool? requestIsActive)
-    {
-        FileName = requestFileName;
-        Description = requestDescription;
-        IsActive = requestIsActive ?? IsActive;
+        return validationResult;
     }
 } 

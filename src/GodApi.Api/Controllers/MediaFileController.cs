@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using GodApi.Api.Models.Requests;
 using GodApi.Api.Models.Responses;
+using GodApi.Application.Media.Dtos;
+using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Responses;
 using GodApi.Domain.Models.Access;
 using GodApi.Domain.Repositories;
@@ -14,6 +16,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System.Security.Claims;
+using GodApi.Infrastructure.Utils;
 
 namespace GodApi.Api.Controllers
 {
@@ -28,6 +31,7 @@ namespace GodApi.Api.Controllers
         private readonly IMediaFileRepository _mediaFileRepository;
         private readonly IFileStorageService _fileStorageService;
         private readonly IResourceQuotaService _resourceQuotaService;
+        private readonly IMediaCategoryService _mediaCategoryService;
         private readonly ILogger<MediaFileController> _logger;
 
         /// <summary>
@@ -36,16 +40,19 @@ namespace GodApi.Api.Controllers
         /// <param name="mediaFileRepository">媒体文件仓储</param>
         /// <param name="fileStorageService">文件存储服务</param>
         /// <param name="resourceQuotaService">资源配额服务</param>
+        /// <param name="mediaCategoryService">媒体分类服务</param>
         /// <param name="logger">日志记录器</param>
         public MediaFileController(
             IMediaFileRepository mediaFileRepository,
             IFileStorageService fileStorageService,
             IResourceQuotaService resourceQuotaService,
+            IMediaCategoryService mediaCategoryService,
             ILogger<MediaFileController> logger)
         {
             _mediaFileRepository = mediaFileRepository;
             _fileStorageService = fileStorageService;
             _resourceQuotaService = resourceQuotaService;
+            _mediaCategoryService = mediaCategoryService;
             _logger = logger;
         }
 
@@ -55,14 +62,14 @@ namespace GodApi.Api.Controllers
         /// <param name="query">查询参数</param>
         /// <returns>媒体文件列表</returns>
         [HttpGet]
-        public async Task<ApiResult<PagedResult<MediaFileResponseVo>>> GetMediaFiles([FromQuery] MediaFileQueryRequestVo query)
+        public async Task<ApiResult<PagedResult<MediaFileDto>>> GetMediaFiles([FromQuery] MediaFileQueryRequestVo query)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<PagedResult<MediaFileResponseVo>>.CreateFail("无法识别当前用户");
+                    return ApiResult<PagedResult<MediaFileDto>>.CreateFail("无法识别当前用户");
                 }
 
                 // 获取媒体文件列表
@@ -99,10 +106,10 @@ namespace GodApi.Api.Controllers
                     .ToList();
 
                 // 转换为响应模型
-                var result = new List<MediaFileResponseVo>();
+                var result = new List<MediaFileDto>();
                 foreach (var file in pagedFiles)
                 {
-                    result.Add(new MediaFileResponseVo
+                    result.Add(new MediaFileDto
                     {
                         Id = file.Id,
                         UserId = file.UserId,
@@ -119,7 +126,7 @@ namespace GodApi.Api.Controllers
                     });
                 }
 
-                var pagedResult = new PagedResult<MediaFileResponseVo>
+                var pagedResult = new PagedResult<MediaFileDto>
                 {
                     Items = result,
                     PageIndex = query.PageIndex,
@@ -128,12 +135,12 @@ namespace GodApi.Api.Controllers
                     TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)
                 };
 
-                return ApiResult<PagedResult<MediaFileResponseVo>>.CreateSuccess(pagedResult);
+                return ApiResult<PagedResult<MediaFileDto>>.CreateSuccess(pagedResult);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "获取媒体文件列表时发生错误");
-                return ApiResult<PagedResult<MediaFileResponseVo>>.CreateFail("获取媒体文件列表失败: " + ex.Message);
+                return ApiResult<PagedResult<MediaFileDto>>.CreateFail("获取媒体文件列表失败: " + ex.Message);
             }
         }
 
@@ -143,31 +150,31 @@ namespace GodApi.Api.Controllers
         /// <param name="id">媒体文件ID</param>
         /// <returns>媒体文件详情</returns>
         [HttpGet("{id}")]
-        public async Task<ApiResult<MediaFileResponseVo>> GetMediaFile(Guid id)
+        public async Task<ApiResult<MediaFileDto>> GetMediaFile(Guid id)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("无法识别当前用户");
+                    return ApiResult<MediaFileDto>.CreateFail("无法识别当前用户");
                 }
 
                 // 获取媒体文件
                 var file = await _mediaFileRepository.GetByIdAsync(id);
                 if (file == null)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("媒体文件不存在");
+                    return ApiResult<MediaFileDto>.CreateFail("媒体文件不存在");
                 }
 
                 // 检查权限（只能访问自己的文件）
                 if (file.UserId != userId)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("您无权访问此媒体文件");
+                    return ApiResult<MediaFileDto>.CreateFail("您无权访问此媒体文件");
                 }
 
                 // 转换为响应模型
-                var result = new MediaFileResponseVo
+                var result = new MediaFileDto
                 {
                     Id = file.Id,
                     UserId = file.UserId,
@@ -183,12 +190,12 @@ namespace GodApi.Api.Controllers
                     UpdatedAt = file.UpdatedAt
                 };
 
-                return ApiResult<MediaFileResponseVo>.CreateSuccess(result);
+                return ApiResult<MediaFileDto>.CreateSuccess(result);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "获取媒体文件时发生错误: {Id}", id);
-                return ApiResult<MediaFileResponseVo>.CreateFail("获取媒体文件失败: " + ex.Message);
+                return ApiResult<MediaFileDto>.CreateFail("获取媒体文件失败: " + ex.Message);
             }
         }
 
@@ -198,24 +205,53 @@ namespace GodApi.Api.Controllers
         /// <param name="request">上传请求</param>
         /// <returns>上传结果</returns>
         [HttpPost]
-        public async Task<ApiResult<MediaFileResponseVo>> UploadMediaFile([FromForm] MediaFileUploadRequestVo request)
+        public async Task<ApiResult<MediaFileDto>> UploadMediaFile([FromForm] MediaFileUploadRequestVo request)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("无法识别当前用户");
+                    return ApiResult<MediaFileDto>.CreateFail("无法识别当前用户");
                 }
 
                 // 检查文件是否为空
                 if (request.File == null || request.File.Length == 0)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("文件不能为空");
+                    return ApiResult<MediaFileDto>.CreateFail("文件不能为空");
                 }
 
                 // 计算文件大小（MB）
                 long sizeInMB = (long)Math.Ceiling(request.File.Length / (1024.0 * 1024.0));
+
+                // 计算文件校验和
+                string checksum = await FileUtils.CalculateChecksumAsync(request.File);
+                
+                // 检查是否存在相同的文件（基于校验和）
+                var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
+                if (existingFile != null)
+                {
+                    _logger.LogInformation($"检测到重复文件: {request.FileName}, 使用已存在的文件: {existingFile.FileName}");
+                    
+                    // 将现有文件信息包装为响应模型
+                    var result = new MediaFileDto
+                    {
+                        Id = existingFile.Id,
+                        UserId = existingFile.UserId,
+                        FileName = existingFile.FileName,
+                        FilePath = existingFile.FilePath,
+                        FileType = existingFile.FileType,
+                        SizeInMB = existingFile.SizeInMB,
+                        Description = existingFile.Description,
+                        IsActive = existingFile.IsActive,
+                        Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
+                        Tags = "", // TODO: 添加标签支持
+                        CreatedAt = existingFile.CreatedAt,
+                        UpdatedAt = existingFile.UpdatedAt
+                    };
+                    
+                    return ApiResult<MediaFileDto>.CreateSuccess(result, "已使用已存在的文件，避免重复上传");
+                }
 
                 // 检查用户存储配额
                 var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
@@ -223,7 +259,7 @@ namespace GodApi.Api.Controllers
 
                 if (currentUsage + sizeInMB > storageQuota)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail($"存储空间不足，当前已使用：{currentUsage}MB，配额：{storageQuota}MB");
+                    return ApiResult<MediaFileDto>.CreateFail($"存储空间不足，当前已使用：{currentUsage}MB，配额：{storageQuota}MB");
                 }
 
                 // 获取文件类型
@@ -245,13 +281,14 @@ namespace GodApi.Api.Controllers
                         filePath,
                         fileType,
                         sizeInMB,
-                        request.Description ?? string.Empty);
+                        request.Description ?? string.Empty,
+                        checksum);
 
                     // 保存到数据库
                     var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
 
                     // 转换为响应模型
-                    var result = new MediaFileResponseVo
+                    var result = new MediaFileDto
                     {
                         Id = savedFile.Id,
                         UserId = savedFile.UserId,
@@ -267,13 +304,13 @@ namespace GodApi.Api.Controllers
                         UpdatedAt = savedFile.UpdatedAt
                     };
 
-                    return ApiResult<MediaFileResponseVo>.CreateSuccess(result, "文件上传成功");
+                    return ApiResult<MediaFileDto>.CreateSuccess(result, "文件上传成功");
                 }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "上传媒体文件时发生错误: {FileName}", request.FileName);
-                return ApiResult<MediaFileResponseVo>.CreateFail("文件上传失败: " + ex.Message);
+                return ApiResult<MediaFileDto>.CreateFail("文件上传失败: " + ex.Message);
             }
         }
 
@@ -284,27 +321,27 @@ namespace GodApi.Api.Controllers
         /// <param name="request">更新请求</param>
         /// <returns>更新结果</returns>
         [HttpPut("{id}")]
-        public async Task<ApiResult<MediaFileResponseVo>> UpdateMediaFile(Guid id, [FromBody] MediaFileUpdateRequestVo request)
+        public async Task<ApiResult<MediaFileDto>> UpdateMediaFile(Guid id, [FromBody] MediaFileUpdateRequestVo request)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("无法识别当前用户");
+                    return ApiResult<MediaFileDto>.CreateFail("无法识别当前用户");
                 }
 
                 // 获取媒体文件
                 var file = await _mediaFileRepository.GetByIdAsync(id);
                 if (file == null)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("媒体文件不存在");
+                    return ApiResult<MediaFileDto>.CreateFail("媒体文件不存在");
                 }
 
                 // 检查权限（只能更新自己的文件）
                 if (file.UserId != userId)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("您无权更新此媒体文件");
+                    return ApiResult<MediaFileDto>.CreateFail("您无权更新此媒体文件");
                 }
 
                 // 更新文件信息
@@ -319,7 +356,7 @@ namespace GodApi.Api.Controllers
                 var updatedFile = await _mediaFileRepository.UpdateAsync(file);
 
                 // 转换为响应模型
-                var result = new MediaFileResponseVo
+                var result = new MediaFileDto
                 {
                     Id = updatedFile.Id,
                     UserId = updatedFile.UserId,
@@ -335,12 +372,12 @@ namespace GodApi.Api.Controllers
                     UpdatedAt = updatedFile.UpdatedAt
                 };
 
-                return ApiResult<MediaFileResponseVo>.CreateSuccess(result, "媒体文件信息更新成功");
+                return ApiResult<MediaFileDto>.CreateSuccess(result, "媒体文件信息更新成功");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "更新媒体文件时发生错误: {Id}", id);
-                return ApiResult<MediaFileResponseVo>.CreateFail("更新媒体文件失败: " + ex.Message);
+                return ApiResult<MediaFileDto>.CreateFail("更新媒体文件失败: " + ex.Message);
             }
         }
 
@@ -371,6 +408,24 @@ namespace GodApi.Api.Controllers
                 if (file.UserId != userId)
                 {
                     return ApiResult.CreateFail("您无权删除此媒体文件");
+                }
+
+                // 清除媒体文件与分类的关联
+                try
+                {
+                    // 获取文件关联的所有分类
+                    var categories = await _mediaCategoryService.GetCategoriesByMediaItemIdAsync(id);
+                    
+                    // 移除每个分类关联
+                    foreach (var category in categories)
+                    {
+                        await _mediaCategoryService.RemoveMediaItemFromCategoryAsync(id, category.Id);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // 记录错误但继续执行，不影响文件删除
+                    _logger.LogWarning(ex, "清除媒体文件分类关联时发生错误: {Id}", id);
                 }
 
                 // 先从存储中删除文件
@@ -404,24 +459,24 @@ namespace GodApi.Api.Controllers
         /// <param name="fileType">文件类型</param>
         /// <returns>媒体文件列表</returns>
         [HttpGet("type/{fileType}")]
-        public async Task<ApiResult<List<MediaFileResponseVo>>> GetMediaFilesByType(string fileType)
+        public async Task<ApiResult<List<MediaFileDto>>> GetMediaFilesByType(string fileType)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<List<MediaFileResponseVo>>.CreateFail("无法识别当前用户");
+                    return ApiResult<List<MediaFileDto>>.CreateFail("无法识别当前用户");
                 }
 
                 // 获取指定类型的媒体文件
                 var mediaFiles = await _mediaFileRepository.GetByUserIdAndTypeAsync(userId, fileType);
 
                 // 转换为响应模型
-                var result = new List<MediaFileResponseVo>();
+                var result = new List<MediaFileDto>();
                 foreach (var file in mediaFiles)
                 {
-                    result.Add(new MediaFileResponseVo
+                    result.Add(new MediaFileDto
                     {
                         Id = file.Id,
                         UserId = file.UserId,
@@ -438,12 +493,12 @@ namespace GodApi.Api.Controllers
                     });
                 }
 
-                return ApiResult<List<MediaFileResponseVo>>.CreateSuccess(result);
+                return ApiResult<List<MediaFileDto>>.CreateSuccess(result);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "获取指定类型媒体文件时发生错误: {FileType}", fileType);
-                return ApiResult<List<MediaFileResponseVo>>.CreateFail("获取媒体文件失败: " + ex.Message);
+                return ApiResult<List<MediaFileDto>>.CreateFail("获取媒体文件失败: " + ex.Message);
             }
         }
 
@@ -451,14 +506,14 @@ namespace GodApi.Api.Controllers
         /// 获取存储使用情况
         /// </summary>
         [HttpGet("usage")]
-        public async Task<ApiResult<StorageUsageResponseVo>> GetStorageUsage()
+        public async Task<ApiResult<StorageUsageDto>> GetStorageUsage()
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<StorageUsageResponseVo>.CreateFail("无法识别当前用户");
+                    return ApiResult<StorageUsageDto>.CreateFail("无法识别当前用户");
                 }
 
                 // 获取当前使用量
@@ -467,18 +522,18 @@ namespace GodApi.Api.Controllers
                 // 获取配额
                 var storageQuota = await _resourceQuotaService.GetMediaStorageQuotaAsync(userId);
 
-                var result = new StorageUsageResponseVo
+                var result = new StorageUsageDto
                 {
                     UsedMB = currentUsage,
                     TotalMB = storageQuota
                 };
 
-                return ApiResult<StorageUsageResponseVo>.CreateSuccess(result);
+                return ApiResult<StorageUsageDto>.CreateSuccess(result);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "获取存储使用情况时发生错误");
-                return ApiResult<StorageUsageResponseVo>.CreateFail("获取存储使用情况失败: " + ex.Message);
+                return ApiResult<StorageUsageDto>.CreateFail("获取存储使用情况失败: " + ex.Message);
             }
         }
         
@@ -488,20 +543,20 @@ namespace GodApi.Api.Controllers
         /// <param name="request">分片上传请求</param>
         /// <returns>分片上传结果</returns>
         [HttpPost("chunk")]
-        public async Task<ApiResult<ChunkUploadResponseVo>> UploadChunk([FromForm] MediaFileChunkUploadRequestVo request)
+        public async Task<ApiResult<ChunkUploadDto>> UploadChunk([FromForm] MediaFileChunkUploadRequestVo request)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<ChunkUploadResponseVo>.CreateFail("无法识别当前用户");
+                    return ApiResult<ChunkUploadDto>.CreateFail("无法识别当前用户");
                 }
 
                 // 检查分片文件是否为空
                 if (request.File == null || request.File.Length == 0)
                 {
-                    return ApiResult<ChunkUploadResponseVo>.CreateFail("文件分片不能为空");
+                    return ApiResult<ChunkUploadDto>.CreateFail("文件分片不能为空");
                 }
 
                 // 获取文件类型
@@ -520,7 +575,7 @@ namespace GodApi.Api.Controllers
                         request.TempId);
 
                     // 返回响应
-                    var result = new ChunkUploadResponseVo
+                    var result = new ChunkUploadDto
                     {
                         ChunkIndex = request.ChunkIndex,
                         FileName = request.FileName,
@@ -528,7 +583,7 @@ namespace GodApi.Api.Controllers
                         Success = true
                     };
 
-                    return ApiResult<ChunkUploadResponseVo>.CreateSuccess(result, "分片上传成功");
+                    return ApiResult<ChunkUploadDto>.CreateSuccess(result, "分片上传成功");
                 }
             }
             catch (Exception ex)
@@ -536,7 +591,7 @@ namespace GodApi.Api.Controllers
                 _logger.LogError(ex, "上传文件分片时发生错误: {FileName}, 分片: {ChunkIndex}/{TotalChunks}", 
                     request.FileName, request.ChunkIndex, request.TotalChunks);
                 
-                return ApiResult<ChunkUploadResponseVo>.CreateFail($"分片上传失败: {ex.Message}");
+                return ApiResult<ChunkUploadDto>.CreateFail($"分片上传失败: {ex.Message}");
             }
         }
 
@@ -546,14 +601,14 @@ namespace GodApi.Api.Controllers
         /// <param name="request">合并请求</param>
         /// <returns>合并结果</returns>
         [HttpPost("merge")]
-        public async Task<ApiResult<MediaFileResponseVo>> MergeChunks([FromBody] MediaFileMergeChunksRequestVo request)
+        public async Task<ApiResult<MediaFileDto>> MergeChunks([FromBody] MediaFileMergeChunksRequestVo request)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail("无法识别当前用户");
+                    return ApiResult<MediaFileDto>.CreateFail("无法识别当前用户");
                 }
 
                 // 计算文件大小（MB）
@@ -565,7 +620,49 @@ namespace GodApi.Api.Controllers
 
                 if (currentUsage + sizeInMB > storageQuota)
                 {
-                    return ApiResult<MediaFileResponseVo>.CreateFail($"存储空间不足，当前已使用：{currentUsage}MB，配额：{storageQuota}MB");
+                    return ApiResult<MediaFileDto>.CreateFail($"存储空间不足，当前已使用：{currentUsage}MB，配额：{storageQuota}MB");
+                }
+
+                // 计算文件校验和 - 对于分片上传，我们使用文件名、大小和MIME类型的组合作为唯一标识
+                // 注意：这种方法不如计算实际文件内容的哈希准确，但对于分片上传来说是一种实用的方法
+                string checksum = CalculateFileIdentifier(request.FileName, request.FileSize, request.MimeType);
+                
+                // 检查是否存在相同的文件（基于校验和）
+                var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
+                if (existingFile != null)
+                {
+                    _logger.LogInformation($"检测到重复文件: {request.FileName}, 使用已存在的文件: {existingFile.FileName}");
+                    
+                    // 将现有文件信息包装为响应模型
+                    var result = new MediaFileDto
+                    {
+                        Id = existingFile.Id,
+                        UserId = existingFile.UserId,
+                        FileName = existingFile.FileName,
+                        FilePath = existingFile.FilePath,
+                        FileType = existingFile.FileType,
+                        SizeInMB = existingFile.SizeInMB,
+                        Description = existingFile.Description,
+                        IsActive = existingFile.IsActive,
+                        Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
+                        Tags = "", // TODO: 添加标签支持
+                        CreatedAt = existingFile.CreatedAt,
+                        UpdatedAt = existingFile.UpdatedAt
+                    };
+                    
+                    // 清理临时分片文件
+                    try
+                    {
+                        // 这里可以添加删除临时文件的逻辑，但需要注意不要阻塞响应
+                        // 可以考虑使用后台任务或队列来处理这个清理工作
+                        _logger.LogInformation($"需要清理临时分片文件: {request.TempId}");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "清理临时分片文件时发生错误，但不影响文件处理");
+                    }
+                    
+                    return ApiResult<MediaFileDto>.CreateSuccess(result, "已使用已存在的文件，避免重复上传");
                 }
 
                 // 合并分片
@@ -582,13 +679,37 @@ namespace GodApi.Api.Controllers
                     filePath,
                     request.MimeType,
                     sizeInMB,
-                    request.Description ?? string.Empty);
+                    request.Description ?? string.Empty,
+                    checksum);
 
                 // 保存到数据库
                 var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
 
+                // 如果指定了分类，将媒体文件关联到分类
+                if (request.CategoryId.HasValue)
+                {
+                    try
+                    {
+                        var success = await _mediaCategoryService.AddMediaItemToCategoryAsync(
+                            savedFile.Id,
+                            request.CategoryId.Value,
+                            0 // 默认排序序号为0
+                        );
+
+                        if (!success)
+                        {
+                            _logger.LogWarning("将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 失败", savedFile.Id, request.CategoryId.Value);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 时发生错误", savedFile.Id, request.CategoryId.Value);
+                        // 不影响上传结果
+                    }
+                }
+
                 // 转换为响应模型
-                var result = new MediaFileResponseVo
+                var data = new MediaFileDto
                 {
                     Id = savedFile.Id,
                     UserId = savedFile.UserId,
@@ -604,14 +725,40 @@ namespace GodApi.Api.Controllers
                     UpdatedAt = savedFile.UpdatedAt
                 };
 
-                return ApiResult<MediaFileResponseVo>.CreateSuccess(result, "文件合并成功");
+                return ApiResult<MediaFileDto>.CreateSuccess(data, "分片文件合并成功");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "合并文件分片时发生错误: {FileName}, 总分片数: {TotalChunks}", 
-                    request.FileName, request.TotalChunks);
+                _logger.LogError(ex, "合并文件分片时发生错误: {FileName}", request.FileName);
+                return ApiResult<MediaFileDto>.CreateFail("合并分片失败: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 根据文件信息计算标识符（用于分片上传的重复检测）
+        /// </summary>
+        /// <param name="fileName">文件名</param>
+        /// <param name="fileSize">文件大小</param>
+        /// <param name="mimeType">文件类型</param>
+        /// <returns>文件标识符</returns>
+        private string CalculateFileIdentifier(string fileName, long fileSize, string mimeType)
+        {
+            // 创建一个唯一标识符，结合文件名、大小和类型
+            string input = $"{fileName}|{fileSize}|{mimeType}";
+            
+            // 使用MD5计算哈希值（为了简化，直接在这里计算，而不是使用FileUtils）
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            {
+                byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(input);
+                byte[] hashBytes = md5.ComputeHash(inputBytes);
                 
-                return ApiResult<MediaFileResponseVo>.CreateFail($"文件合并失败: {ex.Message}");
+                // 将字节数组转换为十六进制字符串
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < hashBytes.Length; i++)
+                {
+                    sb.Append(hashBytes[i].ToString("x2"));
+                }
+                return sb.ToString();
             }
         }
 
@@ -621,56 +768,107 @@ namespace GodApi.Api.Controllers
         /// <param name="request">批量上传请求</param>
         /// <returns>上传结果</returns>
         [HttpPost("batch")]
-        public async Task<ApiResult<List<MediaFileResponseVo>>> UploadMultipleMediaFiles([FromForm] MediaFileBatchUploadRequestVo request)
+        public async Task<ApiResult<List<MediaFileDto>>> UploadMultipleMediaFiles([FromForm] MediaFileBatchUploadRequestVo request)
         {
             try
             {
                 // 获取当前用户ID
                 if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
                 {
-                    return ApiResult<List<MediaFileResponseVo>>.CreateFail("无法识别当前用户");
+                    return ApiResult<List<MediaFileDto>>.CreateFail("无法识别当前用户");
                 }
 
                 // 检查文件列表是否为空
                 if (request.Files == null || request.Files.Count == 0)
                 {
-                    return ApiResult<List<MediaFileResponseVo>>.CreateFail("请至少选择一个文件");
+                    return ApiResult<List<MediaFileDto>>.CreateFail("请至少选择一个文件");
                 }
 
-                // 计算总文件大小（MB）
+                // 计算总文件大小（MB）及收集文件校验和
                 long totalSizeInMB = 0;
-                foreach (var file in request.Files)
+                var fileChecksums = new Dictionary<int, string>(); // 索引 -> 校验和
+                var duplicateFiles = new Dictionary<int, MediaFile>(); // 索引 -> 已存在的文件
+                var filesToUpload = new List<int>(); // 需要上传的文件索引
+                
+                for (int i = 0; i < request.Files.Count; i++)
                 {
-                    totalSizeInMB += (long)Math.Ceiling(file.Length / (1024.0 * 1024.0));
+                    var file = request.Files[i];
+                    long sizeInMB = (long)Math.Ceiling(file.Length / (1024.0 * 1024.0));
+                    
+                    // 计算校验和
+                    string checksum = await FileUtils.CalculateChecksumAsync(file);
+                    fileChecksums[i] = checksum;
+                    
+                    // 检查是否存在相同文件
+                    var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
+                    if (existingFile != null)
+                    {
+                        duplicateFiles[i] = existingFile;
+                        _logger.LogInformation($"检测到重复文件 {i}: {file.FileName}, 使用已存在的文件: {existingFile.FileName}");
+                    }
+                    else
+                    {
+                        filesToUpload.Add(i);
+                        totalSizeInMB += sizeInMB;
+                    }
                 }
 
-                // 检查用户存储配额
+                // 检查用户存储配额 (仅考虑需要上传的文件)
                 var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
                 var storageQuota = await _resourceQuotaService.GetMediaStorageQuotaAsync(userId);
 
                 if (currentUsage + totalSizeInMB > storageQuota)
                 {
-                    return ApiResult<List<MediaFileResponseVo>>.CreateFail(
+                    return ApiResult<List<MediaFileDto>>.CreateFail(
                         $"存储空间不足，当前已使用：{currentUsage}MB，配额：{storageQuota}MB，本次上传需要：{totalSizeInMB}MB");
                 }
 
                 // 保存文件并创建媒体文件实体
-                var uploadResults = new List<MediaFileResponseVo>();
+                var uploadResults = new List<MediaFileDto>();
                 var successCount = 0;
                 var mediaFileIds = new List<Guid>(); // 用于存储成功上传的文件ID
 
-                foreach (var file in request.Files)
+                // 首先处理已存在的文件
+                foreach (var kvp in duplicateFiles)
+                {
+                    var existingFile = kvp.Value;
+                    uploadResults.Add(new MediaFileDto
+                    {
+                        Id = existingFile.Id,
+                        UserId = existingFile.UserId,
+                        FileName = existingFile.FileName,
+                        FilePath = existingFile.FilePath,
+                        FileType = existingFile.FileType,
+                        SizeInMB = existingFile.SizeInMB,
+                        Description = existingFile.Description,
+                        IsActive = existingFile.IsActive,
+                        Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
+                        Tags = "", // TODO: 添加标签支持
+                        CreatedAt = existingFile.CreatedAt,
+                        UpdatedAt = existingFile.UpdatedAt
+                    });
+                    mediaFileIds.Add(existingFile.Id);
+                    successCount++;
+                }
+
+                // 然后处理需要上传的文件
+                foreach (var index in filesToUpload)
                 {
                     try
                     {
+                        var file = request.Files[index];
+                        
                         // 计算文件大小
                         long sizeInMB = (long)Math.Ceiling(file.Length / (1024.0 * 1024.0));
                         
                         // 获取文件类型和名称
                         string fileType = file.ContentType;
-                        string fileName = string.IsNullOrEmpty(request.FileNames?[successCount]) 
+                        string fileName = string.IsNullOrEmpty(request.FileNames?[index]) 
                             ? file.FileName 
-                            : request.FileNames[successCount];
+                            : request.FileNames[index];
+
+                        // 获取校验和
+                        string checksum = fileChecksums[index];
 
                         // 保存文件到存储服务
                         using (var stream = file.OpenReadStream())
@@ -688,16 +886,17 @@ namespace GodApi.Api.Controllers
                                 filePath,
                                 fileType,
                                 sizeInMB,
-                                request.Descriptions != null && request.Descriptions.Count > successCount
-                                    ? request.Descriptions[successCount] 
-                                    : string.Empty);
+                                request.Descriptions != null && request.Descriptions.Count > index
+                                    ? request.Descriptions[index] 
+                                    : string.Empty,
+                                checksum);
 
                             // 保存到数据库
                             var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
                             mediaFileIds.Add(savedFile.Id); // 添加到ID列表
 
                             // 转换为响应模型
-                            uploadResults.Add(new MediaFileResponseVo
+                            uploadResults.Add(new MediaFileDto
                             {
                                 Id = savedFile.Id,
                                 UserId = savedFile.UserId,
@@ -718,57 +917,191 @@ namespace GodApi.Api.Controllers
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "批量上传中某个文件处理失败: {FileName}", file.FileName);
+                        _logger.LogError(ex, "批量上传中某个文件处理失败: {FileName}", request.Files[index].FileName);
                         // 继续处理下一个文件，不中断批量上传
                     }
                 }
 
                 if (successCount == 0)
                 {
-                    return ApiResult<List<MediaFileResponseVo>>.CreateFail("所有文件上传失败");
+                    return ApiResult<List<MediaFileDto>>.CreateFail("所有文件上传失败");
                 }
 
-                // 如果指定了分类ID，则将所有成功上传的文件关联到该分类
-                if (request.CategoryId.HasValue && mediaFileIds.Count > 0)
+                // 如果指定了分类，将媒体文件关联到分类
+                if (request.CategoryId.HasValue)
                 {
-                    try
+                    foreach (var mediaFileId in mediaFileIds)
                     {
-                        // TODO
-                        // 这里应该调用分类关联服务 - 具体实现取决于系统架构
-                        // 以下是一个示例，实际代码需要根据您的系统调整
-                        foreach (var mediaFileId in mediaFileIds)
+                        try
                         {
-                            // 假设您有一个服务或仓储方法用于将媒体文件关联到分类
-                            // await _mediaCategoryRepository.AddMediaItemToCategoryAsync(mediaFileId, request.CategoryId.Value);
-                            
-                            // 如果您使用事件模式，也可以发布一个事件
-                            // _eventBus.Publish(new MediaItemCategoryAssociatedEvent(mediaFileId, request.CategoryId.Value));
-                            
-                            // 临时注释：这里需要按照实际系统架构实现关联逻辑
+                            var success = await _mediaCategoryService.AddMediaItemToCategoryAsync(
+                                mediaFileId,
+                                request.CategoryId.Value,
+                                0 // 默认排序序号为0
+                            );
+
+                            if (!success)
+                            {
+                                _logger.LogWarning("将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 失败", mediaFileId, request.CategoryId.Value);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 时发生错误", mediaFileId, request.CategoryId.Value);
+                            // 不影响上传结果，继续处理下一个文件
                         }
                     }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "批量上传后关联分类失败: {CategoryId}", request.CategoryId);
-                        // 不影响上传结果，只记录日志
-                    }
                 }
 
-                if (successCount < request.Files.Count)
+                // 计算重复文件数量
+                int duplicateCount = duplicateFiles.Count;
+                
+                if (duplicateCount > 0)
                 {
-                    return ApiResult<List<MediaFileResponseVo>>.CreateSuccess(
+                    if (filesToUpload.Count == 0)
+                    {
+                        // 所有文件都是重复的
+                        return ApiResult<List<MediaFileDto>>.CreateSuccess(
+                            uploadResults, 
+                            $"所有文件({duplicateCount}个)均已存在，已返回现有文件信息");
+                    }
+                    else
+                    {
+                        // 部分文件是重复的
+                        return ApiResult<List<MediaFileDto>>.CreateSuccess(
+                            uploadResults, 
+                            $"成功上传{filesToUpload.Count}个新文件，{duplicateCount}个文件已存在(已返回现有文件信息)");
+                    }
+                }
+                else if (successCount < request.Files.Count)
+                {
+                    // 有上传失败的文件，但没有重复文件
+                    return ApiResult<List<MediaFileDto>>.CreateSuccess(
                         uploadResults, 
                         $"成功上传{successCount}个文件，失败{request.Files.Count - successCount}个文件");
                 }
 
-                return ApiResult<List<MediaFileResponseVo>>.CreateSuccess(
+                // 所有文件都是新的，且全部上传成功
+                return ApiResult<List<MediaFileDto>>.CreateSuccess(
                     uploadResults, 
                     $"成功上传{successCount}个文件");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "批量上传媒体文件时发生错误");
-                return ApiResult<List<MediaFileResponseVo>>.CreateFail("批量上传失败: " + ex.Message);
+                return ApiResult<List<MediaFileDto>>.CreateFail("批量上传失败: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 批量删除媒体文件
+        /// </summary>
+        /// <param name="request">批量删除请求，包含要删除的文件ID列表</param>
+        /// <returns>删除结果</returns>
+        [HttpDelete("batch")]
+        public async Task<ApiResult<BatchDeleteResultDto>> BatchDeleteMediaFiles([FromBody] MediaFileBatchDeleteRequestVo request)
+        {
+            try
+            {
+                // 获取当前用户ID
+                if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
+                {
+                    return ApiResult<BatchDeleteResultDto>.CreateFail("无法识别当前用户");
+                }
+
+                // 参数校验
+                if (request.Ids == null || request.Ids.Count == 0)
+                {
+                    return ApiResult<BatchDeleteResultDto>.CreateFail("请至少选择一个文件进行删除");
+                }
+
+                // 返回结果对象
+                var result = new BatchDeleteResultDto
+                {
+                    SuccessCount = 0,
+                    FailCount = 0,
+                    TotalCount = request.Ids.Count,
+                    FailedIds = new List<Guid>()
+                };
+
+                foreach (var id in request.Ids)
+                {
+                    try
+                    {
+                        // 获取媒体文件
+                        var file = await _mediaFileRepository.GetByIdAsync(id);
+                        if (file == null)
+                        {
+                            // 文件不存在，记录失败
+                            result.FailCount++;
+                            result.FailedIds.Add(id);
+                            continue;
+                        }
+
+                        // 检查权限（只能删除自己的文件）
+                        if (file.UserId != userId)
+                        {
+                            // 没有权限，记录失败
+                            result.FailCount++;
+                            result.FailedIds.Add(id);
+                            continue;
+                        }
+
+                        // 清除媒体文件与分类的关联
+                        try
+                        {
+                            // 获取文件关联的所有分类
+                            var categories = await _mediaCategoryService.GetCategoriesByMediaItemIdAsync(id);
+                            
+                            // 移除每个分类关联
+                            foreach (var category in categories)
+                            {
+                                await _mediaCategoryService.RemoveMediaItemFromCategoryAsync(id, category.Id);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            // 记录错误但继续执行，不影响文件删除
+                            _logger.LogWarning(ex, "批量删除时清除媒体文件分类关联发生错误: {Id}", id);
+                        }
+
+                        // 先从存储中删除文件
+                        var filePath = file.FilePath;
+                        bool storageDeleteResult = await _fileStorageService.DeleteFileAsync(filePath);
+                        if (!storageDeleteResult)
+                        {
+                            _logger.LogWarning("从存储中删除文件失败: {FilePath}", filePath);
+                            // 继续删除数据库记录
+                        }
+
+                        // 从数据库中删除记录
+                        bool dbDeleteResult = await _mediaFileRepository.DeleteAsync(id);
+                        if (!dbDeleteResult)
+                        {
+                            // 删除数据库记录失败，记录失败
+                            result.FailCount++;
+                            result.FailedIds.Add(id);
+                            continue;
+                        }
+
+                        // 删除成功
+                        result.SuccessCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "批量删除中单个文件删除出错: {Id}", id);
+                        result.FailCount++;
+                        result.FailedIds.Add(id);
+                    }
+                }
+
+                return ApiResult<BatchDeleteResultDto>.CreateSuccess(result, 
+                    $"批量删除完成，成功: {result.SuccessCount}，失败: {result.FailCount}，总计: {result.TotalCount}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "批量删除媒体文件时发生错误");
+                return ApiResult<BatchDeleteResultDto>.CreateFail("批量删除媒体文件失败: " + ex.Message);
             }
         }
     }

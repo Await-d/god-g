@@ -80,4 +80,20 @@ public interface IMediaFileRepository : IRepository<MediaFile>
     /// <param name="id">文件ID</param>
     /// <returns>操作是否成功</returns>
     Task<bool> DeleteAsync(Guid id);
+
+    /// <summary>
+    /// 根据校验和查找媒体文件
+    /// </summary>
+    /// <param name="checksum">文件校验和</param>
+    /// <param name="userId">用户ID（可选，如果提供则只搜索该用户的文件）</param>
+    /// <returns>匹配校验和的媒体文件</returns>
+    Task<MediaFile> GetByChecksumAsync(string checksum, Guid? userId = null);
+    
+    /// <summary>
+    /// 检查用户是否有相同校验和的文件
+    /// </summary>
+    /// <param name="checksum">文件校验和</param>
+    /// <param name="userId">用户ID</param>
+    /// <returns>是否存在相同校验和的文件</returns>
+    Task<bool> ExistsByChecksumAsync(string checksum, Guid userId);
 } 

@@ -51,6 +51,20 @@ public class UserRepository : Repository<User>, IUserRepository
     }
 
     /// <summary>
+    /// 根据ID获取用户，包含角色信息
+    /// </summary>
+    /// <param name="id">用户ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>用户</returns>
+    public override async Task<User> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet
+            .Include(u => u.Roles)
+                .ThenInclude(r => r.Permissions)
+            .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+    }
+
+    /// <summary>
     /// 检查用户名是否存在
     /// </summary>
     /// <param name="username">用户名</param>
