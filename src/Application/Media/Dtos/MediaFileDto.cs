@@ -67,4 +67,4 @@ namespace GodApi.Application.Media.Dtos
         /// </summary>
         public DateTime? UpdatedAt { get; set; }
     }
-} 
+}

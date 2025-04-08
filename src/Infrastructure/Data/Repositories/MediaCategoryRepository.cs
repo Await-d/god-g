@@ -54,8 +54,6 @@ public class MediaCategoryRepository : Repository<MediaCategory>, IMediaCategory
     {
         return await _dbSet
             .Include(c => c.Children)
-            .Include(c => c.MediaItems)
-                .ThenInclude(mi => mi.MediaItem)
             .FirstOrDefaultAsync(c => c.Id == id);
     }
 
@@ -127,65 +125,8 @@ public class MediaCategoryRepository : Repository<MediaCategory>, IMediaCategory
         return await _dbSet
             .FirstOrDefaultAsync(c => c.Path == path);
     }
-
-    /// <summary>
-    /// 获取媒体项的所有分类
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <returns>媒体项的分类列表</returns>
-    public async Task<IEnumerable<MediaCategory>> GetByMediaItemIdAsync(Guid mediaItemId)
-    {
-        return await _dbContext.Set<MediaCategoryItem>()
-            .Where(ci => ci.MediaItemId == mediaItemId)
-            .Select(ci => ci.Category)
-            .OrderBy(c => c.SortOrder)
-            .ThenBy(c => c.Name)
-            .ToListAsync();
-    }
-
-    /// <summary>
-    /// 获取分类下的所有媒体项
-    /// </summary>
-    /// <param name="categoryId">分类ID</param>
-    /// <param name="includeSubcategories">是否包含子分类的媒体项</param>
-    /// <returns>分类下的媒体项列表</returns>
-    public async Task<IEnumerable<MediaItem>> GetMediaItemsByCategoryIdAsync(Guid categoryId, bool includeSubcategories = false)
-    {
-        if (!includeSubcategories)
-        {
-            // 仅获取当前分类下的媒体项
-            return await _dbContext.Set<MediaCategoryItem>()
-                .Where(ci => ci.CategoryId == categoryId)
-                .Select(ci => ci.MediaItem)
-                .OrderBy(mi => mi.Name)
-                .ToListAsync();
-        }
-        else
-        {
-            // 获取当前分类及所有子分类下的媒体项
-            // 首先获取当前分类
-            var category = await _dbSet
-                .Include(c => c.Children)
-                .FirstOrDefaultAsync(c => c.Id == categoryId);
-
-            if (category == null)
-            {
-                return new List<MediaItem>();
-            }
-
-            // 获取当前分类及所有子分类的ID列表
-            var categoryIds = new List<Guid> { categoryId };
-            await CollectCategoryIdsRecursively(category, categoryIds);
-
-            // 获取所有分类下的媒体项
-            return await _dbContext.Set<MediaCategoryItem>()
-                .Where(ci => categoryIds.Contains(ci.CategoryId))
-                .Select(ci => ci.MediaItem)
-                .Distinct()
-                .OrderBy(mi => mi.Name)
-                .ToListAsync();
-        }
-    }
+    
+    
 
     /// <summary>
     /// 递归收集分类及其子分类的ID
@@ -241,13 +182,6 @@ public class MediaCategoryRepository : Repository<MediaCategory>, IMediaCategory
             return false;
         }
 
-        // 删除与该分类相关的所有媒体项关联
-        var relatedItems = await _dbContext.Set<MediaCategoryItem>()
-            .Where(ci => ci.CategoryId == id)
-            .ToListAsync();
-
-        _dbContext.RemoveRange(relatedItems);
-
         // 删除分类
         _dbSet.Remove(category);
         await _dbContext.SaveChangesAsync();
@@ -263,33 +197,5 @@ public class MediaCategoryRepository : Repository<MediaCategory>, IMediaCategory
     {
         return await _dbSet.CountAsync();
     }
-
-    /// <summary>
-    /// 获取媒体项与分类的关联
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <param name="categoryId">分类ID</param>
-    /// <returns>媒体项与分类的关联</returns>
-    public async Task<MediaCategoryItem> GetMediaCategoryItemAsync(Guid mediaItemId, Guid categoryId)
-    {
-        return await _dbContext.Set<MediaCategoryItem>()
-            .FirstOrDefaultAsync(ci => ci.MediaItemId == mediaItemId && ci.CategoryId == categoryId);
-    }
-
-    /// <summary>
-    /// 移除媒体项与分类的关联
-    /// </summary>
-    /// <param name="relation">媒体项与分类的关联</param>
-    /// <returns>是否成功删除</returns>
-    public async Task<bool> RemoveMediaCategoryItemAsync(MediaCategoryItem relation)
-    {
-        if (relation == null)
-        {
-            return false;
-        }
-
-        _dbContext.Set<MediaCategoryItem>().Remove(relation);
-        await _dbContext.SaveChangesAsync();
-        return true;
-    }
+    
 }

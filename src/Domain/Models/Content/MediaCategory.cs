@@ -70,17 +70,11 @@ public class MediaCategory : Entity
     public DateTime UpdatedAt { get; private set; }
 
     /// <summary>
-    /// 关联的媒体项（导航属性）
-    /// </summary>
-    public List<MediaCategoryItem> MediaItems { get; private set; }
-
-    /// <summary>
     /// 私有构造函数（供ORM使用）
     /// </summary>
     private MediaCategory()
     {
         Children = new List<MediaCategory>();
-        MediaItems = new List<MediaCategoryItem>();
     }
 
     /// <summary>
@@ -107,7 +101,6 @@ public class MediaCategory : Entity
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
         Children = new List<MediaCategory>();
-        MediaItems = new List<MediaCategoryItem>();
     }
 
     /// <summary>
@@ -141,7 +134,6 @@ public class MediaCategory : Entity
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
         Children = new List<MediaCategory>();
-        MediaItems = new List<MediaCategoryItem>();
     }
 
     /// <summary>

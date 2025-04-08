@@ -226,13 +226,13 @@ namespace GodApi.Api.Controllers
 
                 // 计算文件校验和
                 string checksum = await FileUtils.CalculateChecksumAsync(request.File);
-                
+
                 // 检查是否存在相同的文件（基于校验和）
                 var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
                 if (existingFile != null)
                 {
                     _logger.LogInformation($"检测到重复文件: {request.FileName}, 使用已存在的文件: {existingFile.FileName}");
-                    
+
                     // 将现有文件信息包装为响应模型
                     var result = new MediaFileDto
                     {
@@ -249,7 +249,7 @@ namespace GodApi.Api.Controllers
                         CreatedAt = existingFile.CreatedAt,
                         UpdatedAt = existingFile.UpdatedAt
                     };
-                    
+
                     return ApiResult<MediaFileDto>.CreateSuccess(result, "已使用已存在的文件，避免重复上传");
                 }
 
@@ -413,14 +413,8 @@ namespace GodApi.Api.Controllers
                 // 清除媒体文件与分类的关联
                 try
                 {
-                    // 获取文件关联的所有分类
-                    var categories = await _mediaCategoryService.GetCategoriesByMediaItemIdAsync(id);
+                    //TODO 获取文件关联的所有分类
                     
-                    // 移除每个分类关联
-                    foreach (var category in categories)
-                    {
-                        await _mediaCategoryService.RemoveMediaItemFromCategoryAsync(id, category.Id);
-                    }
                 }
                 catch (Exception ex)
                 {
@@ -536,7 +530,7 @@ namespace GodApi.Api.Controllers
                 return ApiResult<StorageUsageDto>.CreateFail("获取存储使用情况失败: " + ex.Message);
             }
         }
-        
+
         /// <summary>
         /// 上传文件分片
         /// </summary>
@@ -588,9 +582,9 @@ namespace GodApi.Api.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "上传文件分片时发生错误: {FileName}, 分片: {ChunkIndex}/{TotalChunks}", 
+                _logger.LogError(ex, "上传文件分片时发生错误: {FileName}, 分片: {ChunkIndex}/{TotalChunks}",
                     request.FileName, request.ChunkIndex, request.TotalChunks);
-                
+
                 return ApiResult<ChunkUploadDto>.CreateFail($"分片上传失败: {ex.Message}");
             }
         }
@@ -626,13 +620,13 @@ namespace GodApi.Api.Controllers
                 // 计算文件校验和 - 对于分片上传，我们使用文件名、大小和MIME类型的组合作为唯一标识
                 // 注意：这种方法不如计算实际文件内容的哈希准确，但对于分片上传来说是一种实用的方法
                 string checksum = CalculateFileIdentifier(request.FileName, request.FileSize, request.MimeType);
-                
+
                 // 检查是否存在相同的文件（基于校验和）
                 var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
                 if (existingFile != null)
                 {
                     _logger.LogInformation($"检测到重复文件: {request.FileName}, 使用已存在的文件: {existingFile.FileName}");
-                    
+
                     // 将现有文件信息包装为响应模型
                     var result = new MediaFileDto
                     {
@@ -649,7 +643,7 @@ namespace GodApi.Api.Controllers
                         CreatedAt = existingFile.CreatedAt,
                         UpdatedAt = existingFile.UpdatedAt
                     };
-                    
+
                     // 清理临时分片文件
                     try
                     {
@@ -661,7 +655,7 @@ namespace GodApi.Api.Controllers
                     {
                         _logger.LogWarning(ex, "清理临时分片文件时发生错误，但不影响文件处理");
                     }
-                    
+
                     return ApiResult<MediaFileDto>.CreateSuccess(result, "已使用已存在的文件，避免重复上传");
                 }
 
@@ -690,16 +684,8 @@ namespace GodApi.Api.Controllers
                 {
                     try
                     {
-                        var success = await _mediaCategoryService.AddMediaItemToCategoryAsync(
-                            savedFile.Id,
-                            request.CategoryId.Value,
-                            0 // 默认排序序号为0
-                        );
+                      //TODO
 
-                        if (!success)
-                        {
-                            _logger.LogWarning("将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 失败", savedFile.Id, request.CategoryId.Value);
-                        }
                     }
                     catch (Exception ex)
                     {
@@ -745,13 +731,13 @@ namespace GodApi.Api.Controllers
         {
             // 创建一个唯一标识符，结合文件名、大小和类型
             string input = $"{fileName}|{fileSize}|{mimeType}";
-            
+
             // 使用MD5计算哈希值（为了简化，直接在这里计算，而不是使用FileUtils）
             using (var md5 = System.Security.Cryptography.MD5.Create())
             {
                 byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(input);
                 byte[] hashBytes = md5.ComputeHash(inputBytes);
-                
+
                 // 将字节数组转换为十六进制字符串
                 var sb = new System.Text.StringBuilder();
                 for (int i = 0; i < hashBytes.Length; i++)
@@ -789,16 +775,16 @@ namespace GodApi.Api.Controllers
                 var fileChecksums = new Dictionary<int, string>(); // 索引 -> 校验和
                 var duplicateFiles = new Dictionary<int, MediaFile>(); // 索引 -> 已存在的文件
                 var filesToUpload = new List<int>(); // 需要上传的文件索引
-                
+
                 for (int i = 0; i < request.Files.Count; i++)
                 {
                     var file = request.Files[i];
                     long sizeInMB = (long)Math.Ceiling(file.Length / (1024.0 * 1024.0));
-                    
+
                     // 计算校验和
                     string checksum = await FileUtils.CalculateChecksumAsync(file);
                     fileChecksums[i] = checksum;
-                    
+
                     // 检查是否存在相同文件
                     var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
                     if (existingFile != null)
@@ -857,14 +843,14 @@ namespace GodApi.Api.Controllers
                     try
                     {
                         var file = request.Files[index];
-                        
+
                         // 计算文件大小
                         long sizeInMB = (long)Math.Ceiling(file.Length / (1024.0 * 1024.0));
-                        
+
                         // 获取文件类型和名称
                         string fileType = file.ContentType;
-                        string fileName = string.IsNullOrEmpty(request.FileNames?[index]) 
-                            ? file.FileName 
+                        string fileName = string.IsNullOrEmpty(request.FileNames?[index])
+                            ? file.FileName
                             : request.FileNames[index];
 
                         // 获取校验和
@@ -887,7 +873,7 @@ namespace GodApi.Api.Controllers
                                 fileType,
                                 sizeInMB,
                                 request.Descriptions != null && request.Descriptions.Count > index
-                                    ? request.Descriptions[index] 
+                                    ? request.Descriptions[index]
                                     : string.Empty,
                                 checksum);
 
@@ -934,16 +920,7 @@ namespace GodApi.Api.Controllers
                     {
                         try
                         {
-                            var success = await _mediaCategoryService.AddMediaItemToCategoryAsync(
-                                mediaFileId,
-                                request.CategoryId.Value,
-                                0 // 默认排序序号为0
-                            );
-
-                            if (!success)
-                            {
-                                _logger.LogWarning("将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 失败", mediaFileId, request.CategoryId.Value);
-                            }
+                            //TODO
                         }
                         catch (Exception ex)
                         {
@@ -955,21 +932,21 @@ namespace GodApi.Api.Controllers
 
                 // 计算重复文件数量
                 int duplicateCount = duplicateFiles.Count;
-                
+
                 if (duplicateCount > 0)
                 {
                     if (filesToUpload.Count == 0)
                     {
                         // 所有文件都是重复的
                         return ApiResult<List<MediaFileDto>>.CreateSuccess(
-                            uploadResults, 
+                            uploadResults,
                             $"所有文件({duplicateCount}个)均已存在，已返回现有文件信息");
                     }
                     else
                     {
                         // 部分文件是重复的
                         return ApiResult<List<MediaFileDto>>.CreateSuccess(
-                            uploadResults, 
+                            uploadResults,
                             $"成功上传{filesToUpload.Count}个新文件，{duplicateCount}个文件已存在(已返回现有文件信息)");
                     }
                 }
@@ -977,13 +954,13 @@ namespace GodApi.Api.Controllers
                 {
                     // 有上传失败的文件，但没有重复文件
                     return ApiResult<List<MediaFileDto>>.CreateSuccess(
-                        uploadResults, 
+                        uploadResults,
                         $"成功上传{successCount}个文件，失败{request.Files.Count - successCount}个文件");
                 }
 
                 // 所有文件都是新的，且全部上传成功
                 return ApiResult<List<MediaFileDto>>.CreateSuccess(
-                    uploadResults, 
+                    uploadResults,
                     $"成功上传{successCount}个文件");
             }
             catch (Exception ex)
@@ -1050,14 +1027,8 @@ namespace GodApi.Api.Controllers
                         // 清除媒体文件与分类的关联
                         try
                         {
-                            // 获取文件关联的所有分类
-                            var categories = await _mediaCategoryService.GetCategoriesByMediaItemIdAsync(id);
-                            
-                            // 移除每个分类关联
-                            foreach (var category in categories)
-                            {
-                                await _mediaCategoryService.RemoveMediaItemFromCategoryAsync(id, category.Id);
-                            }
+                            //TODO 获取文件关联的所有分类
+                           
                         }
                         catch (Exception ex)
                         {
@@ -1095,7 +1066,7 @@ namespace GodApi.Api.Controllers
                     }
                 }
 
-                return ApiResult<BatchDeleteResultDto>.CreateSuccess(result, 
+                return ApiResult<BatchDeleteResultDto>.CreateSuccess(result,
                     $"批量删除完成，成功: {result.SuccessCount}，失败: {result.FailCount}，总计: {result.TotalCount}");
             }
             catch (Exception ex)

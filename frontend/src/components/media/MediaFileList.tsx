@@ -31,7 +31,9 @@ import {
     FileUnknownOutlined,
     AppstoreOutlined,
     BarsOutlined,
-    ReloadOutlined
+    ReloadOutlined,
+    DownOutlined,
+    FilterOutlined
 } from '@ant-design/icons';
 import {
     getMediaFiles,
@@ -42,7 +44,9 @@ import {
     MediaFileQueryParams,
     StorageUsageInfo,
     batchDeleteMediaFiles,
-    BatchDeleteResult
+    BatchDeleteResult,
+    getCategoryTree,
+    MediaCategory
 } from '@/services/mediaService';
 import UploadMediaModal from './UploadMediaModal';
 import EditMediaModal from './EditMediaModal';
@@ -75,14 +79,26 @@ const getFileIcon = (fileType: string) => {
     return <FileOutlined />; // 默认图标
 };
 
+export interface MediaFileListProps {
+    onlyActive?: boolean;
+}
+
 /**
  * 媒体文件列表组件
  */
-const MediaFileList: React.FC = () => {
+const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
     const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
-    const [filters, setFilters] = useState<Partial<MediaFileQueryParams>>({ fileType: '', keyword: '', onlyActive: undefined });
+    const [filters, setFilters] = useState<{
+        fileType: string;
+        keyword: string;
+        categoryId?: string;
+    }>({
+        fileType: '',
+        keyword: '',
+        categoryId: undefined
+    });
     const [storageUsage, setStorageUsage] = useState<StorageUsageInfo | null>(null);
     const [loadingStorage, setLoadingStorage] = useState<boolean>(false);
     const [uploadVisible, setUploadVisible] = useState<boolean>(false);
@@ -95,21 +111,33 @@ const MediaFileList: React.FC = () => {
     const [batchDeleteModalVisible, setBatchDeleteModalVisible] = useState<boolean>(false);
     // 新增状态 - 批量删除确认加载状态
     const [batchDeleteLoading, setBatchDeleteLoading] = useState<boolean>(false);
+    const [categories, setCategories] = useState<MediaCategory[]>([]);
+    const [categoryModalVisible, setCategoryModalVisible] = useState(false);
 
     // 获取媒体文件列表
     const fetchMediaFiles = useCallback(async (page = pagination.current, size = pagination.pageSize) => {
         setLoading(true);
         try {
-            const params: MediaFileQueryParams = {
+            const queryParams: MediaFileQueryParams = {
                 pageIndex: page,
                 pageSize: size,
-                ...filters,
+                keyword: filters.keyword,
             };
-            // 移除空字符串的过滤条件
-            if (params.fileType === '') delete params.fileType;
-            if (params.keyword === '') delete params.keyword;
 
-            const result = await getMediaFiles(params);
+            // 只有在明确指定onlyActive值时才传递
+            if (onlyActive === true || onlyActive === false) {
+                queryParams.onlyActive = onlyActive;
+            }
+
+            if (filters.fileType) {
+                queryParams.fileType = filters.fileType;
+            }
+
+            if (filters.categoryId) {
+                queryParams.categoryId = filters.categoryId;
+            }
+
+            const result = await getMediaFiles(queryParams);
             if (result) {
                 setMediaFiles(result.items || []);
                 setPagination({
@@ -128,7 +156,7 @@ const MediaFileList: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [filters, pagination.current, pagination.pageSize]);
+    }, [filters, pagination.current, pagination.pageSize, onlyActive]);
 
     // 获取存储使用情况
     const fetchStorageUsage = useCallback(async () => {
@@ -148,11 +176,38 @@ const MediaFileList: React.FC = () => {
         }
     }, []);
 
+    // 加载分类列表
+    const loadCategories = useCallback(async () => {
+        try {
+            const result = await getCategoryTree();
+            if (result) {
+                setCategories(result);
+            }
+        } catch (error) {
+            console.error('加载分类失败:', error);
+        }
+    }, []);
+
     // 初始化加载
     useEffect(() => {
-        fetchMediaFiles();
-        fetchStorageUsage();
-    }, [fetchMediaFiles, fetchStorageUsage]);
+        // 只在组件首次挂载时执行一次
+        const initLoad = async () => {
+            await Promise.all([
+                fetchMediaFiles(pagination.current, pagination.pageSize),
+                fetchStorageUsage(),
+                loadCategories()
+            ]);
+        };
+
+        initLoad();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);  // 空依赖数组确保只运行一次
+
+    // 监听过滤条件变化
+    useEffect(() => {
+        fetchMediaFiles(1); // 过滤条件变化时重置到第一页
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [filters]);
 
     // 处理分页变化
     const handleTableChange = (page: number, pageSize?: number) => {
@@ -283,6 +338,67 @@ const MediaFileList: React.FC = () => {
         }
     };
 
+    // 判断是否为图片类型
+    const isImageFile = (fileType: string): boolean => {
+        return fileType.startsWith('image/');
+    };
+
+    // 获取卡片封面
+    const getCardCover = (file: MediaFile) => {
+        if (isImageFile(file.fileType)) {
+            return (
+                <div style={{
+                    height: 140,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    overflow: 'hidden',
+                    backgroundColor: '#f5f5f5',
+                    borderBottom: '1px solid #e8e8e8'
+                }}>
+                    <img
+                        alt={file.fileName}
+                        src={file.url}
+                        style={{
+                            maxWidth: '100%',
+                            maxHeight: '100%',
+                            objectFit: 'contain'
+                        }}
+                        onError={(e) => {
+                            // 图片加载失败时显示图标
+                            const target = e.currentTarget;
+                            target.style.display = 'none';
+                            const parent = target.parentElement;
+                            if (parent) {
+                                const icon = document.createElement('span');
+                                icon.className = 'anticon anticon-file-image';
+                                icon.style.fontSize = '48px';
+                                icon.style.color = '#bbb';
+                                parent.appendChild(icon);
+                            }
+                        }}
+                    />
+                </div>
+            );
+        }
+
+        // 非图片类型显示类型图标
+        return (
+            <div style={{
+                height: 140,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                backgroundColor: '#f5f5f5',
+                borderBottom: '1px solid #e8e8e8'
+            }}>
+                {React.cloneElement(getFileIcon(file.fileType) as React.ReactElement, {
+                    style: { fontSize: 48, color: '#bbb' }
+                })}
+            </div>
+        );
+    };
+
     // 列表视图的列定义
     const columns = [
         {
@@ -381,15 +497,82 @@ const MediaFileList: React.FC = () => {
         },
     ];
 
-    // 卡片渲染逻辑（稍后替换为 MediaCard 组件）
+    // 递归构建分类选择器选项
+    const renderCategoryOptions = (categories: MediaCategory[], level = 0): React.ReactNode[] => {
+        return categories.flatMap(category => {
+            const prefix = level > 0 ? '└ '.padStart(level * 2, '　') : '';
+
+            const options: React.ReactNode[] = [
+                <Select.Option key={category.id} value={category.id}>
+                    {prefix + category.name}
+                </Select.Option>
+            ];
+
+            if (category.children && category.children.length > 0) {
+                options.push(...renderCategoryOptions(category.children, level + 1));
+            }
+
+            return options;
+        });
+    };
+
+    // 分类筛选弹窗
+    const renderCategoryModal = () => (
+        <Modal
+            title="按分类筛选"
+            open={categoryModalVisible}
+            onCancel={() => setCategoryModalVisible(false)}
+            footer={[
+                <Button
+                    key="clear"
+                    onClick={() => {
+                        handleFilterChange({ categoryId: undefined });
+                        setCategoryModalVisible(false);
+                    }}
+                >
+                    清除筛选
+                </Button>,
+                <Button
+                    key="cancel"
+                    onClick={() => setCategoryModalVisible(false)}
+                >
+                    取消
+                </Button>,
+                <Button
+                    key="apply"
+                    type="primary"
+                    onClick={() => {
+                        fetchMediaFiles();
+                        setCategoryModalVisible(false);
+                    }}
+                >
+                    应用
+                </Button>
+            ]}
+        >
+            <Select
+                style={{ width: '100%' }}
+                placeholder="选择分类"
+                value={filters.categoryId}
+                onChange={(value) => handleFilterChange({ categoryId: value })}
+                allowClear
+                showSearch
+                optionFilterProp="children"
+            >
+                {renderCategoryOptions(categories)}
+            </Select>
+        </Modal>
+    );
+
+    // 卡片渲染逻辑
     const renderCards = () => (
         <Row gutter={[16, 16]}>
             {mediaFiles.map(file => (
                 <Col key={file.id} xs={24} sm={12} md={8} lg={6} xl={4}>
                     <Card
                         hoverable
-                        variant="outlined"
-                        // cover={<img alt={file.fileName} src={file.url} />} // 暂时注释，需要判断类型
+                        style={{ height: '100%' }}
+                        cover={getCardCover(file)}
                         actions={[
                             <Tooltip title="编辑"><EditOutlined key="edit" onClick={() => handleEdit(file)} /></Tooltip>,
                             <Tooltip title="预览"><EyeOutlined key="preview" onClick={() => window.open(file.url, '_blank')} /></Tooltip>,
@@ -397,7 +580,7 @@ const MediaFileList: React.FC = () => {
                                 title={`确定删除文件 "${file.fileName}" 吗？`}
                                 onConfirm={() => handleDelete(file.id)}
                             >
-                                <Tooltip title="删除"> <DeleteOutlined key="delete" /></Tooltip>
+                                <Tooltip title="删除"><DeleteOutlined key="delete" /></Tooltip>
                             </Popconfirm>,
                         ]}
                     >
@@ -405,10 +588,16 @@ const MediaFileList: React.FC = () => {
                             avatar={getFileIcon(file.fileType)}
                             title={<Tooltip title={file.fileName}>{file.fileName}</Tooltip>}
                             description={
-                                <Space direction="vertical" size="small">
-                                    <span>{formatFileSize(file.sizeInMB * 1024 * 1024)}</span>
-                                    <span>{formatDate(file.createdAt)}</span>
-                                    <Switch checked={file.isActive} onChange={() => handleToggleActive(file)} size="small" />
+                                <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                        <span>{formatFileSize(file.sizeInMB * 1024 * 1024)}</span>
+                                        <Switch
+                                            checked={file.isActive}
+                                            onChange={() => handleToggleActive(file)}
+                                            size="small"
+                                        />
+                                    </div>
+                                    <span style={{ fontSize: '12px', color: '#999' }}>{formatDate(file.createdAt)}</span>
                                 </Space>
                             }
                         />
@@ -462,6 +651,13 @@ const MediaFileList: React.FC = () => {
                                 <Option value="application/zip">压缩包</Option>
                                 {/* 可以添加更多类型 */}
                             </Select>
+                            <Button
+                                icon={<FilterOutlined />}
+                                onClick={() => setCategoryModalVisible(true)}
+                                type={filters.categoryId ? "primary" : "default"}
+                            >
+                                分类筛选
+                            </Button>
                             <Search
                                 placeholder="搜索文件名或描述"
                                 value={filters.keyword}
@@ -490,7 +686,7 @@ const MediaFileList: React.FC = () => {
             {/* 根据显示模式渲染列表或卡片 */}
             {displayMode === 'list' ? (
                 <Table
-                    columns={columns}
+                    columns={columns as any}
                     dataSource={mediaFiles}
                     loading={loading}
                     rowKey="id"
@@ -559,6 +755,9 @@ const MediaFileList: React.FC = () => {
                 <p>您确定要删除选中的 {selectedFileIds.length} 个文件吗？</p>
                 <p>此操作不可恢复，请谨慎操作。</p>
             </Modal>
+
+            {/* 分类筛选弹窗 */}
+            {renderCategoryModal()}
         </div>
     );
 };

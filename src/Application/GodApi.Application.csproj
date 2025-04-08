@@ -17,6 +17,11 @@
     <PackageReference Include="AutoMapper" Version="14.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Content\Interfaces\" />
+    <Folder Include="Content\Services\" />
+  </ItemGroup>
+
   
 
  

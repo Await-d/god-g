@@ -55,6 +55,7 @@ export interface MediaFileQueryParams {
     fileType?: string;
     keyword?: string;
     onlyActive?: boolean;
+    categoryId?: string;
 }
 
 // 媒体文件上传参数

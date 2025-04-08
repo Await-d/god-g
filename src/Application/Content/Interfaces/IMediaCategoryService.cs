@@ -90,54 +90,7 @@ public interface IMediaCategoryService
     Task<IEnumerable<MediaCategoryDto>> GetChildCategoriesAsync(
         Guid parentId,
         CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 获取媒体项所属的分类
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>分类列表</returns>
-    Task<IEnumerable<MediaCategoryDto>> GetCategoriesByMediaItemIdAsync(
-        Guid mediaItemId,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 获取分类下的媒体项
-    /// </summary>
-    /// <param name="categoryId">分类ID</param>
-    /// <param name="includeSubcategories">是否包含子分类的媒体项</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>媒体项列表</returns>
-    Task<IEnumerable<MediaItemDto>> GetMediaItemsByCategoryIdAsync(
-        Guid categoryId,
-        bool includeSubcategories = false,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 将媒体项添加到分类
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <param name="categoryId">分类ID</param>
-    /// <param name="sortOrder">排序序号</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>操作是否成功</returns>
-    Task<bool> AddMediaItemToCategoryAsync(
-        Guid mediaItemId,
-        Guid categoryId,
-        int sortOrder = 0,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 从分类中移除媒体项
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <param name="categoryId">分类ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>操作是否成功</returns>
-    Task<bool> RemoveMediaItemFromCategoryAsync(
-        Guid mediaItemId,
-        Guid categoryId,
-        CancellationToken cancellationToken = default);
+    
 
     /// <summary>
     /// 删除分类

@@ -178,9 +178,8 @@ public class MediaCategoryService : IMediaCategoryService
 
             var categoryDto = _mapper.Map<MediaCategoryDto>(category);
 
-            // 获取媒体项数量
-            var mediaItems = await _mediaCategoryRepository.GetMediaItemsByCategoryIdAsync(id);
-            categoryDto.MediaItemCount = mediaItems.Count();
+            // TODO 获取媒体项数量
+            categoryDto.MediaItemCount = 0;
 
             return categoryDto;
         }
@@ -245,114 +244,7 @@ public class MediaCategoryService : IMediaCategoryService
             throw new ContentProcessingException($"获取子媒体分类失败: {ex.Message}");
         }
     }
-
-    /// <summary>
-    /// 获取媒体项所属的分类
-    /// </summary>
-    public async Task<IEnumerable<MediaCategoryDto>> GetCategoriesByMediaItemIdAsync(
-        Guid mediaItemId,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var categories = await _mediaCategoryRepository.GetByMediaItemIdAsync(mediaItemId);
-            return _mapper.Map<IEnumerable<MediaCategoryDto>>(categories);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "获取媒体项所属分类失败: {MediaItemId}", mediaItemId);
-            throw new ContentProcessingException($"获取媒体项所属分类失败: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// 获取分类下的媒体项
-    /// </summary>
-    public async Task<IEnumerable<MediaItemDto>> GetMediaItemsByCategoryIdAsync(
-        Guid categoryId,
-        bool includeSubcategories = false,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var mediaItems = await _mediaCategoryRepository.GetMediaItemsByCategoryIdAsync(categoryId, includeSubcategories);
-            return _mapper.Map<IEnumerable<MediaItemDto>>(mediaItems);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "获取分类下的媒体项失败: {CategoryId}", categoryId);
-            throw new ContentProcessingException($"获取分类下的媒体项失败: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// 将媒体项添加到分类
-    /// </summary>
-    public async Task<bool> AddMediaItemToCategoryAsync(
-        Guid mediaItemId,
-        Guid categoryId,
-        int sortOrder = 0,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            // 获取分类
-            var category = await _mediaCategoryRepository.GetByIdAsync(categoryId);
-            if (category == null)
-            {
-                throw new ResourceNotFoundException("MediaCategory", categoryId);
-            }
-
-            // 使用IMediaCategoryRepository的方法获取关联
-            var mediaItems = await _mediaCategoryRepository.GetMediaItemsByCategoryIdAsync(categoryId);
-            var mediaItem = mediaItems.FirstOrDefault(m => m.Id == mediaItemId);
-
-            // 如果媒体项不存在，则返回失败
-            if (mediaItem == null)
-            {
-                throw new ResourceNotFoundException("MediaItem", mediaItemId);
-            }
-
-            // 添加媒体项到分类（此处应该已经有关联关系，仅更新关联记录）
-            await _mediaCategoryRepository.GetMediaCategoryItemAsync(mediaItemId, categoryId);
-
-            // 模拟操作成功
-            return true;
-        }
-        catch (Exception ex) when (!(ex is ResourceNotFoundException))
-        {
-            _logger.LogError(ex, "将媒体项添加到分类失败: {MediaItemId}, {CategoryId}", mediaItemId, categoryId);
-            throw new ContentProcessingException($"将媒体项添加到分类失败: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// 从分类中移除媒体项
-    /// </summary>
-    public async Task<bool> RemoveMediaItemFromCategoryAsync(
-        Guid mediaItemId,
-        Guid categoryId,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            // 获取媒体项与分类的关联
-            var relation = await _mediaCategoryRepository.GetMediaCategoryItemAsync(mediaItemId, categoryId);
-            if (relation == null)
-            {
-                return false;
-            }
-
-            // 移除关联
-            return await _mediaCategoryRepository.RemoveMediaCategoryItemAsync(relation);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "从分类中移除媒体项失败: {MediaItemId}, {CategoryId}", mediaItemId, categoryId);
-            throw new ContentProcessingException($"从分类中移除媒体项失败: {ex.Message}");
-        }
-    }
-
+    
     /// <summary>
     /// 删除分类
     /// </summary>

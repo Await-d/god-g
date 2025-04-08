@@ -62,22 +62,7 @@ public interface IMediaCategoryRepository : IRepository<MediaCategory>
     /// <param name="path">分类路径</param>
     /// <returns>分类实体</returns>
     Task<MediaCategory> GetByPathAsync(string path);
-
-    /// <summary>
-    /// 获取媒体项的所有分类
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <returns>媒体项的分类列表</returns>
-    Task<IEnumerable<MediaCategory>> GetByMediaItemIdAsync(Guid mediaItemId);
-
-    /// <summary>
-    /// 获取分类下的所有媒体项
-    /// </summary>
-    /// <param name="categoryId">分类ID</param>
-    /// <param name="includeSubcategories">是否包含子分类的媒体项</param>
-    /// <returns>分类下的媒体项列表</returns>
-    Task<IEnumerable<MediaItem>> GetMediaItemsByCategoryIdAsync(Guid categoryId, bool includeSubcategories = false);
-
+    
     /// <summary>
     /// 删除分类
     /// </summary>
@@ -90,19 +75,5 @@ public interface IMediaCategoryRepository : IRepository<MediaCategory>
     /// </summary>
     /// <returns>分类总数</returns>
     Task<int> GetCountAsync();
-
-    /// <summary>
-    /// 获取媒体项与分类的关联
-    /// </summary>
-    /// <param name="mediaItemId">媒体项ID</param>
-    /// <param name="categoryId">分类ID</param>
-    /// <returns>媒体项与分类的关联</returns>
-    Task<MediaCategoryItem> GetMediaCategoryItemAsync(Guid mediaItemId, Guid categoryId);
-
-    /// <summary>
-    /// 移除媒体项与分类的关联
-    /// </summary>
-    /// <param name="relation">媒体项与分类的关联</param>
-    /// <returns>是否成功删除</returns>
-    Task<bool> RemoveMediaCategoryItemAsync(MediaCategoryItem relation);
+    
 }

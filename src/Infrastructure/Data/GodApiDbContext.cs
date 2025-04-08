@@ -57,11 +57,6 @@ public class GodApiDbContext : DbContext
     /// </summary>
     public DbSet<MediaCategory> MediaCategorys { get; set; }
 
-    /// <summary>   
-    /// 媒体分类项
-    /// </summary>
-    public DbSet<MediaCategoryItem> MediaCategoryItems { get; set; }
-
     /// <summary>
     /// 内容
     /// </summary>

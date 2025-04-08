@@ -79,38 +79,38 @@ public class MediaFileChunkUploadRequestVo
     /// </summary>
     [Required(ErrorMessage = "文件分片不能为空")]
     public IFormFile File { get; set; }
-    
+
     /// <summary>
     /// 文件名称
     /// </summary>
     [Required(ErrorMessage = "文件名称不能为空")]
     [StringLength(100, ErrorMessage = "文件名称长度不能超过100个字符")]
     public string FileName { get; set; }
-    
+
     /// <summary>
     /// 临时ID（用于标识分片属于哪个完整文件）
     /// </summary>
     [Required(ErrorMessage = "临时ID不能为空")]
     public string TempId { get; set; }
-    
+
     /// <summary>
     /// 分片索引
     /// </summary>
     [Required(ErrorMessage = "分片索引不能为空")]
     public int ChunkIndex { get; set; }
-    
+
     /// <summary>
     /// 总分片数
     /// </summary>
     [Required(ErrorMessage = "总分片数不能为空")]
     public int TotalChunks { get; set; }
-    
+
     /// <summary>
     /// 文件描述
     /// </summary>
     [StringLength(500, ErrorMessage = "文件描述长度不能超过500个字符")]
     public string? Description { get; set; }
-    
+
     /// <summary>
     /// 分类ID
     /// </summary>
@@ -128,37 +128,37 @@ public class MediaFileMergeChunksRequestVo
     [Required(ErrorMessage = "文件名称不能为空")]
     [StringLength(100, ErrorMessage = "文件名称长度不能超过100个字符")]
     public string FileName { get; set; }
-    
+
     /// <summary>
     /// 临时ID（用于标识分片属于哪个完整文件）
     /// </summary>
     [Required(ErrorMessage = "临时ID不能为空")]
     public string TempId { get; set; }
-    
+
     /// <summary>
     /// 总分片数
     /// </summary>
     [Required(ErrorMessage = "总分片数不能为空")]
     public int TotalChunks { get; set; }
-    
+
     /// <summary>
     /// 文件大小（字节）
     /// </summary>
     [Required(ErrorMessage = "文件大小不能为空")]
     public long FileSize { get; set; }
-    
+
     /// <summary>
     /// MIME类型
     /// </summary>
     [Required(ErrorMessage = "MIME类型不能为空")]
     public string MimeType { get; set; }
-    
+
     /// <summary>
     /// 文件描述
     /// </summary>
     [StringLength(500, ErrorMessage = "文件描述长度不能超过500个字符")]
     public string? Description { get; set; }
-    
+
     /// <summary>
     /// 分类ID
     /// </summary>
