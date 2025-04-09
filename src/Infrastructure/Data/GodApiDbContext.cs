@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using GodApi.Domain.Models.Analytics;
 using GodApi.Domain.Models.Auth;
 using GodApi.Domain.Models.Content;
-using GodApi.Domain.Models.Route;
 using GodApi.Domain.Models.Technical;
 
 namespace GodApi.Infrastructure.Data;
@@ -58,11 +57,6 @@ public class GodApiDbContext : DbContext
     public DbSet<MediaCategory> MediaCategorys { get; set; }
 
     /// <summary>
-    /// 内容
-    /// </summary>
-    public DbSet<Content> Contents { get; set; }
-
-    /// <summary>
     /// VIP订阅
     /// </summary>
     public DbSet<VipSubscription> VipSubscriptions { get; set; }
@@ -76,42 +70,7 @@ public class GodApiDbContext : DbContext
     /// 系统指标
     /// </summary>
     public DbSet<SystemMetric> SystemMetrics { get; set; }
-
-    /// <summary>
-    /// 自定义路由
-    /// </summary>
-    public DbSet<CustomRoute> CustomRoutes { get; set; }
-
-    /// <summary>
-    /// 免费路由信息
-    /// </summary>
-    public DbSet<FreeRouteInfo> FreeRouteInfos { get; set; }
-
-    /// <summary>
-    /// 免费路由配额
-    /// </summary>
-    public DbSet<FreeRouteQuota> FreeRouteQuotas { get; set; }
-
-    /// <summary>
-    /// 免费路由IP白名单
-    /// </summary>
-    public DbSet<FreeRouteIpWhitelist> FreeRouteIpWhitelists { get; set; }
-
-    /// <summary>
-    /// 免费路由使用记录
-    /// </summary>
-    public DbSet<FreeRouteUsage> FreeRouteUsages { get; set; }
-
-    /// <summary>
-    /// 路由模板
-    /// </summary>
-    public DbSet<RouteTemplate> RouteTemplates { get; set; }
-
-    /// <summary>
-    /// 路由审核记录
-    /// </summary>
-    public DbSet<RouteReview> RouteReviews { get; set; }
-
+    
     /// <summary>
     /// 初始化数据库上下文
     /// </summary>
@@ -184,22 +143,7 @@ public class GodApiDbContext : DbContext
     /// <param name="modelBuilder">模型构建器</param>
     private void ConfigureEntitiesForSQLite(ModelBuilder modelBuilder)
     {
-        // 配置内容实体
-        modelBuilder.Entity<GodApi.Domain.Models.Content.Content>(entity =>
-        {
-            entity.ToTable("Contents");
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.Body).IsRequired(); // 不指定类型，让EF Core自动映射为SQLite兼容类型
-            entity.Property(e => e.Tags).IsRequired(); // 不指定类型，让EF Core自动映射为SQLite兼容类型
-
-            // 创建索引
-            entity.HasIndex(e => e.Title);
-            entity.HasIndex(e => e.AuthorId);
-            entity.HasIndex(e => e.PublishDate);
-            entity.HasIndex(e => e.Status);
-        });
-
+      
         // 配置第三方认证提供商实体
         modelBuilder.Entity<GodApi.Domain.Models.Auth.AuthProvider>(entity =>
         {

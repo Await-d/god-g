@@ -12,7 +12,6 @@ namespace GodApi.Domain.Services.Access
     {
         private readonly IUserResourceUsageRepository _resourceUsageRepository;
         private readonly IVipSubscriptionRepository _vipSubscriptionRepository;
-        private readonly ICustomRouteRepository _customRouteRepository;
         private readonly IMediaFileRepository _mediaFileRepository;
         private readonly ILogger<ResourceQuotaService> _logger;
         private readonly IUserRepository _userRepository;
@@ -23,7 +22,6 @@ namespace GodApi.Domain.Services.Access
         public ResourceQuotaService(
             IUserResourceUsageRepository resourceUsageRepository,
             IVipSubscriptionRepository vipSubscriptionRepository,
-            ICustomRouteRepository customRouteRepository,
             IMediaFileRepository mediaFileRepository,
             IDomainEventService domainEventService,
             ILogger<ResourceQuotaService> logger,
@@ -32,7 +30,6 @@ namespace GodApi.Domain.Services.Access
         {
             _resourceUsageRepository = resourceUsageRepository ?? throw new ArgumentNullException(nameof(resourceUsageRepository));
             _vipSubscriptionRepository = vipSubscriptionRepository ?? throw new ArgumentNullException(nameof(vipSubscriptionRepository));
-            _customRouteRepository = customRouteRepository ?? throw new ArgumentNullException(nameof(customRouteRepository));
             _mediaFileRepository = mediaFileRepository ?? throw new ArgumentNullException(nameof(mediaFileRepository));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
@@ -278,8 +275,8 @@ namespace GodApi.Domain.Services.Access
         {
             try
             {
-                var routes = await _customRouteRepository.GetByUserIdAsync(userId);
-                var count = routes.Count();
+                //TODO 获取路由数据
+                var count = 0;
 
                 var usage = await EnsureUserResourceUsageExistsAsync(userId);
                 usage = await _resourceUsageRepository.SetCustomRouteCountAsync(userId, count);

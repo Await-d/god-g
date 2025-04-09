@@ -1,8 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using GodApi.Application.Analytics.Mapping;
 using GodApi.Application.Content.Mapping;
-using GodApi.Application.Routes.Interfaces;
-using GodApi.Application.Routes.Services;
 
 namespace GodApi.Application;
 

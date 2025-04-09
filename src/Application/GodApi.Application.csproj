@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Folder Include="Content\Interfaces\" />
+    <Folder Include="Content\Queries\" />
     <Folder Include="Content\Services\" />
   </ItemGroup>
 

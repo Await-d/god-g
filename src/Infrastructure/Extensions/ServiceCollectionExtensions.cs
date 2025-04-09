@@ -4,7 +4,6 @@ using GodApi.Domain.Repositories.Auth;
 using GodApi.Domain.Services;
 using GodApi.Domain.Services.Access;
 using GodApi.Domain.Services.Analytics;
-using GodApi.Domain.Services.Content;
 using GodApi.Domain.Services.Creative;
 using GodApi.Domain.Services.Route;
 using GodApi.Infrastructure.Data;
@@ -58,7 +57,6 @@ public static class ServiceCollectionExtensions
         // 注册各个领域服务
         services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
-        services.AddScoped<IContentService, ContentService>();
         services.AddScoped<ICreativeService, CreativeService>();
         services.AddScoped<IRouteService, RouteService>();
         services.AddScoped<IOAuthService, OAuthService>();
@@ -68,13 +66,8 @@ public static class ServiceCollectionExtensions
         // 注册VIP服务
         services.AddScoped<IVipService, VipService>();
 
-        // 添加免费路由服务
-        services.AddScoped<IFreeRouteService, FreeRouteService>();
-
         // 注册各种服务
         services.AddScoped<GodApi.Domain.Services.Access.IResourceQuotaService, GodApi.Domain.Services.Access.ResourceQuotaService>();
-        // 在其他服务注册之后添加
-        services.AddScoped<IRandomContentSelectionService, RandomContentSelectionService>();
         // 添加密码哈希服务
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         return services;
@@ -300,9 +293,6 @@ public static class ServiceCollectionExtensions
         // 注册通用仓储
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
-        // 注册内容仓储
-        services.AddScoped<IContentRepository, ContentRepository>();
-
         // 注册用户仓储
         services.AddScoped<IUserRepository, UserRepository>();
 
@@ -313,9 +303,6 @@ public static class ServiceCollectionExtensions
 
         // 注册VIP订阅仓储
         services.AddScoped<IVipSubscriptionRepository, VipSubscriptionRepository>();
-
-        // 注册自定义路由仓储
-        services.AddScoped<ICustomRouteRepository, CustomRouteRepository>();
 
         // 注册媒体文件仓储
         services.AddScoped<IMediaFileRepository, MediaFileRepository>();
@@ -328,15 +315,6 @@ public static class ServiceCollectionExtensions
 
         // 注册媒体分类仓储
         services.AddScoped<IMediaCategoryRepository, GodApi.Infrastructure.Data.Repositories.MediaCategoryRepository>();
-
-        // 注册路由模板仓储
-        services.AddScoped<IRouteTemplateRepository, RouteTemplateRepository>();
-
-        // 注册免费路由仓储
-        services.AddScoped<IFreeRouteRepository, FreeRouteRepository>();
-
-        // 注册路由审核仓储
-        services.AddScoped<IRouteReviewRepository, RouteReviewRepository>();
 
         // 注册用户第三方账号仓储
         services.AddScoped<IUserOAuthRepository, UserOAuthRepository>();

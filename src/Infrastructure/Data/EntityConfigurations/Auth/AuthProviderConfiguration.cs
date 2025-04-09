@@ -12,7 +12,7 @@ namespace GodApi.Infrastructure.Data.EntityConfigurations.Auth
     {
         public void Configure(EntityTypeBuilder<AuthProvider> builder)
         {
-            builder.ToTable("auth_providers");
+            builder.ToTable("AuthProviders");
 
             builder.HasKey(p => p.Id);
             builder.Property(p => p.Id).ValueGeneratedNever();

@@ -8,10 +8,6 @@ using GodApi.Application.Common;
 using GodApi.Application.Content;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Content.Services;
-using GodApi.Domain.Services.Content;
-using GodApi.Application.Routes.Interfaces;
-using GodApi.Application.Routes.Services;
-using GodApi.Domain.Services;
 using GodApi.Domain.Services.Access;
 using GodApi.Infrastructure.Common.Commands;
 using GodApi.Infrastructure.Common.Queries;
@@ -30,14 +26,6 @@ public static class DependencyInjection
 
         // 注册媒体分类服务
         services.AddScoped<IMediaCategoryService, MediaCategoryService>();
-
-        // 注册应用服务
-        services.AddScoped<ICustomRouteService, CustomRouteService>();
-        services.AddScoped<IFreeRouteApplicationService, FreeRouteApplicationService>();
-        // 注册各个应用服务
-        services.AddScoped<IContentApplicationService, ContentApplicationService>();
-        // 注册路由模板服务
-        services.AddScoped<GodApi.Application.Routes.Interfaces.IRouteTemplateService, GodApi.Application.Routes.Services.RouteTemplateService>();
 
         // 注册用户服务
         services.AddScoped<IUserService, UserService>();
