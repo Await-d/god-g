@@ -28,6 +28,17 @@ public class MediaFileUploadRequestVo
     /// </summary>
     [StringLength(500, ErrorMessage = "文件描述长度不能超过500个字符")]
     public string? Description { get; set; }
+
+    /// <summary>
+    /// 标签，以逗号分隔
+    /// </summary>
+    [StringLength(100, ErrorMessage = "标签不能超过100个字符")]
+    public string? Tags { get; set; }
+
+    /// <summary>
+    /// 分类ID
+    /// </summary>
+    public Guid? CategoryId { get; set; }
 }
 
 /// <summary>
@@ -173,19 +184,30 @@ public class MediaFileUpdateRequestVo
     /// <summary>
     /// 文件名称
     /// </summary>
-    [StringLength(100, ErrorMessage = "文件名称长度不能超过100个字符")]
+    [StringLength(200, ErrorMessage = "文件名称不能超过200个字符")]
     public string FileName { get; set; }
 
     /// <summary>
     /// 文件描述
     /// </summary>
-    [StringLength(500, ErrorMessage = "文件描述长度不能超过500个字符")]
-    public string? Description { get; set; }
+    [StringLength(500, ErrorMessage = "文件描述不能超过500个字符")]
+    public string Description { get; set; }
 
     /// <summary>
     /// 是否启用
     /// </summary>
     public bool? IsActive { get; set; }
+
+    /// <summary>
+    /// 标签，以逗号分隔
+    /// </summary>
+    [StringLength(100, ErrorMessage = "标签不能超过100个字符")]
+    public string Tags { get; set; }
+
+    /// <summary>
+    /// 分类ID
+    /// </summary>
+    public Guid? CategoryId { get; set; }
 }
 
 /// <summary>
@@ -212,6 +234,11 @@ public class MediaFileQueryRequestVo
     /// 是否只显示启用的文件
     /// </summary>
     public bool? OnlyActive { get; set; }
+
+    /// <summary>
+    /// 分类ID
+    /// </summary>
+    public Guid? CategoryId { get; set; }
 
     /// <summary>
     /// 页码

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GodApi.Domain.Models.Technical;
+using GodApi.Domain.Models.Access;
 
 namespace GodApi.Domain.Models.Content;
 
@@ -45,6 +46,11 @@ public class MediaCategory : Entity
     public List<MediaCategory> Children { get; private set; }
 
     /// <summary>
+    /// 文件列表（导航属性）
+    /// </summary>
+    public List<MediaFile> Files { get; private set; }
+
+    /// <summary>
     /// 分类路径（完整路径，格式：/根分类/子分类/当前分类）
     /// </summary>
     public string Path { get; private set; }
@@ -75,6 +81,7 @@ public class MediaCategory : Entity
     private MediaCategory()
     {
         Children = new List<MediaCategory>();
+        Files = new List<MediaFile>();
     }
 
     /// <summary>
@@ -101,6 +108,7 @@ public class MediaCategory : Entity
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
         Children = new List<MediaCategory>();
+        Files = new List<MediaFile>();
     }
 
     /// <summary>
@@ -134,6 +142,7 @@ public class MediaCategory : Entity
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
         Children = new List<MediaCategory>();
+        Files = new List<MediaFile>();
     }
 
     /// <summary>
@@ -252,11 +261,53 @@ public class MediaCategory : Entity
     }
 
     /// <summary>
+    /// 添加文件到分类
+    /// </summary>
+    /// <param name="file">媒体文件</param>
+    public void AddFile(MediaFile file)
+    {
+        if (file == null)
+        {
+            throw new ArgumentNullException(nameof(file), "文件不能为空");
+        }
+
+        if (!Files.Contains(file))
+        {
+            Files.Add(file);
+            file.SetCategory(this); // 设置文件的分类
+        }
+    }
+
+    /// <summary>
+    /// 从分类中移除文件
+    /// </summary>
+    /// <param name="file">媒体文件</param>
+    public void RemoveFile(MediaFile file)
+    {
+        if (file == null)
+        {
+            throw new ArgumentNullException(nameof(file), "文件不能为空");
+        }
+
+        if (Files.Contains(file))
+        {
+            Files.Remove(file);
+            file.ClearCategory(); // 清除文件的分类
+        }
+    }
+
+    /// <summary>
     /// 停用分类
     /// </summary>
     public void Deactivate()
     {
         IsActive = false;
         UpdatedAt = DateTime.UtcNow;
+
+        // 同时停用关联的文件
+        foreach (var file in Files)
+        {
+            file.Deactivate();
+        }
     }
 }

@@ -168,26 +168,8 @@ public class MediaCategoryService : IMediaCategoryService
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var category = await _mediaCategoryRepository.GetByIdAsync(id);
-            if (category == null)
-            {
-                throw new ResourceNotFoundException("MediaCategory", id);
-            }
-
-            var categoryDto = _mapper.Map<MediaCategoryDto>(category);
-
-            // TODO 获取媒体项数量
-            categoryDto.MediaItemCount = 0;
-
-            return categoryDto;
-        }
-        catch (Exception ex) when (!(ex is ResourceNotFoundException))
-        {
-            _logger.LogError(ex, "获取媒体分类失败: {Id}", id);
-            throw new ContentProcessingException($"获取媒体分类失败: {ex.Message}");
-        }
+        var category = await _mediaCategoryRepository.GetByIdAsync(id);
+        return ToDto(category);
     }
 
     /// <summary>
@@ -196,16 +178,8 @@ public class MediaCategoryService : IMediaCategoryService
     public async Task<IEnumerable<MediaCategoryDto>> GetCategoryTreeAsync(
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var categories = await _mediaCategoryRepository.GetCategoryTreeAsync();
-            return _mapper.Map<IEnumerable<MediaCategoryDto>>(categories);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "获取媒体分类树失败");
-            throw new ContentProcessingException($"获取媒体分类树失败: {ex.Message}");
-        }
+        var categoryTree = await _mediaCategoryRepository.GetCategoryTreeAsync();
+        return categoryTree.Select(c => ToDto(c)).ToList();
     }
 
     /// <summary>
@@ -214,16 +188,8 @@ public class MediaCategoryService : IMediaCategoryService
     public async Task<IEnumerable<MediaCategoryDto>> GetRootCategoriesAsync(
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var rootCategories = await _mediaCategoryRepository.GetRootCategoriesAsync();
-            return _mapper.Map<IEnumerable<MediaCategoryDto>>(rootCategories);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "获取根媒体分类失败");
-            throw new ContentProcessingException($"获取根媒体分类失败: {ex.Message}");
-        }
+        var rootCategories = await _mediaCategoryRepository.GetRootCategoriesAsync();
+        return rootCategories.Select(c => ToDto(c)).ToList();
     }
 
     /// <summary>
@@ -233,18 +199,10 @@ public class MediaCategoryService : IMediaCategoryService
         Guid parentId,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var childCategories = await _mediaCategoryRepository.GetChildrenAsync(parentId);
-            return _mapper.Map<IEnumerable<MediaCategoryDto>>(childCategories);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "获取子媒体分类失败: {ParentId}", parentId);
-            throw new ContentProcessingException($"获取子媒体分类失败: {ex.Message}");
-        }
+        var childCategories = await _mediaCategoryRepository.GetChildrenAsync(parentId);
+        return childCategories.Select(c => ToDto(c)).ToList();
     }
-    
+
     /// <summary>
     /// 删除分类
     /// </summary>
@@ -330,5 +288,30 @@ public class MediaCategoryService : IMediaCategoryService
             _logger.LogError(ex, "停用媒体分类失败: {Id}", id);
             throw new ContentProcessingException($"停用媒体分类失败: {ex.Message}");
         }
+    }
+
+    private MediaCategoryDto ToDto(MediaCategory category)
+    {
+        if (category == null)
+        {
+            return null;
+        }
+
+        return new MediaCategoryDto
+        {
+            Id = category.Id,
+            Name = category.Name,
+            Description = category.Description,
+            SortOrder = category.SortOrder,
+            ParentId = category.ParentId,
+            ParentName = category.Parent?.Name,
+            Path = category.Path,
+            Level = category.Level,
+            IsActive = category.IsActive,
+            CreatedAt = category.CreatedAt,
+            UpdatedAt = category.UpdatedAt,
+            FileCount = category.Files?.Count ?? 0,
+            Children = category.Children?.Select(c => ToDto(c)).ToList() ?? new List<MediaCategoryDto>()
+        };
     }
 }

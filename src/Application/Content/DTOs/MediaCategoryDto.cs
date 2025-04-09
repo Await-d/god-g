@@ -69,7 +69,7 @@ public class MediaCategoryDto
     public DateTime UpdatedAt { get; set; }
 
     /// <summary>
-    /// 媒体项数量
+    /// 媒体文件数量
     /// </summary>
-    public int MediaItemCount { get; set; }
+    public int FileCount { get; set; }
 }

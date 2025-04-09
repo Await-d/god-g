@@ -1,21 +1,22 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
+using GodApi.Api.Extensions;
 using GodApi.Api.Models.Requests;
 using GodApi.Api.Models.Responses;
-using GodApi.Application.Media.Dtos;
 using GodApi.Application.Content.Interfaces;
+using GodApi.Application.Media.Dtos;
 using GodApi.Application.Responses;
 using GodApi.Domain.Models.Access;
 using GodApi.Domain.Repositories;
-using GodApi.Domain.Services.Access;
 using GodApi.Domain.Services.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using System.Security.Claims;
 using GodApi.Infrastructure.Utils;
 
 namespace GodApi.Api.Controllers
@@ -30,8 +31,8 @@ namespace GodApi.Api.Controllers
     {
         private readonly IMediaFileRepository _mediaFileRepository;
         private readonly IFileStorageService _fileStorageService;
-        private readonly IResourceQuotaService _resourceQuotaService;
         private readonly IMediaCategoryService _mediaCategoryService;
+        private readonly IMediaCategoryRepository _mediaCategoryRepository;
         private readonly ILogger<MediaFileController> _logger;
 
         /// <summary>
@@ -39,20 +40,20 @@ namespace GodApi.Api.Controllers
         /// </summary>
         /// <param name="mediaFileRepository">媒体文件仓储</param>
         /// <param name="fileStorageService">文件存储服务</param>
-        /// <param name="resourceQuotaService">资源配额服务</param>
         /// <param name="mediaCategoryService">媒体分类服务</param>
+        /// <param name="mediaCategoryRepository">媒体分类仓储</param>
         /// <param name="logger">日志记录器</param>
         public MediaFileController(
             IMediaFileRepository mediaFileRepository,
             IFileStorageService fileStorageService,
-            IResourceQuotaService resourceQuotaService,
             IMediaCategoryService mediaCategoryService,
+            IMediaCategoryRepository mediaCategoryRepository,
             ILogger<MediaFileController> logger)
         {
             _mediaFileRepository = mediaFileRepository;
             _fileStorageService = fileStorageService;
-            _resourceQuotaService = resourceQuotaService;
             _mediaCategoryService = mediaCategoryService;
+            _mediaCategoryRepository = mediaCategoryRepository;
             _logger = logger;
         }
 
@@ -95,6 +96,11 @@ namespace GodApi.Api.Controllers
                     filteredFiles = filteredFiles.Where(f => f.IsActive == query.OnlyActive.Value);
                 }
 
+                if (query.CategoryId.HasValue && query.CategoryId != Guid.Empty)
+                {
+                    filteredFiles = filteredFiles.Where(f => f.CategoryId == query.CategoryId);
+                }
+
                 // 计算总记录数
                 int totalCount = filteredFiles.Count();
 
@@ -118,6 +124,9 @@ namespace GodApi.Api.Controllers
                         FileType = file.FileType,
                         SizeInMB = file.SizeInMB,
                         Description = file.Description,
+                        CategoryId = file.CategoryId,
+                        CategoryName = file.Category?.Name,
+                        CategoryPath = file.Category?.Path,
                         IsActive = file.IsActive,
                         Url = await _fileStorageService.GetFileUrlAsync(file.FilePath),
                         Tags = "", // TODO: 添加标签支持
@@ -183,6 +192,9 @@ namespace GodApi.Api.Controllers
                     FileType = file.FileType,
                     SizeInMB = file.SizeInMB,
                     Description = file.Description,
+                    CategoryId = file.CategoryId,
+                    CategoryName = file.Category?.Name,
+                    CategoryPath = file.Category?.Path,
                     IsActive = file.IsActive,
                     Url = await _fileStorageService.GetFileUrlAsync(file.FilePath),
                     Tags = "", // TODO: 添加标签支持
@@ -205,36 +217,46 @@ namespace GodApi.Api.Controllers
         /// <param name="request">上传请求</param>
         /// <returns>上传结果</returns>
         [HttpPost]
+        [Authorize]
         public async Task<ApiResult<MediaFileDto>> UploadMediaFile([FromForm] MediaFileUploadRequestVo request)
         {
             try
             {
-                // 获取当前用户ID
-                if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
+                var userId = User.GetUserId();
+                if (userId == Guid.Empty)
                 {
                     return ApiResult<MediaFileDto>.CreateFail("无法识别当前用户");
                 }
 
-                // 检查文件是否为空
                 if (request.File == null || request.File.Length == 0)
                 {
                     return ApiResult<MediaFileDto>.CreateFail("文件不能为空");
                 }
 
-                // 计算文件大小（MB）
-                long sizeInMB = (long)Math.Ceiling(request.File.Length / (1024.0 * 1024.0));
-
                 // 计算文件校验和
-                string checksum = await FileUtils.CalculateChecksumAsync(request.File);
+                string checksum = string.Empty;
+                using (var ms = new MemoryStream())
+                {
+                    await request.File.CopyToAsync(ms);
+                    ms.Position = 0;
+                    using (var md5 = System.Security.Cryptography.MD5.Create())
+                    {
+                        var hash = md5.ComputeHash(ms.ToArray());
+                        var sb = new System.Text.StringBuilder();
+                        for (int i = 0; i < hash.Length; i++)
+                        {
+                            sb.Append(hash[i].ToString("x2"));
+                        }
+                        checksum = sb.ToString();
+                    }
+                }
 
-                // 检查是否存在相同的文件（基于校验和）
+                // 检查是否已存在相同的文件
                 var existingFile = await _mediaFileRepository.GetByChecksumAsync(checksum, userId);
                 if (existingFile != null)
                 {
-                    _logger.LogInformation($"检测到重复文件: {request.FileName}, 使用已存在的文件: {existingFile.FileName}");
-
-                    // 将现有文件信息包装为响应模型
-                    var result = new MediaFileDto
+                    // 文件已存在，直接返回
+                    var existingResult = new MediaFileDto
                     {
                         Id = existingFile.Id,
                         UserId = existingFile.UserId,
@@ -242,74 +264,96 @@ namespace GodApi.Api.Controllers
                         FilePath = existingFile.FilePath,
                         FileType = existingFile.FileType,
                         SizeInMB = existingFile.SizeInMB,
-                        Description = existingFile.Description,
+                        Description = existingFile.Description ?? string.Empty,
+                        CategoryId = existingFile.CategoryId,
+                        CategoryName = existingFile.Category?.Name,
+                        CategoryPath = existingFile.Category?.Path,
                         IsActive = existingFile.IsActive,
-                        Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
-                        Tags = "", // TODO: 添加标签支持
                         CreatedAt = existingFile.CreatedAt,
-                        UpdatedAt = existingFile.UpdatedAt
+                        UpdatedAt = existingFile.UpdatedAt == DateTime.MinValue ? existingFile.CreatedAt : existingFile.UpdatedAt
                     };
 
-                    return ApiResult<MediaFileDto>.CreateSuccess(result, "已使用已存在的文件，避免重复上传");
+                    return ApiResult<MediaFileDto>.CreateSuccess(existingResult, "已使用已存在的文件，避免重复上传");
                 }
 
-                // 检查用户存储配额
-                var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
-                var storageQuota = await _resourceQuotaService.GetMediaStorageQuotaAsync(userId);
+                // 获取文件信息
+                string fileName = request.FileName ?? request.File.FileName;
+                string contentType = request.File.ContentType;
+                var fileSize = (long)Math.Ceiling(request.File.Length / 1024.0 / 1024.0); // 转换为MB
 
-                if (currentUsage + sizeInMB > storageQuota)
+                // 检查存储空间
+                var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
+                var storageQuota = 5000; // 默认5GB配额
+
+                if (currentUsage + fileSize > storageQuota)
                 {
                     return ApiResult<MediaFileDto>.CreateFail($"存储空间不足，当前已使用：{currentUsage}MB，配额：{storageQuota}MB");
                 }
 
-                // 获取文件类型
-                string fileType = request.File.ContentType;
-
-                // 保存文件到存储服务
+                // 保存文件
+                string filePath;
                 using (var stream = request.File.OpenReadStream())
                 {
-                    // 保存文件并获取存储路径
-                    string filePath = await _fileStorageService.SaveFileAsync(
-                        request.FileName,
-                        stream,
-                        fileType);
-
-                    // 创建媒体文件实体
-                    var mediaFile = new MediaFile(
-                        userId,
-                        request.FileName,
-                        filePath,
-                        fileType,
-                        sizeInMB,
-                        request.Description ?? string.Empty,
-                        checksum);
-
-                    // 保存到数据库
-                    var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
-
-                    // 转换为响应模型
-                    var result = new MediaFileDto
-                    {
-                        Id = savedFile.Id,
-                        UserId = savedFile.UserId,
-                        FileName = savedFile.FileName,
-                        FilePath = savedFile.FilePath,
-                        FileType = savedFile.FileType,
-                        SizeInMB = savedFile.SizeInMB,
-                        Description = savedFile.Description,
-                        IsActive = savedFile.IsActive,
-                        Url = await _fileStorageService.GetFileUrlAsync(savedFile.FilePath),
-                        Tags = "", // TODO: 添加标签支持
-                        CreatedAt = savedFile.CreatedAt,
-                        UpdatedAt = savedFile.UpdatedAt
-                    };
-
-                    return ApiResult<MediaFileDto>.CreateSuccess(result, "文件上传成功");
+                    filePath = await _fileStorageService.SaveFileAsync(fileName, stream, contentType);
                 }
+
+                // 创建媒体文件实体
+                var mediaFile = new MediaFile(
+                    userId,
+        fileName,
+                    filePath,
+        contentType,
+        fileSize,
+        request.Description ?? string.Empty,
+        checksum,
+        request.CategoryId);
+
+                // 保存到数据库
+                var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
+
+                // 转换为DTO
+                var result = new MediaFileDto
+                {
+                    Id = savedFile.Id,
+                    UserId = savedFile.UserId,
+                    FileName = savedFile.FileName,
+                    FilePath = savedFile.FilePath,
+                    FileType = savedFile.FileType,
+                    SizeInMB = savedFile.SizeInMB,
+                    Description = savedFile.Description ?? string.Empty,
+                    CategoryId = savedFile.CategoryId,
+                    CategoryName = savedFile.Category?.Name,
+                    CategoryPath = savedFile.Category?.Path,
+                    IsActive = savedFile.IsActive,
+                    CreatedAt = savedFile.CreatedAt,
+                    UpdatedAt = savedFile.UpdatedAt == DateTime.MinValue ? savedFile.CreatedAt : savedFile.UpdatedAt
+                };
+
+                // 如果指定了分类，将媒体文件关联到分类
+                if (request.CategoryId.HasValue)
+                {
+                    try
+                    {
+                        var category = await _mediaCategoryRepository.GetByIdAsync(request.CategoryId.Value);
+                        if (category != null)
+                        {
+                            savedFile.UpdateCategory(category);
+                            await _mediaFileRepository.UpdateAsync(savedFile);
+                            _logger.LogDebug("媒体文件 {MediaFileId} 的分类已经设置为 {CategoryId}", savedFile.Id, request.CategoryId.Value);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "将媒体文件 {MediaFileId} 关联到分类 {CategoryId} 时发生错误", savedFile.Id, request.CategoryId.Value);
+                        // 不影响上传结果
+                    }
+                }
+
+                return ApiResult<MediaFileDto>.CreateSuccess(result, "文件上传成功");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "上传媒体文件时发生错误: {FileName}", request.FileName);
+                _logger.LogError(ex, "上传文件时发生错误");
                 return ApiResult<MediaFileDto>.CreateFail("文件上传失败: " + ex.Message);
             }
         }
@@ -321,41 +365,59 @@ namespace GodApi.Api.Controllers
         /// <param name="request">更新请求</param>
         /// <returns>更新结果</returns>
         [HttpPut("{id}")]
+        [Authorize]
         public async Task<ApiResult<MediaFileDto>> UpdateMediaFile(Guid id, [FromBody] MediaFileUpdateRequestVo request)
         {
             try
             {
-                // 获取当前用户ID
-                if (!Guid.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out Guid userId))
+                var userId = User.GetUserId();
+                if (userId == Guid.Empty)
                 {
                     return ApiResult<MediaFileDto>.CreateFail("无法识别当前用户");
                 }
 
-                // 获取媒体文件
                 var file = await _mediaFileRepository.GetByIdAsync(id);
                 if (file == null)
                 {
                     return ApiResult<MediaFileDto>.CreateFail("媒体文件不存在");
                 }
 
-                // 检查权限（只能更新自己的文件）
+                // 只能更新自己的文件
                 if (file.UserId != userId)
                 {
                     return ApiResult<MediaFileDto>.CreateFail("您无权更新此媒体文件");
                 }
 
                 // 更新文件信息
-                // 注意：此处假设MediaFile实体有更新方法，实际使用时根据实体设计调整
-                file.UpdateInfo(request.FileName, request.Description, request.IsActive);
-                // if (request.IsActive.HasValue)
-                // {
-                //    file.SetActive(request.IsActive.Value);
-                // }
+                file.UpdateInfo(
+                    request.FileName ?? file.FileName,
+                    request.Description ?? string.Empty,
+                    request.IsActive ?? file.IsActive
+                );
 
-                // 保存更新
+                // 更新分类
+                if (request.CategoryId != file.CategoryId)
+                {
+                    if (request.CategoryId.HasValue)
+                    {
+                        // 如果指定了新分类，查找分类
+                        var category = await _mediaCategoryService.GetCategoryAsync(request.CategoryId.Value);
+                        if (category != null)
+                        {
+                            var categoryEntity = await _mediaCategoryRepository.GetByIdAsync(request.CategoryId.Value);
+                            file.UpdateCategory(categoryEntity);
+                        }
+                    }
+                    else
+                    {
+                        // 如果分类ID为null，清除分类
+                        file.UpdateCategory(null);
+                    }
+                }
+
                 var updatedFile = await _mediaFileRepository.UpdateAsync(file);
 
-                // 转换为响应模型
+                // 转换为DTO
                 var result = new MediaFileDto
                 {
                     Id = updatedFile.Id,
@@ -364,19 +426,20 @@ namespace GodApi.Api.Controllers
                     FilePath = updatedFile.FilePath,
                     FileType = updatedFile.FileType,
                     SizeInMB = updatedFile.SizeInMB,
-                    Description = updatedFile.Description,
+                    Description = updatedFile.Description ?? string.Empty,
+                    CategoryId = updatedFile.CategoryId,
+                    CategoryName = updatedFile.Category?.Name,
+                    CategoryPath = updatedFile.Category?.Path,
                     IsActive = updatedFile.IsActive,
-                    Url = await _fileStorageService.GetFileUrlAsync(updatedFile.FilePath),
-                    Tags = "", // TODO: 添加标签支持
                     CreatedAt = updatedFile.CreatedAt,
-                    UpdatedAt = updatedFile.UpdatedAt
+                    UpdatedAt = updatedFile.UpdatedAt == DateTime.MinValue ? updatedFile.CreatedAt : updatedFile.UpdatedAt
                 };
 
                 return ApiResult<MediaFileDto>.CreateSuccess(result, "媒体文件信息更新成功");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "更新媒体文件时发生错误: {Id}", id);
+                _logger.LogError(ex, "更新媒体文件信息时发生错误");
                 return ApiResult<MediaFileDto>.CreateFail("更新媒体文件失败: " + ex.Message);
             }
         }
@@ -414,7 +477,7 @@ namespace GodApi.Api.Controllers
                 try
                 {
                     //TODO 获取文件关联的所有分类
-                    
+
                 }
                 catch (Exception ex)
                 {
@@ -479,6 +542,9 @@ namespace GodApi.Api.Controllers
                         FileType = file.FileType,
                         SizeInMB = file.SizeInMB,
                         Description = file.Description,
+                        CategoryId = file.CategoryId,
+                        CategoryName = file.Category?.Name,
+                        CategoryPath = file.Category?.Path,
                         IsActive = file.IsActive,
                         Url = await _fileStorageService.GetFileUrlAsync(file.FilePath),
                         Tags = "", // TODO: 添加标签支持
@@ -514,7 +580,7 @@ namespace GodApi.Api.Controllers
                 var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
 
                 // 获取配额
-                var storageQuota = await _resourceQuotaService.GetMediaStorageQuotaAsync(userId);
+                var storageQuota = 5000; // 默认5GB配额
 
                 var result = new StorageUsageDto
                 {
@@ -610,7 +676,7 @@ namespace GodApi.Api.Controllers
 
                 // 检查用户存储配额
                 var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
-                var storageQuota = await _resourceQuotaService.GetMediaStorageQuotaAsync(userId);
+                var storageQuota = 5000; // 默认5GB配额
 
                 if (currentUsage + sizeInMB > storageQuota)
                 {
@@ -627,6 +693,25 @@ namespace GodApi.Api.Controllers
                 {
                     _logger.LogInformation($"检测到重复文件: {request.FileName}, 使用已存在的文件: {existingFile.FileName}");
 
+                    // 如果指定了分类，且与现有分类不同，则更新分类
+                    if (request.CategoryId.HasValue && existingFile.CategoryId != request.CategoryId.Value)
+                    {
+                        try
+                        {
+                            var category = await _mediaCategoryRepository.GetByIdAsync(request.CategoryId.Value);
+                            if (category != null)
+                            {
+                                existingFile.UpdateCategory(category);
+                                await _mediaFileRepository.UpdateAsync(existingFile);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "更新重复文件 {MediaFileId} 的分类到 {CategoryId} 时发生错误",
+                                existingFile.Id, request.CategoryId.Value);
+                        }
+                    }
+
                     // 将现有文件信息包装为响应模型
                     var result = new MediaFileDto
                     {
@@ -637,6 +722,9 @@ namespace GodApi.Api.Controllers
                         FileType = existingFile.FileType,
                         SizeInMB = existingFile.SizeInMB,
                         Description = existingFile.Description,
+                        CategoryId = existingFile.CategoryId,
+                        CategoryName = existingFile.Category?.Name,
+                        CategoryPath = existingFile.Category?.Path,
                         IsActive = existingFile.IsActive,
                         Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
                         Tags = "", // TODO: 添加标签支持
@@ -654,6 +742,14 @@ namespace GodApi.Api.Controllers
                     catch (Exception ex)
                     {
                         _logger.LogWarning(ex, "清理临时分片文件时发生错误，但不影响文件处理");
+                    }
+
+                    // 如果指定了分类，将媒体文件关联到分类
+                    if (request.CategoryId.HasValue)
+                    {
+                        // 由于result是DTO而不是实体，无法调用UpdateCategory方法
+                        // 我们已经在前面更新了existingFile实体，此处无需再次更新
+                        _logger.LogDebug("媒体文件 {MediaFileId} 的分类已经设置为 {CategoryId}", existingFile.Id, request.CategoryId.Value);
                     }
 
                     return ApiResult<MediaFileDto>.CreateSuccess(result, "已使用已存在的文件，避免重复上传");
@@ -674,7 +770,8 @@ namespace GodApi.Api.Controllers
                     request.MimeType,
                     sizeInMB,
                     request.Description ?? string.Empty,
-                    checksum);
+                    checksum,
+                    request.CategoryId);
 
                 // 保存到数据库
                 var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
@@ -684,8 +781,13 @@ namespace GodApi.Api.Controllers
                 {
                     try
                     {
-                      //TODO
-
+                        var category = await _mediaCategoryRepository.GetByIdAsync(request.CategoryId.Value);
+                        if (category != null)
+                        {
+                            savedFile.UpdateCategory(category);
+                            await _mediaFileRepository.UpdateAsync(savedFile);
+                            _logger.LogDebug("媒体文件 {MediaFileId} 的分类已经设置为 {CategoryId}", savedFile.Id, request.CategoryId.Value);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -801,7 +903,7 @@ namespace GodApi.Api.Controllers
 
                 // 检查用户存储配额 (仅考虑需要上传的文件)
                 var currentUsage = await _mediaFileRepository.GetTotalSizeByUserIdAsync(userId);
-                var storageQuota = await _resourceQuotaService.GetMediaStorageQuotaAsync(userId);
+                var storageQuota = 5000; // 默认5GB配额
 
                 if (currentUsage + totalSizeInMB > storageQuota)
                 {
@@ -818,6 +920,26 @@ namespace GodApi.Api.Controllers
                 foreach (var kvp in duplicateFiles)
                 {
                     var existingFile = kvp.Value;
+
+                    // 如果指定了分类，且与现有分类不同，则更新分类
+                    if (request.CategoryId.HasValue && existingFile.CategoryId != request.CategoryId.Value)
+                    {
+                        try
+                        {
+                            var category = await _mediaCategoryRepository.GetByIdAsync(request.CategoryId.Value);
+                            if (category != null)
+                            {
+                                existingFile.UpdateCategory(category);
+                                await _mediaFileRepository.UpdateAsync(existingFile);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex, "更新重复文件 {MediaFileId} 的分类到 {CategoryId} 时发生错误",
+                                existingFile.Id, request.CategoryId.Value);
+                        }
+                    }
+
                     uploadResults.Add(new MediaFileDto
                     {
                         Id = existingFile.Id,
@@ -827,6 +949,9 @@ namespace GodApi.Api.Controllers
                         FileType = existingFile.FileType,
                         SizeInMB = existingFile.SizeInMB,
                         Description = existingFile.Description,
+                        CategoryId = existingFile.CategoryId,
+                        CategoryName = existingFile.Category?.Name,
+                        CategoryPath = existingFile.Category?.Path,
                         IsActive = existingFile.IsActive,
                         Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
                         Tags = "", // TODO: 添加标签支持
@@ -875,7 +1000,8 @@ namespace GodApi.Api.Controllers
                                 request.Descriptions != null && request.Descriptions.Count > index
                                     ? request.Descriptions[index]
                                     : string.Empty,
-                                checksum);
+                                checksum,
+                                request.CategoryId);
 
                             // 保存到数据库
                             var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
@@ -891,6 +1017,9 @@ namespace GodApi.Api.Controllers
                                 FileType = savedFile.FileType,
                                 SizeInMB = savedFile.SizeInMB,
                                 Description = savedFile.Description,
+                                CategoryId = savedFile.CategoryId,
+                                CategoryName = savedFile.Category?.Name,
+                                CategoryPath = savedFile.Category?.Path,
                                 IsActive = savedFile.IsActive,
                                 Url = await _fileStorageService.GetFileUrlAsync(savedFile.FilePath),
                                 Tags = "", // TODO: 添加标签支持
@@ -920,7 +1049,8 @@ namespace GodApi.Api.Controllers
                     {
                         try
                         {
-                            //TODO
+                            // 当创建媒体文件和处理重复文件时已经设置了分类，此处无需再次设置
+                            _logger.LogDebug("媒体文件 {MediaFileId} 的分类已经设置为 {CategoryId}", mediaFileId, request.CategoryId.Value);
                         }
                         catch (Exception ex)
                         {
@@ -1028,7 +1158,7 @@ namespace GodApi.Api.Controllers
                         try
                         {
                             //TODO 获取文件关联的所有分类
-                           
+
                         }
                         catch (Exception ex)
                         {

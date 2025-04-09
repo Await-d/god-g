@@ -179,7 +179,7 @@ public class LocalFileStorageService : IFileStorageService
     public Task<string> GetFileUrlAsync(string fileId, int expiryTime = 60)
     {
         // 本地实现简单返回URL，不支持过期
-        string url = $"{_options.BaseUrl}/{fileId}".Replace("//", "/");
+        string url = $"{_options.BaseUrl}/{fileId}";
         return Task.FromResult(url);
     }
     

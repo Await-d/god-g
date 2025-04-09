@@ -14,8 +14,7 @@ public class ContentMappingProfile : Profile
         // 媒体分类映射
         CreateMap<MediaCategory, MediaCategoryDto>()
             .ForMember(dest => dest.Children, opt => opt.MapFrom(src => src.Children))
-            .ForMember(dest => dest.ParentName, opt => opt.MapFrom(src => src.Parent != null ? src.Parent.Name : null))
-            .ForMember(dest => dest.MediaItemCount, opt => opt.Ignore());
-        
+            .ForMember(dest => dest.ParentName, opt => opt.MapFrom(src => src.Parent != null ? src.Parent.Name : null));
+
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using GodApi.Domain.Models.Access;
+using GodApi.Domain.Models.Content;
 using GodApi.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,7 +53,9 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     /// <returns>媒体文件实体</returns>
     public async Task<MediaFile> GetByIdAsync(Guid id)
     {
-        return await _dbSet.FindAsync(id);
+        return await _dbSet
+            .Include(f => f.Category)
+            .FirstOrDefaultAsync(f => f.Id == id);
     }
 
     /// <summary>
@@ -64,6 +67,7 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     {
         return await _dbSet
             .Where(f => f.UserId == userId)
+            .Include(f => f.Category)
             .ToListAsync();
     }
 
@@ -75,6 +79,7 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     public async Task<MediaFile> GetByPathAsync(string filePath)
     {
         return await _dbSet
+            .Include(f => f.Category)
             .FirstOrDefaultAsync(f => f.FilePath == filePath);
     }
 
@@ -100,6 +105,7 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     {
         return await _dbSet
             .Where(f => f.UserId == userId && f.FileType == fileType)
+            .Include(f => f.Category)
             .ToListAsync();
     }
 
@@ -112,6 +118,7 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     {
         return await _dbSet
             .Where(f => f.FileType == fileType)
+            .Include(f => f.Category)
             .ToListAsync();
     }
 
@@ -124,6 +131,7 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     {
         return await _dbSet
             .OrderByDescending(f => f.CreatedAt)
+            .Include(f => f.Category)
             .Take(count)
             .ToListAsync();
     }
@@ -137,13 +145,15 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
     public async Task<MediaFile> GetByChecksumAsync(string checksum, Guid? userId = null)
     {
         var query = _dbSet.Where(f => f.Checksum == checksum && f.IsActive);
-        
+
         if (userId.HasValue)
         {
             query = query.Where(f => f.UserId == userId.Value);
         }
-        
-        return await query.FirstOrDefaultAsync();
+
+        return await query
+            .Include(f => f.Category)
+            .FirstOrDefaultAsync();
     }
 
     /// <summary>
@@ -174,5 +184,31 @@ public class MediaFileRepository : Repository<MediaFile>, IMediaFileRepository
         _dbSet.Remove(file);
         await _dbContext.SaveChangesAsync();
         return true;
+    }
+
+    /// <summary>
+    /// 按分类ID获取媒体文件
+    /// </summary>
+    /// <param name="categoryId">分类ID</param>
+    /// <returns>该分类下的媒体文件列表</returns>
+    public async Task<IEnumerable<MediaFile>> GetByCategoryIdAsync(Guid categoryId)
+    {
+        return await _dbSet
+            .Where(f => f.CategoryId == categoryId)
+            .Include(f => f.Category)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 按分类ID列表获取媒体文件
+    /// </summary>
+    /// <param name="categoryIds">分类ID列表</param>
+    /// <returns>这些分类下的媒体文件列表</returns>
+    public async Task<IEnumerable<MediaFile>> GetByCategoryIdsAsync(IEnumerable<Guid> categoryIds)
+    {
+        return await _dbSet
+            .Where(f => f.CategoryId.HasValue && categoryIds.Contains(f.CategoryId.Value))
+            .Include(f => f.Category)
+            .ToListAsync();
     }
 }

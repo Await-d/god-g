@@ -16,7 +16,6 @@ using GodApi.Domain.Services.Access;
 using GodApi.Infrastructure.Common.Commands;
 using GodApi.Infrastructure.Common.Queries;
 using GodApi.Infrastructure.CQRS;
-
 namespace GodApi.Application;
 
 public static class DependencyInjection
@@ -31,7 +30,7 @@ public static class DependencyInjection
 
         // 注册媒体分类服务
         services.AddScoped<IMediaCategoryService, MediaCategoryService>();
-        
+
         // 注册应用服务
         services.AddScoped<ICustomRouteService, CustomRouteService>();
         services.AddScoped<IFreeRouteApplicationService, FreeRouteApplicationService>();
@@ -44,14 +43,14 @@ public static class DependencyInjection
         services.AddScoped<IUserService, UserService>();
         // 注册认证应用服务
         services.AddScoped<IAuthProviderApplicationService, AuthProviderApplicationService>();
-        
+
         services.AddScoped<IUserApplicationService, UserApplicationService>();
-        
+
         ServiceCollectionExtensions.AddAutoMapper(services);
         return services;
     }
-    
-    
+
+
     /// <summary>
     /// 添加CQRS服务
     /// </summary>
@@ -72,7 +71,7 @@ public static class DependencyInjection
 
         return services;
     }
-   
+
 
     /// <summary>
     /// 注册命令和查询处理程序
@@ -151,5 +150,5 @@ public static class DependencyInjection
             }
         }
     }
-    
+
 }

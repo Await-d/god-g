@@ -113,6 +113,9 @@ const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
     const [batchDeleteLoading, setBatchDeleteLoading] = useState<boolean>(false);
     const [categories, setCategories] = useState<MediaCategory[]>([]);
     const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+    // 添加新的状态管理
+    const [previewVisible, setPreviewVisible] = useState<boolean>(false);
+    const [previewFile, setPreviewFile] = useState<MediaFile | null>(null);
 
     // 获取媒体文件列表
     const fetchMediaFiles = useCallback(async (page = pagination.current, size = pagination.pageSize) => {
@@ -354,27 +357,38 @@ const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
                     alignItems: 'center',
                     overflow: 'hidden',
                     backgroundColor: '#f5f5f5',
-                    borderBottom: '1px solid #e8e8e8'
+                    borderBottom: '1px solid #e8e8e8',
+                    position: 'relative' // 添加相对定位
                 }}>
                     <img
                         alt={file.fileName}
-                        src={file.url}
+                        src={`${file.url}?t=${new Date().getTime()}`} // 添加时间戳防止缓存
                         style={{
+                            width: 'auto',
+                            height: 'auto',
                             maxWidth: '100%',
-                            maxHeight: '100%',
-                            objectFit: 'contain'
+                            maxHeight: '140px',
+                            objectFit: 'contain',
+                            display: 'block'
+                        }}
+                        loading="lazy"
+                        onLoad={(e) => {
+                            // 图片加载成功时，确保显示
+                            e.currentTarget.style.display = 'block';
                         }}
                         onError={(e) => {
                             // 图片加载失败时显示图标
+                            console.error(`图片加载失败: ${file.url}`, e);
                             const target = e.currentTarget;
                             target.style.display = 'none';
                             const parent = target.parentElement;
                             if (parent) {
-                                const icon = document.createElement('span');
-                                icon.className = 'anticon anticon-file-image';
-                                icon.style.fontSize = '48px';
-                                icon.style.color = '#bbb';
-                                parent.appendChild(icon);
+                                // 检查是否已添加错误图标
+                                if (!parent.querySelector('.anticon-file-image')) {
+                                    const icon = document.createElement('div');
+                                    icon.innerHTML = '<span class="anticon anticon-file-image" style="font-size: 48px; color: #bbb;"></span>';
+                                    parent.appendChild(icon.firstChild as Node);
+                                }
                             }
                         }}
                     />
@@ -492,6 +506,10 @@ const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
                     <Tooltip title="下载">
                         <Button icon={<UploadOutlined rotate={180} />} type="text" onClick={() => window.open(record.url + '?download=true', '_blank')} />
                     </Tooltip>
+                    {/* 添加预览按钮 */}
+                    <Tooltip title="预览">
+                        <Button icon={<EyeOutlined />} type="text" onClick={() => handlePreview(record)} />
+                    </Tooltip>
                 </Space>
             ),
         },
@@ -564,6 +582,12 @@ const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
         </Modal>
     );
 
+    // 处理预览
+    const handlePreview = (file: MediaFile) => {
+        setPreviewFile(file);
+        setPreviewVisible(true);
+    };
+
     // 卡片渲染逻辑
     const renderCards = () => (
         <Row gutter={[16, 16]}>
@@ -572,10 +596,11 @@ const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
                     <Card
                         hoverable
                         style={{ height: '100%' }}
+                        styles={{ body: { padding: '12px' } }}
                         cover={getCardCover(file)}
                         actions={[
                             <Tooltip title="编辑"><EditOutlined key="edit" onClick={() => handleEdit(file)} /></Tooltip>,
-                            <Tooltip title="预览"><EyeOutlined key="preview" onClick={() => window.open(file.url, '_blank')} /></Tooltip>,
+                            <Tooltip title="预览"><EyeOutlined key="preview" onClick={() => handlePreview(file)} /></Tooltip>,
                             <Popconfirm
                                 title={`确定删除文件 "${file.fileName}" 吗？`}
                                 onConfirm={() => handleDelete(file.id)}
@@ -758,6 +783,88 @@ const MediaFileList: React.FC<MediaFileListProps> = ({ onlyActive = null }) => {
 
             {/* 分类筛选弹窗 */}
             {renderCategoryModal()}
+
+            {/* 文件预览模态框 */}
+            <Modal
+                title={previewFile?.fileName || '文件预览'}
+                open={previewVisible}
+                onCancel={() => setPreviewVisible(false)}
+                footer={null}
+                width={800}
+                style={{ top: 20 }}
+                styles={{ body: { padding: '24px', maxHeight: 'calc(100vh - 200px)', overflow: 'auto' } }}
+            >
+                {previewFile && (
+                    <div className="file-preview-container">
+                        {isImageFile(previewFile.fileType) ? (
+                            // 图片预览
+                            <div style={{ textAlign: 'center' }}>
+                                <img
+                                    src={previewFile.url}
+                                    alt={previewFile.fileName}
+                                    style={{ maxWidth: '100%', maxHeight: 'calc(100vh - 300px)' }}
+                                />
+                            </div>
+                        ) : previewFile.fileType === 'application/pdf' ? (
+                            // PDF预览
+                            <div style={{ height: 'calc(100vh - 300px)' }}>
+                                <iframe
+                                    src={`${previewFile.url}#toolbar=0&navpanes=0`}
+                                    title={previewFile.fileName}
+                                    width="100%"
+                                    height="100%"
+                                    style={{ border: 'none' }}
+                                />
+                            </div>
+                        ) : previewFile.fileType.startsWith('video/') ? (
+                            // 视频预览
+                            <div style={{ textAlign: 'center' }}>
+                                <video
+                                    src={previewFile.url}
+                                    controls
+                                    style={{ maxWidth: '100%', maxHeight: 'calc(100vh - 300px)' }}
+                                >
+                                    您的浏览器不支持视频预览
+                                </video>
+                            </div>
+                        ) : previewFile.fileType.startsWith('audio/') ? (
+                            // 音频预览
+                            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                                <audio src={previewFile.url} controls style={{ width: '100%' }}>
+                                    您的浏览器不支持音频预览
+                                </audio>
+                                <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                    <div style={{ fontSize: 48, color: '#bbb', marginRight: 20 }}>
+                                        {getFileIcon(previewFile.fileType)}
+                                    </div>
+                                    <div>
+                                        <h3>{previewFile.fileName}</h3>
+                                        <p>{formatFileSize(previewFile.sizeInMB * 1024 * 1024)}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            // 其他文件类型
+                            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                                <div style={{ fontSize: 64, color: '#bbb', marginBottom: 20 }}>
+                                    {getFileIcon(previewFile.fileType)}
+                                </div>
+                                <h2>{previewFile.fileName}</h2>
+                                <p style={{ marginBottom: 20 }}>{formatFileSize(previewFile.sizeInMB * 1024 * 1024)}</p>
+                                <p>此文件类型不支持在线预览</p>
+                                <Button
+                                    type="primary"
+                                    icon={<UploadOutlined rotate={180} />}
+                                    style={{ marginTop: 20 }}
+                                    onClick={() => window.open(previewFile.url + '?download=true', '_blank')}
+                                >
+                                    下载文件
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 };
