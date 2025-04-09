@@ -320,6 +320,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserOAuthRepository, UserOAuthRepository>();
 
         services.AddScoped<IAuthProviderRepository, AuthProviderRepository>();
+        
+        services.AddScoped<ICustomRouteRepository, CustomRouteRepository>();
 
         return services;
     }

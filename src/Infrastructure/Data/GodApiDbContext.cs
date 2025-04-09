@@ -70,7 +70,27 @@ public class GodApiDbContext : DbContext
     /// 系统指标
     /// </summary>
     public DbSet<SystemMetric> SystemMetrics { get; set; }
-    
+
+    /// <summary>
+    /// 自定义路由
+    /// </summary>
+    public DbSet<CustomRoute> CustomRoutes { get; set; }
+
+    /// <summary>
+    /// 自定义路由参数
+    /// </summary>
+    public DbSet<CustomRouteParameter> CustomRouteParameters { get; set; }
+
+    /// <summary>
+    /// 自定义路由过滤器
+    /// </summary>
+    public DbSet<CustomRouteFilter> CustomRouteFilters { get; set; }
+
+    /// <summary>
+    /// 自定义路由响应策略
+    /// </summary>
+    public DbSet<CustomRouteResponseStrategy> CustomRouteResponseStrategies { get; set; }
+
     /// <summary>
     /// 初始化数据库上下文
     /// </summary>
@@ -143,7 +163,7 @@ public class GodApiDbContext : DbContext
     /// <param name="modelBuilder">模型构建器</param>
     private void ConfigureEntitiesForSQLite(ModelBuilder modelBuilder)
     {
-      
+
         // 配置第三方认证提供商实体
         modelBuilder.Entity<GodApi.Domain.Models.Auth.AuthProvider>(entity =>
         {
