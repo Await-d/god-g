@@ -218,4 +218,200 @@ public class CustomRoute : Entity, IAuditableEntity
         AccessCount = 0;
         UpdatedAt = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// 清除所有参数
+    /// </summary>
+    public void ClearParameters()
+    {
+        Parameters.Clear();
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// 添加路由参数
+    /// </summary>
+    /// <param name="name">参数名称</param>
+    /// <param name="type">参数类型</param>
+    /// <param name="defaultValue">参数默认值</param>
+    /// <param name="isRequired">是否必需</param>
+    /// <param name="validationRule">验证规则</param>
+    /// <param name="description">参数描述</param>
+    /// <param name="sortOrder">排序序号</param>
+    /// <returns>已创建的参数对象</returns>
+    public CustomRouteParameter AddParameter(
+        string name,
+        RouteParameterType type,
+        string? defaultValue = null,
+        bool isRequired = false,
+        string? validationRule = null,
+        string? description = null,
+        int sortOrder = 0)
+    {
+        var parameter = new CustomRouteParameter(
+            Id,
+            name,
+            type,
+            defaultValue,
+            isRequired,
+            validationRule,
+            description,
+            sortOrder);
+
+        Parameters.Add(parameter);
+        UpdatedAt = DateTime.UtcNow;
+        return parameter;
+    }
+
+    /// <summary>
+    /// 设置路由过滤器
+    /// </summary>
+    /// <param name="fileTypeFilter">文件类型过滤器</param>
+    /// <param name="fileNameFilter">文件名过滤器</param>
+    /// <param name="tagFilter">标签过滤器</param>
+    /// <param name="minSize">最小文件大小</param>
+    /// <param name="maxSize">最大文件大小</param>
+    /// <param name="minCreatedAt">最早创建时间</param>
+    /// <param name="maxCreatedAt">最晚创建时间</param>
+    /// <param name="maxResults">最大返回数量</param>
+    /// <param name="orderBy">排序字段</param>
+    /// <param name="isAscending">排序方向</param>
+    /// <returns>已创建的过滤器对象</returns>
+    public CustomRouteFilter SetFilter(
+        string? fileTypeFilter = null,
+        string? fileNameFilter = null,
+        string? tagFilter = null,
+        long? minSize = null,
+        long? maxSize = null,
+        DateTime? minCreatedAt = null,
+        DateTime? maxCreatedAt = null,
+        int? maxResults = null,
+        string? orderBy = null,
+        bool isAscending = true)
+    {
+        CustomRouteFilter filter;
+
+        if (Filter == null)
+        {
+            filter = new CustomRouteFilter(
+                Id,
+                fileTypeFilter,
+                fileNameFilter,
+                tagFilter,
+                minSize,
+                maxSize,
+                minCreatedAt,
+                maxCreatedAt,
+                maxResults,
+                orderBy,
+                isAscending);
+            Filter = filter;
+        }
+        else
+        {
+            Filter.Update(
+                fileTypeFilter,
+                fileNameFilter,
+                tagFilter,
+                minSize,
+                maxSize,
+                minCreatedAt,
+                maxCreatedAt,
+                maxResults,
+                orderBy,
+                isAscending);
+            filter = Filter;
+        }
+
+        UpdatedAt = DateTime.UtcNow;
+        return filter;
+    }
+
+    /// <summary>
+    /// 设置路由响应策略
+    /// </summary>
+    /// <param name="selectionStrategy">选择策略</param>
+    /// <param name="ensureDistinct">确保不重复</param>
+    /// <param name="useWeightedRandom">使用加权随机</param>
+    /// <param name="weightField">权重字段</param>
+    /// <param name="rotationIntervalSeconds">轮换间隔秒数</param>
+    /// <param name="cacheDurationSeconds">缓存持续时间</param>
+    /// <param name="cacheKey">自定义缓存键</param>
+    /// <param name="supportPagination">是否支持分页</param>
+    /// <param name="defaultPageSize">默认每页数量</param>
+    /// <param name="usePopularityBased">是否基于热度</param>
+    /// <param name="popularityField">热度字段</param>
+    /// <param name="timeSpecificRules">时间段特定规则</param>
+    /// <param name="useSeasonalRules">是否使用季节性规则</param>
+    /// <param name="seasonalRulesConfig">季节性规则配置</param>
+    /// <param name="sessionSticky">会话固定</param>
+    /// <param name="userSticky">用户固定</param>
+    /// <returns>已创建的响应策略对象</returns>
+    public CustomRouteResponseStrategy SetResponseStrategy(
+        ResponseSelectionStrategy selectionStrategy,
+        bool ensureDistinct = false,
+        bool useWeightedRandom = false,
+        string? weightField = null,
+        int rotationIntervalSeconds = 300,
+        int cacheDurationSeconds = 0,
+        string? cacheKey = null,
+        bool supportPagination = false,
+        int defaultPageSize = 10,
+        bool usePopularityBased = false,
+        string? popularityField = null,
+        string? timeSpecificRules = null,
+        bool useSeasonalRules = false,
+        string? seasonalRulesConfig = null,
+        bool sessionSticky = false,
+        bool userSticky = false)
+    {
+        CustomRouteResponseStrategy strategy;
+
+        if (ResponseStrategy == null)
+        {
+            strategy = new CustomRouteResponseStrategy(
+                Id,
+                selectionStrategy,
+                ensureDistinct,
+                useWeightedRandom,
+                weightField,
+                rotationIntervalSeconds,
+                cacheDurationSeconds,
+                cacheKey,
+                supportPagination,
+                defaultPageSize,
+                usePopularityBased,
+                popularityField,
+                timeSpecificRules,
+                useSeasonalRules,
+                seasonalRulesConfig,
+                sessionSticky,
+                userSticky);
+            ResponseStrategy = strategy;
+        }
+        else
+        {
+            ResponseStrategy.Update(
+                selectionStrategy,
+                ensureDistinct,
+                useWeightedRandom,
+                weightField,
+                rotationIntervalSeconds,
+                cacheDurationSeconds,
+                cacheKey,
+                supportPagination,
+                defaultPageSize,
+                usePopularityBased,
+                popularityField,
+                timeSpecificRules,
+                useSeasonalRules,
+                seasonalRulesConfig,
+                sessionSticky,
+                userSticky);
+            strategy = ResponseStrategy;
+        }
+
+        UpdatedAt = DateTime.UtcNow;
+        return strategy;
+    }
 }

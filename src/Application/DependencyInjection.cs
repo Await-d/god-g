@@ -26,6 +26,9 @@ public static class DependencyInjection
 
         // 注册媒体分类服务
         services.AddScoped<IMediaCategoryService, MediaCategoryService>();
+        
+        services.AddScoped<IRouteExecutionService, RouteExecutionService>();
+        services.AddScoped<ICustomRouteService, CustomRouteService>();
 
         // 注册用户服务
         services.AddScoped<IUserService, UserService>();
