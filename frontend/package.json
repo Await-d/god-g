@@ -21,6 +21,7 @@
         "antd": "^5.24.6",
         "axios": "^1.8.4",
         "dayjs": "^1.11.13",
+        "qrcode.react": "^4.2.0",
         "react": "^19.1.0",
         "react-dom": "^19.1.0",
         "react-icons": "^5.5.0",

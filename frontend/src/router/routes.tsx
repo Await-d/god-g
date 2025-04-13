@@ -7,7 +7,6 @@ import {
     TeamOutlined,
     SettingOutlined,
     UserOutlined,
-    LogoutOutlined,
     HomeOutlined,
     LinkOutlined,
     SafetyCertificateOutlined,
@@ -15,18 +14,14 @@ import {
     BellOutlined,
     LockOutlined
 } from '@ant-design/icons';
-import { Navigate } from 'react-router-dom';
 import { Permission, UserRole } from '@/types/auth';
 import PermissionGuard from '@/components/PermissionGuard';
 
 // 导入页面组件
 import Home from '@/pages/home/Home'; // 导入新的门户页组件
-import RouteManagement from '@/pages/route/RouteManagement';
-import TestRoutePage from '@/pages/route/TestRoutePage';
 import UsageMonitorPage from '@/pages/monitor/UsageMonitorPage';
 import MediaManagement from '@/pages/admin/MediaManagement';
 import NotFound from '@/pages/errors/NotFound';
-import Forbidden from '@/pages/errors/Forbidden';
 import Error403 from '@/pages/errors/403'; // 导入403错误页面
 import Login from '@/pages/auth/Login';
 import Register from '@/pages/auth/Register'; // 导入注册页面
@@ -36,7 +31,6 @@ import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
 import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import Settings from '@/pages/admin/Settings'; // 导入设置页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
-import CustomRouteManagement from '@/pages/admin/CustomRouteManagement'; // 导入自定义路由管理页面
 
 // 导入配置页面组件
 import ConfigLayout from '@/pages/config/ConfigLayout';
@@ -114,29 +108,6 @@ const routes: RouteConfig[] = [
         permission: Permission.DASHBOARD_VIEW
     },
     {
-        path: '/routes',
-        key: 'routes',
-        label: '路由管理',
-        icon: <ApiOutlined />,
-        element: (
-            <PermissionGuard permission={Permission.ROUTE_VIEW}>
-                <RouteManagement />
-            </PermissionGuard>
-        ),
-        permission: Permission.ROUTE_VIEW
-    },
-    {
-        path: '/routes/test/:id',
-        key: 'route-test',
-        hideInMenu: true,
-        element: (
-            <PermissionGuard permission={Permission.ROUTE_TEST}>
-                <TestRoutePage />
-            </PermissionGuard>
-        ),
-        permission: Permission.ROUTE_TEST
-    },
-    {
         path: '/monitor',
         key: 'monitor',
         label: '监控中心',
@@ -191,13 +162,7 @@ const routes: RouteConfig[] = [
         ),
         permission: Permission.SERVICE_MANAGE
     },
-    {
-        path: '/custom-routes',
-        key: 'custom-routes',
-        label: '短链接管理',
-        icon: <LinkOutlined />,
-        element: <CustomRouteManagement />,
-    },
+
     {
         path: '/config',
         key: 'config',
@@ -396,4 +361,4 @@ export const getNoLayoutRoutes = () => {
 
 // 重新导出所有函数，确保它们可以被正确导入
 export { routes };
-export default routes; 
+export default routes;
