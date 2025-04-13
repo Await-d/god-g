@@ -1,3 +1,10 @@
+/*
+ * @Author: Await
+ * @Date: 2025-03-20 19:04:47
+ * @LastEditors: Await
+ * @LastEditTime: 2025-04-13 14:00:28
+ * @Description: 请填写简介
+ */
 import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
 
 // 媒体文件类型定义
