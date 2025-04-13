@@ -71,29 +71,30 @@ const CustomPageHeader: React.FC<CustomPageHeaderProps> = ({
             </Row>
             <Divider style={{ marginTop: 16, marginBottom: 16 }} />
 
-            {/* CSS Styles */}
-            <style jsx global>{`
-        .custom-page-header {
-          animation: fadeIn 0.5s ease;
-        }
-        .custom-page-header .back-button {
-          transition: all 0.3s ease;
-        }
-        .custom-page-header .back-button:hover {
-          transform: translateX(-4px);
-          background-color: #f0f0f0;
-        }
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
+            {/* 替换样式方法 */}
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                .custom-page-header {
+                  animation: fadeIn 0.5s ease;
+                }
+                .custom-page-header .back-button {
+                  transition: all 0.3s ease;
+                }
+                .custom-page-header .back-button:hover {
+                  transform: translateX(-4px);
+                  background-color: #f0f0f0;
+                }
+                @keyframes fadeIn {
+                  from {
+                    opacity: 0;
+                    transform: translateY(-10px);
+                  }
+                  to {
+                    opacity: 1;
+                    transform: translateY(0);
+                  }
+                }
+              `}} />
         </div>
     );
 };

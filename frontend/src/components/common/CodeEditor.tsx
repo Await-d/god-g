@@ -136,7 +136,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
     // 懒加载编辑器的加载状态展示
     const loadingContent = (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height, width }}>
-            <Spin tip="加载编辑器中..." />
+            <Spin size="large" />
+            <div style={{ marginTop: 8 }}>加载编辑器中...</div>
         </div>
     );
 

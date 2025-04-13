@@ -146,7 +146,45 @@ export const getRouteById = (id: string): Promise<RouteDto> => {
  * @returns 创建的路由
  */
 export const createRoute = (data: CreateRouteRequest): Promise<RouteDto> => {
-    return post<RouteDto>('/api/routes', { requestVo: data });
+    // 添加默认值，确保所有必需字段都有值
+    const requestWithDefaults = {
+        name: data.name || "",
+        path: data.path || "",
+        responseType: data.responseType || 4, // 使用数值4代表Json
+        targetType: data.targetType || "Static",
+        content: data.content || "",  // 添加默认内容
+        targetUrl: data.targetUrl || "",  // 添加默认目标URL
+        isRandom: data.isRandom !== undefined ? data.isRandom : false,
+        isActive: data.isActive !== undefined ? data.isActive : true,
+        accessControl: data.accessControl || "Public",
+        accessPassword: data.accessPassword || "",  // 添加默认密码
+        accessLimit: data.accessLimit || 0,
+        cacheSeconds: data.cacheSeconds || 0,
+        responseTemplate: data.responseTemplate || "",  // 添加默认模板
+        categoryId: data.categoryId,
+        // 确保以下复杂对象存在
+        parameters: data.parameters || [],
+        filter: data.filter || {
+            fileTypeFilter: "",
+            fileNameFilter: "",
+            tagFilter: "",
+            maxResults: 0,
+            orderBy: "CreatedAt",
+            isAscending: true
+        },
+        responseStrategy: data.responseStrategy || {
+            selectionStrategy: "First",
+            supportPagination: false,
+            defaultPageSize: 10
+        }
+    };
+
+    // 确保使用正确的请求结构
+    const container = {
+        requestVo: requestWithDefaults
+    };
+
+    return post<RouteDto>('/api/routes', container);
 };
 
 /**
@@ -156,7 +194,46 @@ export const createRoute = (data: CreateRouteRequest): Promise<RouteDto> => {
  * @returns 更新后的路由
  */
 export const updateRoute = (id: string, data: UpdateRouteRequest): Promise<RouteDto> => {
-    return put<RouteDto>(`/api/routes/${id}`, { requestVo: data });
+    // 添加默认值，确保所有必需字段都有值
+    const requestWithDefaults = {
+        id: data.id,
+        name: data.name || "",
+        path: data.path || "",
+        responseType: data.responseType || 4, // 使用数值4代表Json
+        targetType: data.targetType || "Static",
+        content: data.content || "",  // 添加默认内容
+        targetUrl: data.targetUrl || "",  // 添加默认目标URL
+        isRandom: data.isRandom !== undefined ? data.isRandom : false,
+        isActive: data.isActive !== undefined ? data.isActive : true,
+        accessControl: data.accessControl || "Public",
+        accessPassword: data.accessPassword || "",  // 添加默认密码
+        accessLimit: data.accessLimit || 0,
+        cacheSeconds: data.cacheSeconds || 0,
+        responseTemplate: data.responseTemplate || "",  // 添加默认模板
+        categoryId: data.categoryId,
+        // 确保以下复杂对象存在
+        parameters: data.parameters || [],
+        filter: data.filter || {
+            fileTypeFilter: "",
+            fileNameFilter: "",
+            tagFilter: "",
+            maxResults: 0,
+            orderBy: "CreatedAt",
+            isAscending: true
+        },
+        responseStrategy: data.responseStrategy || {
+            selectionStrategy: "First",
+            supportPagination: false,
+            defaultPageSize: 10
+        }
+    };
+
+    // 确保使用正确的请求结构
+    const container = {
+        requestVo: requestWithDefaults
+    };
+
+    return put<RouteDto>(`/api/routes/${id}`, container);
 };
 
 /**
