@@ -221,4 +221,7 @@ export interface ThemeConfig {
      * 是否紧凑模式
      */
     compact: boolean;
-} 
+}
+
+// 导出路由相关类型
+export * from './route'; 

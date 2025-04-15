@@ -6,27 +6,27 @@ namespace GodApi.Domain.Models.Content;
 public enum CustomRouteTargetType
 {
     /// <summary>
-    /// 直接内容
+    /// 文字
     /// </summary>
-    DirectContent = 0,
+    Text = 0,
 
     /// <summary>
-    /// 媒体文件
+    /// 图片
     /// </summary>
-    MediaFile = 1,
+    Image = 1,
 
     /// <summary>
-    /// 媒体分类
+    /// 音乐
     /// </summary>
-    MediaCategory = 2,
+    Music = 2,
 
     /// <summary>
-    /// 外部URL
+    /// 视频
     /// </summary>
-    ExternalUrl = 3,
+    Video = 3,
 
     /// <summary>
-    /// API端点
+    /// 外部URL 
     /// </summary>
-    ApiEndpoint = 4
+    ExternalUrl = 4,
 }

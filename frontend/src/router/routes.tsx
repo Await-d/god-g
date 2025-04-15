@@ -31,7 +31,7 @@ import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
 import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import Settings from '@/pages/admin/Settings'; // 导入设置页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
-import RouteListPage from '@/pages/route/RouteListPage'; // 导入路由管理页面
+import RoutePage from '@/pages/route'; // 导入路由管理页面
 
 // 导入配置页面组件
 import ConfigLayout from '@/pages/config/ConfigLayout';
@@ -67,14 +67,6 @@ export interface RouteConfig {
     isPublic?: boolean;
     noLayout?: boolean; // 添加标记不需要应用布局的属性
 }
-
-// 路由管理权限集合
-const ROUTE_PERMISSIONS = [
-    Permission.ROUTE_VIEW,
-    Permission.ROUTE_CREATE,
-    Permission.ROUTE_EDIT,
-    Permission.ROUTE_DELETE
-];
 
 // 路由配置
 const routes: RouteConfig[] = [
@@ -160,6 +152,18 @@ const routes: RouteConfig[] = [
         permission: Permission.MEDIA_MANAGE
     },
     {
+        path: '/routes',
+        key: 'routes',
+        label: '路由管理',
+        icon: <LinkOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.ROUTE_VIEW}>
+                <RoutePage />
+            </PermissionGuard>
+        ),
+        permission: Permission.ROUTE_VIEW
+    },
+    {
         path: '/services',
         key: 'services',
         label: '服务管理',
@@ -171,18 +175,7 @@ const routes: RouteConfig[] = [
         ),
         permission: Permission.SERVICE_MANAGE
     },
-    {
-        path: '/routes',
-        key: 'routes',
-        label: '路由管理',
-        icon: <LinkOutlined />,
-        element: (
-            <PermissionGuard permission={Permission.ROUTE_VIEW}>
-                <RouteListPage />
-            </PermissionGuard>
-        ),
-        permission: Permission.ROUTE_VIEW
-    },
+
     {
         path: '/config',
         key: 'config',

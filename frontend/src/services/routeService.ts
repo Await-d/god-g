@@ -1,266 +1,208 @@
-import { get, post, put, del, ApiResponse, PaginatedData } from './api';
+import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
+import {
+    Route,
+    RouteList,
+    CreateRouteRequest,
+    UpdateRouteRequest,
+    RouteQueryParams,
+    RouteExecuteResponse,
+    CustomRouteTargetType
+} from '@/types/route';
+import { PageRequest, PageResponse } from '@/types/common';
 
-// 路由模型接口
-export interface RouteDto {
-    id: string;
-    name: string;
-    path: string;
-    responseType: string;
-    targetType: string;
-    categoryId?: string;
-    targetUrl?: string;
-    content?: string;
-    isRandom: boolean;
-    cacheSeconds?: number;
-    accessControl?: string;
-    accessPassword?: string;
-    accessLimit?: number;
-    responseTemplate?: string;
-    isActive: boolean;
-    createdAt: string;
-    updatedAt: string;
-    createdBy: string;
-    parameters?: RouteParameterDto[];
-    filter?: RouteFilterDto;
-    responseStrategy?: RouteResponseStrategyDto;
-}
-
-// 路由参数接口
-export interface RouteParameterDto {
-    id?: string;
-    routeId?: string;
-    name: string;
-    type: string;
-    defaultValue?: string;
-    isRequired: boolean;
-    validationRule?: string;
-    description?: string;
-    sortOrder?: number;
-}
-
-// 路由过滤器接口
-export interface RouteFilterDto {
-    id?: string;
-    routeId?: string;
-    fileTypeFilter?: string;
-    fileNameFilter?: string;
-    tagFilter?: string;
-    minSize?: number;
-    maxSize?: number;
-    minCreatedAt?: string;
-    maxCreatedAt?: string;
-    maxResults?: number;
-    orderBy?: string;
-    isAscending?: boolean;
-}
-
-// 路由响应策略接口
-export interface RouteResponseStrategyDto {
-    id?: string;
-    routeId?: string;
-    selectionStrategy?: string;
-    ensureDistinct?: boolean;
-    useWeightedRandom?: boolean;
-    weightField?: string;
-    rotationIntervalSeconds?: number;
-    cacheDurationSeconds?: number;
-    cacheKey?: string;
-    supportPagination?: boolean;
-    defaultPageSize?: number;
-    usePopularityBased?: boolean;
-    popularityField?: string;
-    timeSpecificRules?: string;
-    useSeasonalRules?: boolean;
-    seasonalRulesConfig?: string;
-    sessionSticky?: boolean;
-    userSticky?: boolean;
-}
-
-// 创建路由请求
-export interface CreateRouteRequest {
-    name: string;
-    path: string;
-    responseType: string;
-    targetType: string;
-    categoryId?: string;
-    targetUrl?: string;
-    content?: string;
-    isRandom: boolean;
-    cacheSeconds?: number;
-    accessControl?: string;
-    accessPassword?: string;
-    accessLimit?: number;
-    responseTemplate?: string;
-    isActive: boolean;
-    parameters?: RouteParameterDto[];
-    filter?: RouteFilterDto;
-    responseStrategy?: RouteResponseStrategyDto;
-}
-
-// 更新路由请求
-export interface UpdateRouteRequest extends CreateRouteRequest {
-    id: string;
-}
-
-// 查询参数
-export interface RouteQueryParams {
-    page?: number;
-    pageSize?: number;
-    searchTerm?: string;
-    responseType?: string;
-    targetType?: string;
-    categoryId?: string;
-    includeInactive?: boolean;
-}
+const baseUrl = '/api/route';
 
 /**
- * 获取路由列表
- * @param params 查询参数
- * @returns 分页路由列表
+ * 路由服务
  */
-export const getRoutes = (params: RouteQueryParams): Promise<PaginatedData<RouteDto>> => {
-    return get<PaginatedData<RouteDto>>('/api/route-management', params);
-};
-
-/**
- * 获取当前用户的路由列表
- * @param includeInactive 是否包含未激活的路由
- * @returns 路由列表
- */
-export const getMyRoutes = (includeInactive: boolean = false): Promise<RouteDto[]> => {
-    return get<RouteDto[]>('/api/route-management/my-routes', { includeInactive });
-};
-
-/**
- * 获取路由详情
- * @param id 路由ID
- * @returns 路由详情
- */
-export const getRouteById = (id: string): Promise<RouteDto> => {
-    return get<RouteDto>(`/api/routes/${id}`);
-};
-
-/**
- * 创建路由
- * @param data 路由数据
- * @returns 创建的路由
- */
-export const createRoute = (data: CreateRouteRequest): Promise<RouteDto> => {
-    // 添加默认值，确保所有必需字段都有值
-    const requestWithDefaults = {
-        name: data.name || "",
-        path: data.path || "",
-        responseType: data.responseType || 4, // 使用数值4代表Json
-        targetType: data.targetType || "Static",
-        content: data.content || "",  // 添加默认内容
-        targetUrl: data.targetUrl || "",  // 添加默认目标URL
-        isRandom: data.isRandom !== undefined ? data.isRandom : false,
-        isActive: data.isActive !== undefined ? data.isActive : true,
-        accessControl: data.accessControl || "Public",
-        accessPassword: data.accessPassword || "",  // 添加默认密码
-        accessLimit: data.accessLimit || 0,
-        cacheSeconds: data.cacheSeconds || 0,
-        responseTemplate: data.responseTemplate || "",  // 添加默认模板
-        categoryId: data.categoryId,
-        // 确保以下复杂对象存在
-        parameters: data.parameters || [],
-        filter: data.filter || {
-            fileTypeFilter: "",
-            fileNameFilter: "",
-            tagFilter: "",
-            maxResults: 0,
-            orderBy: "CreatedAt",
-            isAscending: true
-        },
-        responseStrategy: data.responseStrategy || {
-            selectionStrategy: "First",
-            supportPagination: false,
-            defaultPageSize: 10
+const routeService = {
+    /**
+     * 获取路由列表
+     * @param params 查询参数
+     * @returns 路由列表
+     */
+    getRoutes: async (params?: PageRequest & { name?: string }): Promise<PageResponse<RouteList>> => {
+        try {
+            return await get<PageResponse<RouteList>>(baseUrl, { params });
+        } catch (error) {
+            console.error('获取路由列表失败:', error);
+            throw error;
         }
-    };
+    },
 
-    // 确保使用正确的请求结构
-    const container = {
-        requestVo: requestWithDefaults
-    };
-
-    return post<RouteDto>('/api/routes', container);
-};
-
-/**
- * 更新路由
- * @param id 路由ID
- * @param data 路由数据
- * @returns 更新后的路由
- */
-export const updateRoute = (id: string, data: UpdateRouteRequest): Promise<RouteDto> => {
-    // 添加默认值，确保所有必需字段都有值
-    const requestWithDefaults = {
-        id: data.id,
-        name: data.name || "",
-        path: data.path || "",
-        responseType: data.responseType || 4, // 使用数值4代表Json
-        targetType: data.targetType || "Static",
-        content: data.content || "",  // 添加默认内容
-        targetUrl: data.targetUrl || "",  // 添加默认目标URL
-        isRandom: data.isRandom !== undefined ? data.isRandom : false,
-        isActive: data.isActive !== undefined ? data.isActive : true,
-        accessControl: data.accessControl || "Public",
-        accessPassword: data.accessPassword || "",  // 添加默认密码
-        accessLimit: data.accessLimit || 0,
-        cacheSeconds: data.cacheSeconds || 0,
-        responseTemplate: data.responseTemplate || "",  // 添加默认模板
-        categoryId: data.categoryId,
-        // 确保以下复杂对象存在
-        parameters: data.parameters || [],
-        filter: data.filter || {
-            fileTypeFilter: "",
-            fileNameFilter: "",
-            tagFilter: "",
-            maxResults: 0,
-            orderBy: "CreatedAt",
-            isAscending: true
-        },
-        responseStrategy: data.responseStrategy || {
-            selectionStrategy: "First",
-            supportPagination: false,
-            defaultPageSize: 10
+    /**
+     * 根据ID获取路由
+     * @param id 路由ID
+     * @returns 路由详情
+     */
+    getRouteById: async (id: string): Promise<Route> => {
+        try {
+            return await get<Route>(`${baseUrl}/${id}`);
+        } catch (error) {
+            console.error('获取路由详情失败:', error);
+            throw error;
         }
-    };
+    },
 
-    // 确保使用正确的请求结构
-    const container = {
-        requestVo: requestWithDefaults
-    };
+    /**
+     * 创建路由
+     * @param route 路由信息
+     * @returns 创建的路由
+     */
+    createRoute: async (route: CreateRouteRequest): Promise<Route> => {
+        // 根据目标类型处理数据
+        const processedData = processRouteData(route);
 
-    return put<RouteDto>(`/api/routes/${id}`, container);
+        try {
+            return await post<Route>(baseUrl, processedData);
+        } catch (error) {
+            console.error('创建路由失败:', error);
+            throw error;
+        }
+    },
+
+    /**
+     * 更新路由
+     * @param route 路由信息
+     * @returns 更新后的路由
+     */
+    updateRoute: async (route: UpdateRouteRequest): Promise<Route> => {
+        // 根据目标类型处理数据
+        const processedData = processRouteData(route);
+
+        try {
+            return await put<Route>(`${baseUrl}/${route.id}`, processedData);
+        } catch (error) {
+            console.error('更新路由失败:', error);
+            throw error;
+        }
+    },
+
+    /**
+     * 删除路由
+     * @param id 路由ID
+     * @returns 是否成功
+     */
+    deleteRoute: async (id: string): Promise<boolean> => {
+        try {
+            await del(`${baseUrl}/${id}`);
+            return true;
+        } catch (error) {
+            console.error('删除路由失败:', error);
+            throw error;
+        }
+    },
+
+    /**
+     * 执行路由
+     * @param path 路由路径
+     * @param params 参数
+     * @param password 访问密码
+     * @returns 执行结果
+     */
+    executeRoute: async (path: string, params?: Record<string, string>, password?: string): Promise<RouteExecuteResponse | null> => {
+        return post<RouteExecuteResponse>('/api/routes/execute', { path, parameters: params, accessPassword: password });
+    },
+
+    /**
+     * 检查路由路径是否存在
+     * @param path 路由路径
+     * @param excludeId 排除的路由ID
+     * @returns 是否存在
+     */
+    checkPathExists: async (path: string, excludeId?: string): Promise<boolean> => {
+        try {
+            const result = await get<{ exists: boolean }>(`${baseUrl}/check-path`, {
+                params: { path, excludeId }
+            });
+            return result.exists;
+        } catch (error) {
+            console.error('检查路径是否存在失败:', error);
+            throw error;
+        }
+    },
+
+    /**
+     * 切换路由活跃状态
+     * @param id 路由ID
+     * @param isActive 是否活跃
+     * @returns 是否成功
+     */
+    toggleRouteActive: async (id: string, isActive: boolean): Promise<boolean> => {
+        return put<boolean>(`${baseUrl}/${id}/active`, { isActive });
+    },
+
+    /**
+     * 获取媒体分类列表
+     * @returns 媒体分类列表
+     */
+    getMediaCategories: async (): Promise<{ id: string, name: string }[] | null> => {
+        return get<{ id: string, name: string }[]>('/api/media-categories/list');
+    },
+
+    /**
+     * 获取媒体文件列表
+     * @param categoryId 分类ID
+     * @returns 媒体文件列表
+     */
+    getMediaFiles: async (categoryId: string): Promise<{ id: string, name: string, fileType: string }[] | null> => {
+        return get<{ id: string, name: string, fileType: string }[]>(`/api/media-files/list?categoryId=${categoryId}`);
+    },
+
+    /**
+     * 根据目标类型获取可用选项
+     * @param targetType 目标类型
+     * @returns 可用选项
+     */
+    getTargetOptions: async (targetType: CustomRouteTargetType): Promise<{ id: string, name: string, [key: string]: any }[] | null> => {
+        switch (targetType) {
+            case CustomRouteTargetType.Text:
+                return routeService.getMediaCategories();
+            case CustomRouteTargetType.Image:
+                // 需要先选择分类，然后再获取文件
+                return [];
+            case CustomRouteTargetType.Music:
+            case CustomRouteTargetType.Video:
+            case CustomRouteTargetType.ExternalUrl:
+            default:
+                return [];
+        }
+    }
 };
 
 /**
- * 删除路由
- * @param id 路由ID
- * @returns 删除结果
+ * 根据目标类型处理路由数据
+ * @param data 路由数据
+ * @returns 处理后的数据
  */
-export const deleteRoute = (id: string): Promise<void> => {
-    return del<void>(`/api/routes/${id}`);
+const processRouteData = (data: CreateRouteRequest | UpdateRouteRequest) => {
+    const processedData = { ...data };
+
+    // 根据目标类型清理不需要的字段
+    switch (processedData.targetType) {
+        case CustomRouteTargetType.Text:
+            // 文本类型，清除targetUrl字段
+            delete processedData.targetUrl;
+            break;
+
+        case CustomRouteTargetType.ExternalUrl:
+            // 外部URL类型，清除content字段
+            delete processedData.content;
+            break;
+
+        case CustomRouteTargetType.Image:
+        case CustomRouteTargetType.Music:
+        case CustomRouteTargetType.Video:
+            // 媒体类型，清除content和targetUrl字段
+            delete processedData.content;
+            delete processedData.targetUrl;
+            break;
+
+        default:
+            break;
+    }
+
+    return processedData;
 };
 
-/**
- * 检查路径是否存在
- * @param path 路由路径
- * @param excludeId 排除的路由ID（编辑时使用）
- * @returns 是否存在
- */
-export const checkPathExists = (path: string, excludeId?: string): Promise<boolean> => {
-    return get<boolean>('/api/route-management/path-exists', { path, excludeId });
-};
-
-/**
- * 执行路由（测试用）
- * @param path 路由路径
- * @param parameters 参数
- * @returns 执行结果
- */
-export const executeRoute = (path: string, parameters?: Record<string, string>): Promise<any> => {
-    return post<any>('/api/routes/execute', { path, parameters });
-};
+export default routeService; 

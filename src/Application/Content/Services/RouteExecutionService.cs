@@ -132,18 +132,14 @@ public class RouteExecutionService : IRouteExecutionService
                 result.ContentType = "text/html";
                 break;
 
-            case CustomRouteTargetType.DirectContent:
+            case CustomRouteTargetType.Text:
                 result.Content = route.Content;
                 result.ContentType = DetermineContentType(route.ResponseType);
                 break;
 
-            case CustomRouteTargetType.ApiEndpoint:
-                // 处理动态内容，可能需要模板引擎
-                result.Content = ProcessTemplate(route.ResponseTemplate, parameters);
-                result.ContentType = DetermineContentType(route.ResponseType);
-                break;
-
-            case CustomRouteTargetType.MediaCategory:
+            case CustomRouteTargetType.Image:
+            case CustomRouteTargetType.Music:
+            case CustomRouteTargetType.Video:
                 if (route.CategoryId.HasValue)
                 {
                     // 获取媒体分类下的文件，应用过滤器
@@ -156,11 +152,6 @@ public class RouteExecutionService : IRouteExecutionService
 
                     result.ContentType = DetermineContentType(route.ResponseType);
                 }
-                break;
-
-            case CustomRouteTargetType.MediaFile:
-                // 处理媒体文件
-                result.ContentType = DetermineContentType(route.ResponseType);
                 break;
         }
 

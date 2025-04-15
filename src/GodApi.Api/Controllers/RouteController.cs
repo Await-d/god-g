@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using GodApi.Api.Models.Requests;
 using GodApi.Api.Models.Requests.Routes;
 using GodApi.Api.Models.Responses.Routes;
 using GodApi.Application.Content.DTOs;
@@ -240,7 +239,7 @@ public class RouteController : ControllerBase
     /// <summary>
     /// 创建自定义路由
     /// </summary>
-    /// <param name="container">包含创建路由请求的容器</param>
+    /// <param name="requestVo">创建路由请求</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>创建的路由</returns>
     [HttpPost]
@@ -250,17 +249,11 @@ public class RouteController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRoute(
-        [FromBody] RequestContainer<CreateRouteRequestVo> container,
+        [FromBody] CreateRouteRequestVo requestVo,
         CancellationToken cancellationToken)
     {
         try
         {
-            var requestVo = container.requestVo;
-            if (requestVo == null)
-            {
-                return BadRequest(ApiResult<CustomRouteDto>.CreateFail("请求数据不能为空", 400));
-            }
-
             // 确保用户已登录
             if (!User.Identity.IsAuthenticated || !Guid.TryParse(User.FindFirst("sub")?.Value, out var userId))
             {
@@ -268,80 +261,80 @@ public class RouteController : ControllerBase
             }
 
             // 检查路径是否已存在
-            var pathExists = await _customRouteService.PathExistsAsync(requestVo.path, null, cancellationToken);
+            var pathExists = await _customRouteService.PathExistsAsync(requestVo.Path, null, cancellationToken);
             if (pathExists)
             {
-                return Conflict(ApiResult<CustomRouteDto>.CreateFail($"路径 '{requestVo.path}' 已被使用", 409));
+                return Conflict(ApiResult<CustomRouteDto>.CreateFail($"路径 '{requestVo.Path}' 已被使用", 409));
             }
 
             // 转换请求到DTO
             var createDto = new CreateCustomRouteDto
             {
-                Name = requestVo.name,
-                Path = requestVo.path,
-                ResponseType = requestVo.responseType,
-                TargetType = requestVo.targetType,
-                CategoryId = requestVo.categoryId,
-                TargetUrl = requestVo.targetUrl,
-                Content = requestVo.content,
-                IsRandom = requestVo.isRandom,
-                CacheSeconds = requestVo.cacheSeconds,
-                AccessControl = requestVo.accessControl,
-                AccessPassword = requestVo.accessPassword,
-                AccessLimit = requestVo.accessLimit,
-                ResponseTemplate = requestVo.responseTemplate,
-                IsActive = requestVo.isActive,
-                Parameters = requestVo.parameters?.Select(p => new CreateCustomRouteParameterDto
+                Name = requestVo.Name,
+                Path = requestVo.Path,
+                ResponseType = requestVo.ResponseType,
+                TargetType = requestVo.TargetType,
+                CategoryId = requestVo.CategoryId,
+                TargetUrl = requestVo.TargetUrl,
+                Content = requestVo.Content,
+                IsRandom = requestVo.IsRandom,
+                CacheSeconds = requestVo.CacheSeconds,
+                AccessControl = requestVo.AccessControl,
+                AccessPassword = requestVo.AccessPassword,
+                AccessLimit = requestVo.AccessLimit,
+                ResponseTemplate = requestVo.ResponseTemplate,
+                IsActive = requestVo.IsActive,
+                Parameters = requestVo.Parameters?.Select(p => new CreateCustomRouteParameterDto
                 {
-                    Name = p.name,
-                    Type = (Domain.Models.Content.RouteParameterType)Enum.Parse(typeof(Domain.Models.Content.RouteParameterType), p.type.ToString()),
-                    DefaultValue = p.defaultValue,
-                    IsRequired = p.isRequired,
-                    ValidationRule = p.validationRule,
-                    Description = p.description,
+                    Name = p.Name,
+                    Type = (Domain.Models.Content.RouteParameterType)Enum.Parse(typeof(Domain.Models.Content.RouteParameterType), p.Type.ToString()),
+                    DefaultValue = p.DefaultValue,
+                    IsRequired = p.IsRequired,
+                    ValidationRule = p.ValidationRule,
+                    Description = p.Description,
                     SortOrder = 0
                 }).ToList() ?? new List<CreateCustomRouteParameterDto>()
             };
 
             // 添加过滤器
-            if (requestVo.filter != null)
+            if (requestVo.Filter != null)
             {
                 createDto.Filter = new CreateCustomRouteFilterDto
                 {
-                    FileTypeFilter = requestVo.filter.fileTypeFilter,
-                    FileNameFilter = requestVo.filter.fileNameFilter,
-                    TagFilter = requestVo.filter.tagFilter,
-                    MinSize = requestVo.filter.minSize,
-                    MaxSize = requestVo.filter.maxSize,
-                    MinCreatedAt = requestVo.filter.minCreatedAt,
-                    MaxCreatedAt = requestVo.filter.maxCreatedAt,
-                    MaxResults = requestVo.filter.maxResults,
-                    OrderBy = requestVo.filter.orderBy,
-                    IsAscending = requestVo.filter.isAscending
+                    FileTypeFilter = requestVo.Filter.FileTypeFilter,
+                    FileNameFilter = requestVo.Filter.FileNameFilter,
+                    TagFilter = requestVo.Filter.TagFilter,
+                    MinSize = requestVo.Filter.MinSize,
+                    MaxSize = requestVo.Filter.MaxSize,
+                    MinCreatedAt = requestVo.Filter.MinCreatedAt,
+                    MaxCreatedAt = requestVo.Filter.MaxCreatedAt,
+                    MaxResults = requestVo.Filter.MaxResults,
+                    OrderBy = requestVo.Filter.OrderBy,
+                    IsAscending = requestVo.Filter.IsAscending
                 };
             }
 
             // 添加响应策略
-            if (requestVo.responseStrategy != null)
+            if (requestVo.ResponseStrategy != null)
             {
                 createDto.ResponseStrategy = new CreateCustomRouteResponseStrategyDto
                 {
-                    SelectionStrategy = requestVo.responseStrategy.selectionStrategy,
-                    EnsureDistinct = requestVo.responseStrategy.ensureDistinct,
-                    UseWeightedRandom = requestVo.responseStrategy.useWeightedRandom,
-                    WeightField = requestVo.responseStrategy.weightField,
-                    RotationIntervalSeconds = requestVo.responseStrategy.rotationIntervalSeconds,
-                    CacheDurationSeconds = requestVo.responseStrategy.cacheDurationSeconds,
-                    CacheKey = requestVo.responseStrategy.cacheKey,
-                    SupportPagination = requestVo.responseStrategy.supportPagination,
-                    DefaultPageSize = requestVo.responseStrategy.defaultPageSize.HasValue ? requestVo.responseStrategy.defaultPageSize.Value : 10,
-                    UsePopularityBased = requestVo.responseStrategy.usePopularityBased,
-                    PopularityField = requestVo.responseStrategy.popularityField,
-                    TimeSpecificRules = requestVo.responseStrategy.timeSpecificRules,
-                    UseSeasonalRules = requestVo.responseStrategy.useSeasonalRules,
-                    SeasonalRulesConfig = requestVo.responseStrategy.seasonalRulesConfig,
-                    SessionSticky = requestVo.responseStrategy.sessionSticky,
-                    UserSticky = requestVo.responseStrategy.userSticky
+                    SelectionStrategy = requestVo.ResponseStrategy.SelectionStrategy,
+                    EnsureDistinct = requestVo.ResponseStrategy.EnsureDistinct,
+                    UseWeightedRandom = requestVo.ResponseStrategy.UseWeightedRandom,
+                    WeightField = requestVo.ResponseStrategy.WeightField,
+                    RotationIntervalSeconds = requestVo.ResponseStrategy.RotationIntervalSeconds,
+                    CacheDurationSeconds = requestVo.ResponseStrategy.CacheDurationSeconds,
+                    CacheKey = requestVo.ResponseStrategy.CacheKey,
+                    SupportPagination = requestVo.ResponseStrategy.SupportPagination,
+                    DefaultPageSize = requestVo.ResponseStrategy.DefaultPageSize.HasValue ? requestVo.ResponseStrategy.DefaultPageSize.Value : 10,
+                    UsePopularityBased = requestVo.ResponseStrategy.UsePopularityBased,
+                    PopularityField = requestVo.ResponseStrategy.PopularityField,
+                    TimeSpecificRules = requestVo.ResponseStrategy.TimeSpecificRules,
+                    UseSeasonalRules = requestVo.ResponseStrategy.UseSeasonalRules,
+                    SeasonalRulesConfig = requestVo.ResponseStrategy.SeasonalRulesConfig,
+                    SessionSticky = requestVo.ResponseStrategy.SessionSticky,
+                    UserSticky = requestVo.ResponseStrategy.UserSticky
                 };
             }
 
@@ -356,7 +349,7 @@ public class RouteController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "创建路由失败: {RouteNameOrPath}", container.requestVo?.name ?? container.requestVo?.path);
+            _logger.LogError(ex, "创建路由失败: {RouteNameOrPath}", requestVo.Name ?? requestVo.Path);
             return StatusCode(StatusCodes.Status500InternalServerError,
                 ApiResult<CustomRouteDto>.CreateFail("创建路由时发生内部错误: " + ex.Message, 500));
         }
