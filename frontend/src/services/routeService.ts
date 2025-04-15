@@ -8,9 +8,14 @@ import {
     RouteExecuteResponse,
     CustomRouteTargetType
 } from '@/types/route';
-import { PageRequest, PageResponse } from '@/types/common';
 
 const baseUrl = '/api/route';
+
+// 定义分页请求接口
+interface PageRequest {
+    page?: number;
+    pageSize?: number;
+}
 
 /**
  * 路由服务
@@ -21,9 +26,9 @@ const routeService = {
      * @param params 查询参数
      * @returns 路由列表
      */
-    getRoutes: async (params?: PageRequest & { name?: string }): Promise<PageResponse<RouteList>> => {
+    getRoutes: async (params?: PageRequest & { name?: string }): Promise<PaginatedData<RouteList>> => {
         try {
-            return await get<PageResponse<RouteList>>(baseUrl, { params });
+            return await get<PaginatedData<RouteList>>(baseUrl, { params });
         } catch (error) {
             console.error('获取路由列表失败:', error);
             throw error;
