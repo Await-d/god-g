@@ -28,7 +28,7 @@ public class RouteResponseStrategyVo
     /// 权重字段
     /// </summary>
     [StringLength(50, ErrorMessage = "权重字段长度不能超过50个字符")]
-    public string WeightField { get; set; }
+    public string? WeightField { get; set; }
 
     /// <summary>
     /// 轮换间隔秒数
@@ -46,7 +46,7 @@ public class RouteResponseStrategyVo
     /// 自定义缓存键
     /// </summary>
     [StringLength(100, ErrorMessage = "自定义缓存键长度不能超过100个字符")]
-    public string CacheKey { get; set; }
+    public string? CacheKey { get; set; }
 
     /// <summary>
     /// 是否支持分页
@@ -86,13 +86,13 @@ public class RouteResponseStrategyVo
     /// 热度字段
     /// </summary>
     [StringLength(50, ErrorMessage = "热度字段长度不能超过50个字符")]
-    public string PopularityField { get; set; }
+    public string? PopularityField { get; set; }
 
     /// <summary>
     /// 时间段特定规则 (JSON格式)
     /// </summary>
     [StringLength(4000, ErrorMessage = "时间段特定规则长度不能超过4000个字符")]
-    public string TimeSpecificRules { get; set; }
+    public string? TimeSpecificRules { get; set; }
 
     /// <summary>
     /// 是否使用季节性规则
@@ -103,7 +103,7 @@ public class RouteResponseStrategyVo
     /// 季节性规则配置 (JSON格式)
     /// </summary>
     [StringLength(4000, ErrorMessage = "季节性规则配置长度不能超过4000个字符")]
-    public string SeasonalRulesConfig { get; set; }
+    public string? SeasonalRulesConfig { get; set; }
 
     /// <summary>
     /// 会话固定（同一会话内返回相同内容）

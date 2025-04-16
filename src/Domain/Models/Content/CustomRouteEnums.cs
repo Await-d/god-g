@@ -36,19 +36,14 @@ public enum CustomRouteResponseType
     FileStream = 5,
 
     /// <summary>
-    /// 重定向
-    /// </summary>
-    Redirect = 6,
-
-    /// <summary>
     /// HTML内容
     /// </summary>
-    Html = 7,
+    Html = 6,
 
     /// <summary>
     /// XML内容
     /// </summary>
-    Xml = 8
+    Xml = 7
 }
 
 /// <summary>

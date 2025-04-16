@@ -13,12 +13,17 @@ import {
     Row,
     Col,
     Space,
-    Tooltip
+    Tooltip,
+    Spin,
+    Typography,
+    Card,
+    Empty
 } from 'antd';
 import {
     QuestionCircleOutlined,
     PlusOutlined,
-    MinusCircleOutlined
+    MinusCircleOutlined,
+    EyeOutlined
 } from '@ant-design/icons';
 import {
     Route,
@@ -63,6 +68,12 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
     );
     const [categoryId, setCategoryId] = useState<string | undefined>(route?.categoryId);
 
+    // 预览相关状态
+    const [previewVisible, setPreviewVisible] = useState<boolean>(false);
+    const [previewLoading, setPreviewLoading] = useState<boolean>(false);
+    const [previewResult, setPreviewResult] = useState<any>(null);
+    const [previewError, setPreviewError] = useState<string>('');
+
     /**
      * 当路由信息变更时重置表单
      */
@@ -89,7 +100,8 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                     responseType: CustomRouteResponseType.Text,
                     isActive: true,
                     isRandom: false,
-                    cacheSeconds: 0
+                    cacheSeconds: 0,
+                    accessControl: 0
                 });
             }
         }
@@ -151,6 +163,54 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
         } finally {
             setLoading(false);
         }
+    };
+
+    /**
+     * 预览路由效果
+     */
+    const handlePreview = async () => {
+        try {
+            // 验证表单中最基本的字段
+            await form.validateFields(['path', 'targetType', 'responseType']);
+
+            setPreviewVisible(true);
+            setPreviewLoading(true);
+            setPreviewError('');
+
+            const values = form.getFieldsValue(true);
+
+            // 处理参数，构建参数对象
+            const parameters: Record<string, string> = {};
+            if (values.parameters && Array.isArray(values.parameters)) {
+                values.parameters.forEach((param: any) => {
+                    if (param.name && param.defaultValue) {
+                        parameters[param.name] = param.defaultValue;
+                    }
+                });
+            }
+
+            // 调用路由执行接口
+            const result = await routeService.executeRoute(
+                values.path,
+                parameters,
+                values.accessPassword
+            );
+
+            setPreviewResult(result);
+        } catch (error: any) {
+            console.error('预览路由失败:', error);
+            setPreviewError(error.message || '预览失败，请检查表单内容');
+            setPreviewResult(null);
+        } finally {
+            setPreviewLoading(false);
+        }
+    };
+
+    /**
+     * 关闭预览模态框
+     */
+    const handleClosePreview = () => {
+        setPreviewVisible(false);
     };
 
     /**
@@ -402,6 +462,8 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                         <Form.Item
                             name="accessControl"
                             label="访问控制级别"
+                            rules={[{ required: true, message: '请选择访问控制级别' }]}
+                            initialValue={0}
                         >
                             <Select placeholder="请选择访问控制级别">
                                 <Option value={0}>无限制</Option>
@@ -615,35 +677,189 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
         );
     };
 
+    /**
+     * 渲染预览结果
+     */
+    const renderPreviewContent = () => {
+        const { Text, Title, Paragraph } = Typography;
+
+        if (previewLoading) {
+            return (
+                <div style={{ textAlign: 'center', padding: '30px 0' }}>
+                    <Spin tip="预览加载中..." />
+                </div>
+            );
+        }
+
+        if (previewError) {
+            return (
+                <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                    <Text type="danger">{previewError}</Text>
+                </div>
+            );
+        }
+
+        if (!previewResult) {
+            return <Empty description="暂无预览数据" />;
+        }
+
+        // 根据不同的响应类型渲染不同的内容
+        const responseType = form.getFieldValue('responseType');
+
+        return (
+            <div>
+                <Divider>预览结果</Divider>
+
+                {/* 预览信息 */}
+                <Row gutter={[16, 16]}>
+                    <Col span={24}>
+                        <Text type="secondary">响应类型: {previewResult.responseTypeName}</Text>
+                    </Col>
+                </Row>
+
+                {/* 内容展示 */}
+                {(responseType === CustomRouteResponseType.Text ||
+                    responseType === CustomRouteResponseType.Html ||
+                    responseType === CustomRouteResponseType.Xml) && (
+                        <Card
+                            size="small"
+                            title="内容"
+                            style={{ marginTop: 16 }}
+                            bodyStyle={{ maxHeight: '300px', overflow: 'auto' }}
+                        >
+                            <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                                {previewResult.content}
+                            </pre>
+                        </Card>
+                    )}
+
+                {/* JSON数据 */}
+                {responseType === CustomRouteResponseType.Json && previewResult.jsonData && (
+                    <Card
+                        size="small"
+                        title="JSON数据"
+                        style={{ marginTop: 16 }}
+                        bodyStyle={{ maxHeight: '300px', overflow: 'auto' }}
+                    >
+                        <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                            {JSON.stringify(previewResult.jsonData, null, 2)}
+                        </pre>
+                    </Card>
+                )}
+
+                {/* 重定向URL */}
+                {previewResult.redirectUrl && (
+                    <Card size="small" title="重定向URL" style={{ marginTop: 16 }}>
+                        <a href={previewResult.redirectUrl} target="_blank" rel="noopener noreferrer">
+                            {previewResult.redirectUrl}
+                        </a>
+                    </Card>
+                )}
+
+                {/* 文件路径 */}
+                {previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                    <Card
+                        size="small"
+                        title="文件路径"
+                        style={{ marginTop: 16 }}
+                        bodyStyle={{ maxHeight: '300px', overflow: 'auto' }}
+                    >
+                        <ul>
+                            {previewResult.filePaths.map((path: string, index: number) => (
+                                <li key={index}>
+                                    <Text copyable>{path}</Text>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                )}
+
+                {/* 图片预览 */}
+                {responseType === CustomRouteResponseType.Image && previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                    <Card
+                        size="small"
+                        title="图片预览"
+                        style={{ marginTop: 16 }}
+                        bodyStyle={{ textAlign: 'center' }}
+                    >
+                        <img
+                            src={previewResult.filePaths[0]}
+                            alt="图片预览"
+                            style={{ maxWidth: '100%', maxHeight: '300px' }}
+                        />
+                    </Card>
+                )}
+
+                {/* 执行信息 */}
+                <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+                    <Col span={24}>
+                        <Text type="secondary">
+                            执行时间: {previewResult.executionTimeMs}ms |
+                            {previewResult.isFromCache ? ' 来自缓存' : ' 实时生成'}
+                        </Text>
+                    </Col>
+                </Row>
+            </div>
+        );
+    };
+
     return (
-        <Modal
-            title={route ? '编辑路由' : '创建路由'}
-            visible={visible}
-            width={800}
-            onCancel={onCancel}
-            confirmLoading={loading}
-            onOk={handleSubmit}
-        >
-            <Form
-                form={form}
-                layout="vertical"
-                initialValues={{
-                    isActive: true,
-                    isRandom: false,
-                    cacheSeconds: 0,
-                    targetType: CustomRouteTargetType.Text,
-                    responseType: CustomRouteResponseType.Text,
-                    ...route
-                }}
+        <>
+            <Modal
+                title={route ? '编辑路由' : '创建路由'}
+                visible={visible}
+                width={800}
+                onCancel={onCancel}
+                confirmLoading={loading}
+                onOk={handleSubmit}
+                footer={[
+                    <Button key="preview" type="dashed" icon={<EyeOutlined />} onClick={handlePreview}>
+                        预览
+                    </Button>,
+                    <Button key="cancel" onClick={onCancel}>
+                        取消
+                    </Button>,
+                    <Button key="submit" type="primary" loading={loading} onClick={handleSubmit}>
+                        确定
+                    </Button>
+                ]}
             >
-                <Tabs activeKey={activeTab} onChange={setActiveTab}>
-                    {renderBasicForm()}
-                    {renderAccessControlForm()}
-                    {renderParametersForm()}
-                    {renderAdvancedForm()}
-                </Tabs>
-            </Form>
-        </Modal>
+                <Form
+                    form={form}
+                    layout="vertical"
+                    initialValues={{
+                        isActive: true,
+                        isRandom: false,
+                        cacheSeconds: 0,
+                        targetType: CustomRouteTargetType.Text,
+                        responseType: CustomRouteResponseType.Text,
+                        ...route
+                    }}
+                >
+                    <Tabs activeKey={activeTab} onChange={setActiveTab}>
+                        {renderBasicForm()}
+                        {renderAccessControlForm()}
+                        {renderParametersForm()}
+                        {renderAdvancedForm()}
+                    </Tabs>
+                </Form>
+            </Modal>
+
+            {/* 预览结果模态框 */}
+            <Modal
+                title="路由预览"
+                visible={previewVisible}
+                width={700}
+                onCancel={handleClosePreview}
+                footer={[
+                    <Button key="close" onClick={handleClosePreview}>
+                        关闭
+                    </Button>
+                ]}
+            >
+                {renderPreviewContent()}
+            </Modal>
+        </>
     );
 };
 

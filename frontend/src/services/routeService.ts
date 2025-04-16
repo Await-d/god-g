@@ -8,8 +8,9 @@ import {
     RouteExecuteResponse,
     CustomRouteTargetType
 } from '@/types/route';
+import mediaCategoryService from './mediaCategoryService';
 
-const baseUrl = '/api/route';
+const baseUrl = '/api/routes';
 
 // 定义分页请求接口
 interface PageRequest {
@@ -28,7 +29,15 @@ const routeService = {
      */
     getRoutes: async (params?: PageRequest & { name?: string }): Promise<PaginatedData<RouteList>> => {
         try {
-            return await get<PaginatedData<RouteList>>(baseUrl, { params });
+            // 使用POST方法获取列表数据，避免405错误
+            // 直接传递page和pageSize参数，避免嵌套结构
+            const queryParams = {
+                page: params?.page || 1,
+                pageSize: params?.pageSize || 10,
+                name: params?.name
+            };
+
+            return await post<PaginatedData<RouteList>>(`${baseUrl}/list`, queryParams);
         } catch (error) {
             console.error('获取路由列表失败:', error);
             throw error;
@@ -117,9 +126,14 @@ const routeService = {
      */
     checkPathExists: async (path: string, excludeId?: string): Promise<boolean> => {
         try {
-            const result = await get<{ exists: boolean }>(`${baseUrl}/check-path`, {
-                params: { path, excludeId }
-            });
+            // 构建查询字符串，不使用params对象
+            let url = `${baseUrl}/check-path?path=${encodeURIComponent(path)}`;
+            if (excludeId) {
+                url += `&excludeId=${encodeURIComponent(excludeId)}`;
+            }
+
+            // 直接使用URL，不传递params对象
+            const result = await get<{ exists: boolean }>(url);
             return result.exists;
         } catch (error) {
             console.error('检查路径是否存在失败:', error);
@@ -142,7 +156,20 @@ const routeService = {
      * @returns 媒体分类列表
      */
     getMediaCategories: async (): Promise<{ id: string, name: string }[] | null> => {
-        return get<{ id: string, name: string }[]>('/api/media-categories/list');
+        try {
+            // 使用mediaCategoryService中的getRootCategories方法
+            const categories = await mediaCategoryService.getRootCategories();
+            if (!categories) return null;
+
+            // 转换格式，只返回id和name字段
+            return categories.map(c => ({
+                id: c.id,
+                name: c.name
+            }));
+        } catch (error) {
+            console.error('获取媒体分类失败:', error);
+            return null;
+        }
     },
 
     /**
@@ -151,7 +178,21 @@ const routeService = {
      * @returns 媒体文件列表
      */
     getMediaFiles: async (categoryId: string): Promise<{ id: string, name: string, fileType: string }[] | null> => {
-        return get<{ id: string, name: string, fileType: string }[]>(`/api/media-files/list?categoryId=${categoryId}`);
+        try {
+            // 使用mediaCategoryService中的getMediaItemsByCategory方法
+            const mediaItems = await mediaCategoryService.getMediaItemsByCategory(categoryId);
+            if (!mediaItems) return null;
+
+            // 转换格式，返回需要的字段
+            return mediaItems.map(item => ({
+                id: item.id,
+                name: item.name,
+                fileType: item.mimeType
+            }));
+        } catch (error) {
+            console.error('获取媒体文件失败:', error);
+            return null;
+        }
     },
 
     /**

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using GodApi.Api.Models.Requests.Routes;
+using GodApi.Api.Models.Responses;
 using GodApi.Api.Models.Responses.Routes;
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 
 namespace GodApi.Api.Controllers;
 
@@ -44,6 +46,98 @@ public class RouteController : ControllerBase
     }
 
     /// <summary>
+    /// 获取路由列表
+    /// </summary>
+    /// <param name="request">查询请求</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>路由列表及总数</returns>
+    [HttpPost("list")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<PaginatedResponse<CustomRouteDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetRouteList(
+        [FromBody] RouteListRequestVo request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            Guid? userId = null;
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
+                {
+                    userId = parsedUserId;
+                }
+            }
+
+            var searchResult = await _customRouteService.SearchRoutesAsync(
+                request.Name,
+                userId,
+                null, // responseType
+                null, // targetType
+                null, // categoryId
+                false, // includeInactive
+                request.Page,
+                request.PageSize,
+                cancellationToken);
+
+            var routes = searchResult.Routes;
+            var totalCount = searchResult.TotalCount;
+
+            // 构建分页响应
+            var response = new PaginatedResponse<CustomRouteDto>
+            {
+                Items = routes,
+                Total = totalCount,
+                Page = request.Page,
+                PageSize = request.PageSize,
+                TotalPages = (int)Math.Ceiling(totalCount / (double)request.PageSize)
+            };
+
+            return Ok(ApiResult<PaginatedResponse<CustomRouteDto>>.CreateSuccess(response));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取路由列表异常");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult<PaginatedResponse<CustomRouteDto>>.CreateFail("获取路由列表时发生内部错误", 500));
+        }
+    }
+
+    /// <summary>
+    /// 检查路径是否已存在
+    /// </summary>
+    /// <param name="path">路由路径</param>
+    /// <param name="excludeId">排除的路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>是否存在的结果</returns>
+    [HttpGet("check-path")]
+    [ProducesResponseType(typeof(ApiResult<dynamic>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CheckPathExists(
+        [FromQuery] string path,
+        [FromQuery] Guid? excludeId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return BadRequest(ApiResult<dynamic>.CreateFail("路径不能为空", 400));
+        }
+
+        try
+        {
+            var exists = await _customRouteService.PathExistsAsync(path, excludeId, cancellationToken);
+            return Ok(ApiResult<dynamic>.CreateSuccess(new { exists }));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "检查路径是否存在失败: {Path}", path);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult<dynamic>.CreateFail("检查路径是否存在时发生内部错误", 500));
+        }
+    }
+
+    /// <summary>
     /// 执行路由
     /// </summary>
     /// <param name="requestVo">路由执行请求</param>
@@ -61,9 +155,15 @@ public class RouteController : ControllerBase
         try
         {
             // 获取请求相关信息
-            var userId = User.Identity?.IsAuthenticated == true ?
-                Guid.Parse(User.FindFirst("sub")?.Value ?? string.Empty) :
-                (Guid?)null;
+            Guid? userId = null;
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
+                {
+                    userId = parsedUserId;
+                }
+            }
 
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
@@ -97,13 +197,6 @@ public class RouteController : ControllerBase
             // 根据响应类型返回不同的结果
             switch (result.ResponseType)
             {
-                case Domain.Models.Content.CustomRouteResponseType.Redirect:
-                    if (!string.IsNullOrEmpty(result.RedirectUrl))
-                    {
-                        return Redirect(result.RedirectUrl);
-                    }
-                    break;
-
                 case Domain.Models.Content.CustomRouteResponseType.Json:
                     return Content(result.Content ?? result.JsonData ?? "{}", "application/json");
 
@@ -205,9 +298,15 @@ public class RouteController : ControllerBase
     {
         try
         {
-            var userId = User.Identity?.IsAuthenticated == true ?
-                Guid.Parse(User.FindFirst("sub")?.Value ?? string.Empty) :
-                (Guid?)null;
+            Guid? userId = null;
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
+                {
+                    userId = parsedUserId;
+                }
+            }
 
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             var referrer = HttpContext.Request.Headers.Referer.ToString();
@@ -255,9 +354,20 @@ public class RouteController : ControllerBase
         try
         {
             // 确保用户已登录
-            if (!User.Identity.IsAuthenticated || !Guid.TryParse(User.FindFirst("sub")?.Value, out var userId))
+            if (!User.Identity.IsAuthenticated)
             {
-                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录或身份无效", 401));
+                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
+            }
+
+            // 使用多种方式尝试获取用户ID
+            Guid userId;
+            var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null || !Guid.TryParse(userIdClaim.Value, out userId))
+            {
+                _logger.LogWarning("无法从令牌中获取用户ID，当前令牌信息: {@Claims}",
+                    User.Claims.Select(c => new { Type = c.Type, Value = c.Value }));
+                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("无法验证用户身份", 401));
             }
 
             // 检查路径是否已存在

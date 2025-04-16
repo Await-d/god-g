@@ -47,13 +47,13 @@ public class CreateRouteRequestVo
     /// </summary>
     [StringLength(500, ErrorMessage = "目标URL长度不能超过500个字符")]
     [Url(ErrorMessage = "目标URL格式不正确")]
-    public string TargetUrl { get; set; }
+    public string? TargetUrl { get; set; }
 
     /// <summary>
     /// 直接内容
     /// </summary>
     [StringLength(4000, ErrorMessage = "直接内容长度不能超过4000个字符")]
-    public string Content { get; set; }
+    public string? Content { get; set; }
 
     /// <summary>
     /// 是否随机返回内容
@@ -76,7 +76,7 @@ public class CreateRouteRequestVo
     /// 访问密码
     /// </summary>
     [StringLength(100, ErrorMessage = "访问密码长度不能超过100个字符")]
-    public string AccessPassword { get; set; }
+    public string? AccessPassword { get; set; }
 
     /// <summary>
     /// 访问次数限制
@@ -88,7 +88,7 @@ public class CreateRouteRequestVo
     /// 响应模板
     /// </summary>
     [StringLength(4000, ErrorMessage = "响应模板长度不能超过4000个字符")]
-    public string ResponseTemplate { get; set; }
+    public string? ResponseTemplate { get; set; }
 
     /// <summary>
     /// 是否激活
@@ -103,10 +103,10 @@ public class CreateRouteRequestVo
     /// <summary>
     /// 过滤器设置
     /// </summary>
-    public RouteFilterVo Filter { get; set; }
+    public RouteFilterVo? Filter { get; set; }
 
     /// <summary>
     /// 响应策略设置
     /// </summary>
-    public RouteResponseStrategyVo ResponseStrategy { get; set; }
+    public RouteResponseStrategyVo? ResponseStrategy { get; set; }
 }

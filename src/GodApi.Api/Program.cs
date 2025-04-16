@@ -101,6 +101,8 @@ builder.Services.AddCqrs(
 // 添加Application层服务
 builder.Services.AddApplication();
 
+builder.Services.AddHttpContextAccessor();
+
 // 注册后台服务
 builder.Services.AddHostedService<SystemMetricsCollectorService>();
 

@@ -33,39 +33,39 @@ export enum CustomRouteTargetType {
  */
 export enum CustomRouteResponseType {
     /**
-     * 文本
-     */
-    Text = 0,
-
-    /**
-     * JSON
-     */
-    Json = 1,
-
-    /**
-     * HTML
-     */
-    Html = 2,
-
-    /**
      * 图片
      */
-    Image = 3,
+    Image = 0,
+
+    /**
+     * 文本
+     */
+    Text = 1,
 
     /**
      * 视频
      */
-    Video = 4,
+    Video = 2,
 
     /**
      * 音频
      */
-    Audio = 5,
+    Audio = 3,
+
+    /**
+     * JSON
+     */
+    Json = 4,
 
     /**
      * 文件流
      */
-    FileStream = 6,
+    FileStream = 5,
+
+    /**
+     * HTML
+     */
+    Html = 6,
 
     /**
      * XML

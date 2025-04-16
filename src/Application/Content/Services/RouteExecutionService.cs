@@ -5,6 +5,12 @@ using System.Threading.Tasks;
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Domain.Models.Content;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using System.Linq;
+using GodApi.Domain.Repositories;
+using GodApi.Domain.Services.Storage;
+using System.IO;
 
 namespace GodApi.Application.Content.Services;
 
@@ -14,15 +20,18 @@ namespace GodApi.Application.Content.Services;
 public class RouteExecutionService : IRouteExecutionService
 {
     private readonly ICustomRouteService _customRouteService;
+    private readonly IHttpContextAccessor _httpContextAccessor;
     // 在这里添加其他依赖项
 
     /// <summary>
     /// 构造函数
     /// </summary>
     /// <param name="customRouteService">自定义路由服务</param>
-    public RouteExecutionService(ICustomRouteService customRouteService)
+    /// <param name="httpContextAccessor">HTTP上下文访问器</param>
+    public RouteExecutionService(ICustomRouteService customRouteService, IHttpContextAccessor httpContextAccessor)
     {
         _customRouteService = customRouteService;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     /// <summary>
@@ -211,11 +220,159 @@ public class RouteExecutionService : IRouteExecutionService
         Dictionary<string, string>? parameters,
         CancellationToken cancellationToken)
     {
-        // TODO: 实现从媒体分类获取文件的逻辑
-        // 这里需要调用媒体相关服务
+        // 注入必要的服务
+        var mediaFileRepository = _httpContextAccessor.HttpContext?.RequestServices.GetService<IMediaFileRepository>();
+        if (mediaFileRepository == null)
+        {
+            throw new InvalidOperationException("无法获取媒体文件仓储服务");
+        }
 
-        // 示例返回
-        return new List<string>();
+        var fileStorageService = _httpContextAccessor.HttpContext?.RequestServices.GetService<IFileStorageService>();
+        if (fileStorageService == null)
+        {
+            throw new InvalidOperationException("无法获取文件存储服务");
+        }
+
+        // 获取分类下的媒体文件
+        var mediaFiles = await mediaFileRepository.GetByCategoryIdAsync(categoryId);
+        if (mediaFiles == null || !mediaFiles.Any())
+        {
+            return new List<string>();
+        }
+
+        // 过滤文件
+        var filteredFiles = mediaFiles.AsEnumerable();
+
+        // 应用过滤器
+        if (filter != null)
+        {
+            // 文件类型过滤
+            if (!string.IsNullOrEmpty(filter.FileTypeFilter))
+            {
+                var fileTypes = filter.FileTypeFilter.Split(',').Select(t => t.Trim()).ToList();
+                filteredFiles = filteredFiles.Where(f => fileTypes.Contains(f.FileType));
+            }
+
+            // 文件名过滤
+            if (!string.IsNullOrEmpty(filter.FileNameFilter))
+            {
+                var fileNamePatterns = filter.FileNameFilter.Split(',').Select(p => p.Trim()).ToList();
+                filteredFiles = filteredFiles.Where(f =>
+                    fileNamePatterns.Any(pattern =>
+                        f.FileName.Contains(pattern.Replace("*", ""), StringComparison.OrdinalIgnoreCase)));
+            }
+
+            // 大小过滤
+            if (filter.MinSize.HasValue)
+            {
+                filteredFiles = filteredFiles.Where(f => f.SizeInMB >= filter.MinSize.Value);
+            }
+
+            if (filter.MaxSize.HasValue)
+            {
+                filteredFiles = filteredFiles.Where(f => f.SizeInMB <= filter.MaxSize.Value);
+            }
+
+            // 创建时间过滤
+            if (filter.MinCreatedAt.HasValue)
+            {
+                filteredFiles = filteredFiles.Where(f => f.CreatedAt >= filter.MinCreatedAt.Value);
+            }
+
+            if (filter.MaxCreatedAt.HasValue)
+            {
+                filteredFiles = filteredFiles.Where(f => f.CreatedAt <= filter.MaxCreatedAt.Value);
+            }
+
+            // 排序
+            if (!string.IsNullOrEmpty(filter.OrderBy))
+            {
+                switch (filter.OrderBy.ToLower())
+                {
+                    case "name":
+                        filteredFiles = filter.IsAscending
+                            ? filteredFiles.OrderBy(f => f.FileName)
+                            : filteredFiles.OrderByDescending(f => f.FileName);
+                        break;
+                    case "size":
+                        filteredFiles = filter.IsAscending
+                            ? filteredFiles.OrderBy(f => f.SizeInMB)
+                            : filteredFiles.OrderByDescending(f => f.SizeInMB);
+                        break;
+                    case "createdat":
+                    case "created":
+                        filteredFiles = filter.IsAscending
+                            ? filteredFiles.OrderBy(f => f.CreatedAt)
+                            : filteredFiles.OrderByDescending(f => f.CreatedAt);
+                        break;
+                    default:
+                        filteredFiles = filteredFiles.OrderByDescending(f => f.CreatedAt);
+                        break;
+                }
+            }
+            else
+            {
+                // 默认按创建时间降序
+                filteredFiles = filteredFiles.OrderByDescending(f => f.CreatedAt);
+            }
+
+            // 限制结果数量
+            if (filter.MaxResults.HasValue && filter.MaxResults > 0)
+            {
+                filteredFiles = filteredFiles.Take(filter.MaxResults.Value);
+            }
+        }
+        else
+        {
+            // 默认排序
+            filteredFiles = filteredFiles.OrderByDescending(f => f.CreatedAt);
+        }
+
+        // 应用响应策略
+        if (strategy != null && strategy.SelectionStrategy != ResponseSelectionStrategy.All)
+        {
+            var files = filteredFiles.ToList();
+
+            switch (strategy.SelectionStrategy)
+            {
+                case ResponseSelectionStrategy.Random:
+                    if (files.Count > 0)
+                    {
+                        var random = new Random();
+                        var randomIndex = random.Next(files.Count);
+                        files = new List<GodApi.Domain.Models.Access.MediaFile> { files[randomIndex] };
+                    }
+                    break;
+                case ResponseSelectionStrategy.Sequential:
+                    if (files.Count > 0)
+                    {
+                        files = new List<GodApi.Domain.Models.Access.MediaFile> { files.First() };
+                    }
+                    break;
+                case ResponseSelectionStrategy.RoundRobin:
+                    if (files.Count > 0)
+                    {
+                        files = new List<GodApi.Domain.Models.Access.MediaFile> { files.Last() };
+                    }
+                    break;
+                    // 其他策略如需实现可以继续添加
+            }
+
+            filteredFiles = files.AsEnumerable();
+        }
+
+        // 获取文件URL
+        var result = new List<string>();
+        foreach (var file in filteredFiles)
+        {
+            var url = await fileStorageService.GetFileUrlAsync(file.FilePath);
+            if (!string.IsNullOrEmpty(url))
+            {
+                result.Add(url);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>

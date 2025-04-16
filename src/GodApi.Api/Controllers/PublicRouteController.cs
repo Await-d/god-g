@@ -117,13 +117,6 @@ public class PublicRouteController : ControllerBase
             // 根据响应类型处理结果
             switch (result.ResponseType)
             {
-                case Domain.Models.Content.CustomRouteResponseType.Redirect:
-                    if (!string.IsNullOrEmpty(result.RedirectUrl))
-                    {
-                        return Redirect(result.RedirectUrl);
-                    }
-                    break;
-
                 case Domain.Models.Content.CustomRouteResponseType.Json:
                     return Content(result.Content ?? result.JsonData ?? "{}", "application/json");
 
