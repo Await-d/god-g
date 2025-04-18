@@ -96,4 +96,6 @@ public class CreateCustomRouteResponseStrategyDto
     /// 用户固定（同一用户始终返回相同内容）
     /// </summary>
     public bool UserSticky { get; set; }
+
+    public Guid? Id { get; set; }
 }

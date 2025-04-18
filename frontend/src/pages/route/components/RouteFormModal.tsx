@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
     Modal,
     Form,
@@ -33,7 +33,6 @@ import MediaCategorySelector from './MediaCategorySelector';
 import MediaFileSelector from './MediaFileSelector';
 
 const { Option } = Select;
-const { TabPane } = Tabs;
 const { TextArea } = Input;
 
 interface RouteFormModalProps {
@@ -170,10 +169,69 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
     };
 
     /**
+     * 根据目标类型获取允许的响应类型选项
+     */
+    const getAllowedResponseTypes = (targetType: CustomRouteTargetType) => {
+        switch (targetType) {
+            case CustomRouteTargetType.Text:
+                return [
+                    CustomRouteResponseType.Text,
+                    CustomRouteResponseType.Json,
+                    CustomRouteResponseType.Html,
+                    CustomRouteResponseType.Xml
+                ];
+            case CustomRouteTargetType.Image:
+                return [
+                    CustomRouteResponseType.Image,
+                    CustomRouteResponseType.Json,
+                    CustomRouteResponseType.Html
+                ];
+            case CustomRouteTargetType.Music:
+                return [
+                    CustomRouteResponseType.Audio,
+                    CustomRouteResponseType.Json,
+                    CustomRouteResponseType.Html
+                ];
+            case CustomRouteTargetType.Video:
+                return [
+                    CustomRouteResponseType.Video,
+                    CustomRouteResponseType.Json,
+                    CustomRouteResponseType.Html
+                ];
+            case CustomRouteTargetType.ExternalUrl:
+                return [
+                    CustomRouteResponseType.FileStream,
+                    CustomRouteResponseType.Json,
+                    CustomRouteResponseType.Html
+                ];
+            default:
+                return Object.values(CustomRouteResponseType).filter(
+                    (value) => typeof value === 'number'
+                ) as CustomRouteResponseType[];
+        }
+    };
+
+    // 根据当前目标类型计算允许的响应类型
+    const allowedResponseTypes = useMemo(() => {
+        return getAllowedResponseTypes(targetType || CustomRouteTargetType.Text);
+    }, [targetType]);
+
+    /**
      * 处理目标类型变更
      */
     const handleTargetTypeChange = (value: CustomRouteTargetType) => {
         setTargetType(value);
+
+        // 获取新的目标类型允许的响应类型
+        const allowedTypes = getAllowedResponseTypes(value);
+
+        // 如果当前选择的响应类型不在允许范围内，则自动选择第一个允许的响应类型
+        const currentResponseType = form.getFieldValue('responseType');
+        if (!allowedTypes.includes(currentResponseType)) {
+            const newResponseType = allowedTypes[0];
+            form.setFieldsValue({ responseType: newResponseType });
+            setResponseType(newResponseType);
+        }
 
         // 当目标类型变更时，调整相关字段
         if (value === CustomRouteTargetType.Text) {
@@ -187,24 +245,36 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
         } else if (value === CustomRouteTargetType.Image) {
             form.setFieldsValue({
                 content: undefined,
-                targetUrl: undefined,
-                responseType: CustomRouteResponseType.Image
+                targetUrl: undefined
             });
-            setResponseType(CustomRouteResponseType.Image);
+
+            // 只有当当前响应类型不在允许范围内时，才设置默认响应类型
+            if (!allowedTypes.includes(form.getFieldValue('responseType'))) {
+                form.setFieldsValue({ responseType: CustomRouteResponseType.Image });
+                setResponseType(CustomRouteResponseType.Image);
+            }
         } else if (value === CustomRouteTargetType.Music) {
             form.setFieldsValue({
                 content: undefined,
-                targetUrl: undefined,
-                responseType: CustomRouteResponseType.Audio
+                targetUrl: undefined
             });
-            setResponseType(CustomRouteResponseType.Audio);
+
+            // 只有当当前响应类型不在允许范围内时，才设置默认响应类型
+            if (!allowedTypes.includes(form.getFieldValue('responseType'))) {
+                form.setFieldsValue({ responseType: CustomRouteResponseType.Audio });
+                setResponseType(CustomRouteResponseType.Audio);
+            }
         } else if (value === CustomRouteTargetType.Video) {
             form.setFieldsValue({
                 content: undefined,
-                targetUrl: undefined,
-                responseType: CustomRouteResponseType.Video
+                targetUrl: undefined
             });
-            setResponseType(CustomRouteResponseType.Video);
+
+            // 只有当当前响应类型不在允许范围内时，才设置默认响应类型
+            if (!allowedTypes.includes(form.getFieldValue('responseType'))) {
+                form.setFieldsValue({ responseType: CustomRouteResponseType.Video });
+                setResponseType(CustomRouteResponseType.Video);
+            }
         }
     };
 
@@ -266,7 +336,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
      */
     const renderBasicForm = () => {
         return (
-            <TabPane tab="基本信息" key="basic">
+            <>
                 <Row gutter={16}>
                     <Col span={12}>
                         <Form.Item
@@ -341,18 +411,40 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                     <Col span={12}>
                         <Form.Item
                             name="responseType"
-                            label="响应类型"
+                            label={
+                                <span>
+                                    响应类型
+                                    <Tooltip title="选择响应的数据格式类型">
+                                        <QuestionCircleOutlined style={{ marginLeft: 4 }} />
+                                    </Tooltip>
+                                </span>
+                            }
                             rules={[{ required: true, message: '请选择响应类型' }]}
                         >
                             <Select placeholder="请选择响应类型" onChange={handleResponseTypeChange}>
-                                <Option value={CustomRouteResponseType.Text}>文本</Option>
-                                <Option value={CustomRouteResponseType.Json}>JSON</Option>
-                                <Option value={CustomRouteResponseType.Html}>HTML</Option>
-                                <Option value={CustomRouteResponseType.Image}>图片</Option>
-                                <Option value={CustomRouteResponseType.Video}>视频</Option>
-                                <Option value={CustomRouteResponseType.Audio}>音频</Option>
-                                <Option value={CustomRouteResponseType.FileStream}>文件流</Option>
-                                <Option value={CustomRouteResponseType.Xml}>XML</Option>
+                                {Object.entries(CustomRouteResponseType)
+                                    .filter(([key, value]) =>
+                                        typeof value === 'number' &&
+                                        allowedResponseTypes.includes(value as CustomRouteResponseType)
+                                    )
+                                    .map(([key, value]) => (
+                                        <Option key={key} value={value}>
+                                            {(() => {
+                                                switch (Number(value)) {
+                                                    case CustomRouteResponseType.Text: return '文本';
+                                                    case CustomRouteResponseType.Json: return 'JSON';
+                                                    case CustomRouteResponseType.Html: return 'HTML';
+                                                    case CustomRouteResponseType.Image: return '图片';
+                                                    case CustomRouteResponseType.Video: return '视频';
+                                                    case CustomRouteResponseType.Audio: return '音频';
+                                                    case CustomRouteResponseType.FileStream: return '文件流';
+                                                    case CustomRouteResponseType.Xml: return 'XML';
+                                                    default: return '未知';
+                                                }
+                                            })()}
+                                        </Option>
+                                    ))
+                                }
                             </Select>
                         </Form.Item>
                     </Col>
@@ -388,7 +480,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                         </Form.Item>
                     </Col>
                 </Row>
-            </TabPane>
+            </>
         );
     };
 
@@ -397,7 +489,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
      */
     const renderAccessControlForm = () => {
         return (
-            <TabPane tab="访问控制" key="access">
+            <>
                 <Row gutter={16}>
                     <Col span={12}>
                         <Form.Item
@@ -430,7 +522,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                 >
                     <InputNumber min={0} placeholder="0表示不限制" style={{ width: '100%' }} />
                 </Form.Item>
-            </TabPane>
+            </>
         );
     };
 
@@ -439,7 +531,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
      */
     const renderParametersForm = () => {
         return (
-            <TabPane tab="路由参数" key="params">
+            <>
                 <Form.List name="parameters">
                     {(fields, { add, remove }) => (
                         <>
@@ -511,7 +603,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                         </>
                     )}
                 </Form.List>
-            </TabPane>
+            </>
         );
     };
 
@@ -520,7 +612,7 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
      */
     const renderAdvancedForm = () => {
         return (
-            <TabPane tab="高级设置" key="advanced">
+            <>
                 <Form.Item
                     name="responseTemplate"
                     label="响应模板"
@@ -614,9 +706,33 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                         </Form.Item>
                     </Col>
                 </Row>
-            </TabPane>
+            </>
         );
     };
+
+    // 定义Tabs的items属性
+    const tabItems = [
+        {
+            key: 'basic',
+            label: '基本信息',
+            children: renderBasicForm()
+        },
+        {
+            key: 'access',
+            label: '访问控制',
+            children: renderAccessControlForm()
+        },
+        {
+            key: 'params',
+            label: '路由参数',
+            children: renderParametersForm()
+        },
+        {
+            key: 'advanced',
+            label: '高级设置',
+            children: renderAdvancedForm()
+        }
+    ];
 
     return (
         <>
@@ -648,12 +764,11 @@ const RouteFormModal: React.FC<RouteFormModalProps> = ({
                         ...route
                     }}
                 >
-                    <Tabs activeKey={activeTab} onChange={setActiveTab}>
-                        {renderBasicForm()}
-                        {renderAccessControlForm()}
-                        {renderParametersForm()}
-                        {renderAdvancedForm()}
-                    </Tabs>
+                    <Tabs
+                        activeKey={activeTab}
+                        onChange={setActiveTab}
+                        items={tabItems}
+                    />
                 </Form>
             </Modal>
         </>

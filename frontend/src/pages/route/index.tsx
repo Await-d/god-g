@@ -102,6 +102,28 @@ const RoutePage: React.FC = () => {
     const [previewingRoute, setPreviewingRoute] = useState<RouteList | null>(null);
 
     /**
+     * 获取API基础URL
+     */
+    const getApiBaseUrl = () => {
+        // 从window全局对象中获取配置
+        const config = (window as any).GODAPI_CONFIG;
+        // 如果配置不存在，使用默认值
+        if (!config) {
+            return '/api';
+        }
+        return config.baseURL || '/api';
+    };
+
+    /**
+     * 打开真实API路由地址
+     */
+    const openApiRoute = (path: string) => {
+        const baseUrl = getApiBaseUrl();
+        const apiUrl = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
+        window.open(apiUrl, '_blank');
+    };
+
+    /**
      * 加载路由列表
      */
     const loadRoutes = async (page: number = 1, pageSize: number = 10) => {
@@ -461,7 +483,7 @@ const RoutePage: React.FC = () => {
         {
             title: '操作',
             key: 'action',
-            width: 180,
+            width: 230,
             render: (_: any, record: RouteList) => (
                 <Space size="small">
                     <Tooltip title="预览">
@@ -471,6 +493,16 @@ const RoutePage: React.FC = () => {
                             icon={<EyeOutlined />}
                             onClick={() => previewRoute(record.path, record)}
                         />
+                    </Tooltip>
+                    <Tooltip title="跳转到API地址">
+                        <Button
+                            type="primary"
+                            size="small"
+                            icon={<LinkOutlined />}
+                            onClick={() => openApiRoute(record.path)}
+                        >
+                            跳转
+                        </Button>
                     </Tooltip>
                     <Tooltip title="编辑">
                         <Button

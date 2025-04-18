@@ -600,6 +600,21 @@ public class RouteExecutionService : IRouteExecutionService
         Dictionary<string, string>? parameters,
         CancellationToken cancellationToken)
     {
+        // 如果用户没有设置策略，默认使用随机策略
+        if (strategy == null)
+        {
+            strategy = new CustomRouteResponseStrategyDto
+            {
+                SelectionStrategy = ResponseSelectionStrategy.Random,
+                EnsureDistinct = true,
+                UseWeightedRandom = false
+            };
+        }
+        else if (strategy.SelectionStrategy == 0) // 0代表未设置或默认值
+        {
+            strategy.SelectionStrategy = ResponseSelectionStrategy.Random;
+        }
+
         // 注入必要的服务
         var mediaFileRepository = _httpContextAccessor.HttpContext?.RequestServices.GetService<IMediaFileRepository>();
         if (mediaFileRepository == null)
@@ -990,12 +1005,26 @@ public class RouteExecutionService : IRouteExecutionService
             throw new ArgumentException("内容集合不能为空");
         }
 
-        if (contents.Length == 1 || strategy == null)
+        if (contents.Length == 1)
         {
             return contents[0];
         }
 
-        // 使用类级别的静态字典
+        // 如果没有设置策略，默认使用随机选择
+        if (strategy == null)
+        {
+            var random = new Random();
+            return contents[random.Next(contents.Length)];
+        }
+
+        // 如果策略的SelectionStrategy为0或者未设置，默认使用随机
+        if (strategy.SelectionStrategy == 0)
+        {
+            strategy.SelectionStrategy = ResponseSelectionStrategy.Random;
+        }
+
+        // 静态实例，用于存储和跟踪一些策略的状态
+        // 在实际应用中，应该使用一个更持久的存储方式，如数据库或分布式缓存
         string stateKey = $"{sourceId}_{strategy.SelectionStrategy}";
 
         switch (strategy.SelectionStrategy)

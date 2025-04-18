@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel.DataAnnotations;
 using GodApi.Domain.Models.Content;
 
@@ -8,6 +9,11 @@ namespace GodApi.Application.Content.DTOs;
 /// </summary>
 public class CreateCustomRouteParameterDto
 {
+    /// <summary>
+    /// ID
+    /// </summary>
+    public Guid? Id { get; set; }
+
     /// <summary>
     /// 参数名称
     /// </summary>

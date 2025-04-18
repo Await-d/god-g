@@ -466,6 +466,224 @@ public class RouteController : ControllerBase
     }
 
     /// <summary>
+    /// 删除自定义路由
+    /// </summary>
+    /// <param name="id">路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>删除结果</returns>
+    [HttpDelete("{id}")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<bool>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteRoute(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            // 确保用户已登录
+            if (!User.Identity.IsAuthenticated)
+            {
+                return Unauthorized(ApiResult<bool>.CreateFail("用户未登录", 401));
+            }
+
+            // 获取用户ID
+            Guid userId;
+            var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null || !Guid.TryParse(userIdClaim.Value, out userId))
+            {
+                _logger.LogWarning("无法从令牌中获取用户ID，当前令牌信息: {@Claims}",
+                    User.Claims.Select(c => new { Type = c.Type, Value = c.Value }));
+                return Unauthorized(ApiResult<bool>.CreateFail("无法验证用户身份", 401));
+            }
+
+            // 首先检查路由是否存在
+            var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
+            if (route == null)
+            {
+                return NotFound(ApiResult<bool>.CreateFail($"找不到ID为 {id} 的路由", 404));
+            }
+
+            // 调用服务删除路由
+            var result = await _customRouteService.DeleteRouteAsync(id, userId, cancellationToken);
+
+            if (result)
+            {
+                _logger.LogInformation("用户 {UserId} 成功删除了路由 {RouteId}", userId, id);
+                return Ok(ApiResult<bool>.CreateSuccess(true, "路由删除成功"));
+            }
+            else
+            {
+                _logger.LogWarning("用户 {UserId} 尝试删除路由 {RouteId} 失败", userId, id);
+                return BadRequest(ApiResult<bool>.CreateFail("删除路由失败", 400));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "删除路由时发生错误: {RouteId}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult<bool>.CreateFail($"删除路由时发生内部错误: {ex.Message}", 500));
+        }
+    }
+
+    /// <summary>
+    /// 更新自定义路由
+    /// </summary>
+    /// <param name="id">路由ID</param>
+    /// <param name="requestVo">更新路由请求</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新后的路由</returns>
+    [HttpPut("{id}")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<CustomRouteDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateRoute(
+        Guid id,
+        [FromBody] UpdateRouteRequestVo requestVo,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            // 确保用户已登录
+            if (!User.Identity.IsAuthenticated)
+            {
+                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
+            }
+
+            // 获取用户ID
+            Guid userId;
+            var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+
+            if (userIdClaim == null || !Guid.TryParse(userIdClaim.Value, out userId))
+            {
+                _logger.LogWarning("无法从令牌中获取用户ID，当前令牌信息: {@Claims}",
+                    User.Claims.Select(c => new { Type = c.Type, Value = c.Value }));
+                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("无法验证用户身份", 401));
+            }
+
+            // 检查路由是否存在
+            var existingRoute = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
+            if (existingRoute == null)
+            {
+                return NotFound(ApiResult<CustomRouteDto>.CreateFail($"找不到ID为 {id} 的路由", 404));
+            }
+
+            // 检查路径是否与其他路由冲突
+            if (requestVo.Path != existingRoute.Path)
+            {
+                var pathExists = await _customRouteService.PathExistsAsync(requestVo.Path, id, cancellationToken);
+                if (pathExists)
+                {
+                    return Conflict(ApiResult<CustomRouteDto>.CreateFail($"路径 '{requestVo.Path}' 已被使用", 409));
+                }
+            }
+
+            // 转换请求到DTO
+            var updateDto = new UpdateCustomRouteDto
+            {
+                Name = requestVo.Name,
+                Path = requestVo.Path,
+                ResponseType = requestVo.ResponseType,
+                TargetType = requestVo.TargetType,
+                CategoryId = requestVo.CategoryId,
+                TargetUrl = requestVo.TargetUrl,
+                Content = requestVo.Content,
+                IsRandom = requestVo.IsRandom,
+                CacheSeconds = requestVo.CacheSeconds,
+                AccessControl = requestVo.AccessControl,
+                AccessPassword = requestVo.AccessPassword,
+                AccessLimit = requestVo.AccessLimit,
+                ResponseTemplate = requestVo.ResponseTemplate,
+                IsActive = requestVo.IsActive,
+                Parameters = requestVo.Parameters?.Select(p => new CreateCustomRouteParameterDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Type = (Domain.Models.Content.RouteParameterType)Enum.Parse(typeof(Domain.Models.Content.RouteParameterType), p.Type.ToString()),
+                    DefaultValue = p.DefaultValue,
+                    IsRequired = p.IsRequired,
+                    ValidationRule = p.ValidationRule,
+                    Description = p.Description,
+                    SortOrder = p.SortOrder ?? 0
+                }).ToList() ?? new List<CreateCustomRouteParameterDto>()
+            };
+
+            // 添加过滤器
+            if (requestVo.Filter != null)
+            {
+                updateDto.Filter = new CreateCustomRouteFilterDto
+                {
+                    Id = requestVo.Filter.Id,
+                    FileTypeFilter = requestVo.Filter.FileTypeFilter,
+                    FileNameFilter = requestVo.Filter.FileNameFilter,
+                    TagFilter = requestVo.Filter.TagFilter,
+                    MinSize = requestVo.Filter.MinSize,
+                    MaxSize = requestVo.Filter.MaxSize,
+                    MinCreatedAt = requestVo.Filter.MinCreatedAt,
+                    MaxCreatedAt = requestVo.Filter.MaxCreatedAt,
+                    MaxResults = requestVo.Filter.MaxResults,
+                    OrderBy = requestVo.Filter.OrderBy,
+                    IsAscending = requestVo.Filter.IsAscending
+                };
+            }
+
+            // 添加响应策略
+            if (requestVo.ResponseStrategy != null)
+            {
+                updateDto.ResponseStrategy = new CreateCustomRouteResponseStrategyDto
+                {
+                    Id = requestVo.ResponseStrategy.Id,
+                    SelectionStrategy = requestVo.ResponseStrategy.SelectionStrategy,
+                    EnsureDistinct = requestVo.ResponseStrategy.EnsureDistinct,
+                    UseWeightedRandom = requestVo.ResponseStrategy.UseWeightedRandom,
+                    WeightField = requestVo.ResponseStrategy.WeightField,
+                    RotationIntervalSeconds = requestVo.ResponseStrategy.RotationIntervalSeconds,
+                    CacheDurationSeconds = requestVo.ResponseStrategy.CacheDurationSeconds,
+                    CacheKey = requestVo.ResponseStrategy.CacheKey,
+                    SupportPagination = requestVo.ResponseStrategy.SupportPagination,
+                    DefaultPageSize = requestVo.ResponseStrategy.DefaultPageSize.HasValue ? requestVo.ResponseStrategy.DefaultPageSize.Value : 10,
+                    UsePopularityBased = requestVo.ResponseStrategy.UsePopularityBased,
+                    PopularityField = requestVo.ResponseStrategy.PopularityField,
+                    TimeSpecificRules = requestVo.ResponseStrategy.TimeSpecificRules,
+                    UseSeasonalRules = requestVo.ResponseStrategy.UseSeasonalRules,
+                    SeasonalRulesConfig = requestVo.ResponseStrategy.SeasonalRulesConfig,
+                    SessionSticky = requestVo.ResponseStrategy.SessionSticky,
+                    UserSticky = requestVo.ResponseStrategy.UserSticky
+                };
+            }
+
+            // 更新路由
+            var updatedRoute = await _customRouteService.UpdateRouteAsync(id, userId, updateDto, cancellationToken);
+
+            _logger.LogInformation("用户 {UserId} 更新了路由 {RouteId}: {RoutePath}", userId, updatedRoute.Id, updatedRoute.Path);
+
+            // 返回更新后的路由
+            return Ok(ApiResult<CustomRouteDto>.CreateSuccess(updatedRoute, "路由更新成功"));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogWarning(ex, "更新路由时找不到资源: {RouteId}", id);
+            return NotFound(ApiResult<CustomRouteDto>.CreateFail($"找不到路由: {ex.Message}", 404));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning(ex, "用户无权更新路由: {RouteId}", id);
+            return Unauthorized(ApiResult<CustomRouteDto>.CreateFail($"无权更新此路由: {ex.Message}", 401));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "更新路由失败: {RouteId}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult<CustomRouteDto>.CreateFail("更新路由时发生内部错误: " + ex.Message, 500));
+        }
+    }
+
+    /// <summary>
     /// 将DTO映射为响应模型
     /// </summary>
     /// <param name="dto">路由结果DTO</param>

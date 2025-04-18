@@ -9,6 +9,11 @@ namespace GodApi.Application.Content.DTOs;
 public class CreateCustomRouteFilterDto
 {
     /// <summary>
+    /// ID
+    /// </summary>
+    public Guid? Id { get; set; }
+
+    /// <summary>
     /// 文件类型过滤器 (例如: image/jpeg,image/png)
     /// </summary>
     [StringLength(500, ErrorMessage = "文件类型过滤器长度不能超过500个字符")]

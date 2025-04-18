@@ -64,4 +64,6 @@ public class RouteFilterVo
     /// 排序方向 (升序/降序)
     /// </summary>
     public bool IsAscending { get; set; } = true;
+
+    public Guid? Id { get; set; }
 }

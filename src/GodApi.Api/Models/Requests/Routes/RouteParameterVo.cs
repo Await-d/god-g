@@ -50,4 +50,6 @@ public class RouteParameterVo
     /// </summary>
     [StringLength(200, ErrorMessage = "验证规则不能超过200个字符")]
     public string ValidationRule { get; set; }
+
+    public int? SortOrder { get; set; }
 }
