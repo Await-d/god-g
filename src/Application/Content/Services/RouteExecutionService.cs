@@ -11,6 +11,8 @@ using System.Linq;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Services.Storage;
 using System.IO;
+using System.Text;
+using System.Web;
 
 namespace GodApi.Application.Content.Services;
 
@@ -22,6 +24,9 @@ public class RouteExecutionService : IRouteExecutionService
     private readonly ICustomRouteService _customRouteService;
     private readonly IHttpContextAccessor _httpContextAccessor;
     // 在这里添加其他依赖项
+
+    // 添加静态字典用于存储策略状态
+    private static readonly Dictionary<string, object> _strategyState = new Dictionary<string, object>();
 
     /// <summary>
     /// 构造函数
@@ -115,6 +120,8 @@ public class RouteExecutionService : IRouteExecutionService
         Guid? userId,
         CancellationToken cancellationToken)
     {
+        var startTime = DateTime.UtcNow;
+
         // 根据路由的不同类型和目标类型，生成不同的结果
         var result = new RouteResultDto
         {
@@ -123,45 +130,418 @@ public class RouteExecutionService : IRouteExecutionService
             ResponseType = route.ResponseType,
             CacheSeconds = route.CacheSeconds,
             RequestParameters = parameters,
-            ExecutionTimeMs = 0, // 需要计算执行时间
         };
 
-        // TODO: 根据 route.TargetType 和 route.ResponseType 执行不同的逻辑
-        // 例如：
-        // - 如果是重定向，设置 RedirectUrl
-        // - 如果是静态内容，设置 Content 和 ContentType
-        // - 如果是动态内容，根据模板和数据生成内容
-        // - 如果是文件/图片，获取文件路径列表
-
-        // 这里需要根据实际业务逻辑实现
-        switch (route.TargetType)
+        try
         {
-            case CustomRouteTargetType.ExternalUrl:
-                result.RedirectUrl = route.TargetUrl;
-                result.ContentType = "text/html";
-                break;
-
-            case CustomRouteTargetType.Text:
-                result.Content = route.Content;
-                result.ContentType = DetermineContentType(route.ResponseType);
-                break;
-
-            case CustomRouteTargetType.Image:
-            case CustomRouteTargetType.Music:
-            case CustomRouteTargetType.Video:
-                if (route.CategoryId.HasValue)
+            // 处理参数中的默认值
+            if (route.Parameters != null && route.Parameters.Count > 0 && parameters != null)
+            {
+                foreach (var paramDef in route.Parameters)
                 {
-                    // 获取媒体分类下的文件，应用过滤器
-                    result.FilePaths = await GetMediaFilesFromCategoryAsync(
-                        route.CategoryId.Value,
-                        route.Filter,
-                        route.ResponseStrategy,
-                        parameters,
-                        cancellationToken);
-
-                    result.ContentType = DetermineContentType(route.ResponseType);
+                    if (!parameters.ContainsKey(paramDef.Name) && !string.IsNullOrEmpty(paramDef.DefaultValue))
+                    {
+                        parameters[paramDef.Name] = paramDef.DefaultValue;
+                    }
                 }
-                break;
+            }
+
+            // 处理目标类型和响应类型的组合
+            switch (route.TargetType)
+            {
+                case CustomRouteTargetType.ExternalUrl:
+                    // 外部URL类型，通常用于重定向或文件处理
+                    if (route.CategoryId.HasValue)
+                    {
+                        // 如果有分类ID，假设这是文件处理
+                        var filePaths = await GetMediaFilesFromCategoryAsync(
+                            route.CategoryId.Value,
+                            route.Filter,
+                            route.ResponseStrategy,
+                            parameters,
+                            cancellationToken);
+
+                        result.FilePaths = filePaths;
+
+                        // 根据响应类型处理
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { files = filePaths });
+                                result.ContentType = "application/json";
+                                break;
+
+                            case CustomRouteResponseType.Html:
+                                // 生成HTML文件链接列表
+                                var fileHtml = new System.Text.StringBuilder();
+                                fileHtml.AppendLine("<div class=\"file-list\">");
+                                fileHtml.AppendLine("<ul>");
+                                foreach (var path in filePaths)
+                                {
+                                    var fileName = Path.GetFileName(path);
+                                    fileHtml.AppendLine($"<li><a href=\"{path}\" target=\"_blank\">{fileName}</a></li>");
+                                }
+                                fileHtml.AppendLine("</ul>");
+                                fileHtml.AppendLine("</div>");
+                                result.Content = fileHtml.ToString();
+                                result.ContentType = "text/html";
+                                break;
+
+                            case CustomRouteResponseType.FileStream:
+                            default:
+                                // 默认文件处理
+                                result.ContentType = "application/octet-stream";
+                                break;
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(route.TargetUrl))
+                    {
+                        // 如果有目标URL，则进行重定向处理
+                        result.RedirectUrl = route.TargetUrl;
+                        result.ContentType = "text/html";
+
+                        // 如果是JSON响应，则返回URL信息而不是重定向
+                        if (route.ResponseType == CustomRouteResponseType.Json)
+                        {
+                            result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { url = route.TargetUrl });
+                            result.ContentType = "application/json";
+                        }
+                    }
+                    // 添加API调用功能，原来是CustomRouteTargetType.Api的功能
+                    else if (!string.IsNullOrEmpty(route.ResponseTemplate))
+                    {
+                        // API调用类型，通常返回JSON
+                        var processedTemplate = ProcessTemplate(route.ResponseTemplate, parameters);
+
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                try
+                                {
+                                    // 验证是否是有效的JSON
+                                    var jsonObj = System.Text.Json.JsonDocument.Parse(processedTemplate);
+                                    result.JsonData = processedTemplate;
+                                }
+                                catch
+                                {
+                                    // 如果不是有效的JSON，则将内容包装为JSON
+                                    result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { content = processedTemplate });
+                                }
+                                result.ContentType = "application/json";
+                                break;
+
+                            default:
+                                result.Content = processedTemplate;
+                                result.ContentType = DetermineContentType(route.ResponseType);
+                                break;
+                        }
+                    }
+                    break;
+
+                case CustomRouteTargetType.Text:
+                    // 文本内容类型，根据响应类型设置内容
+                    if (route.CategoryId.HasValue)
+                    {
+                        // 从分类中获取文本文件
+                        var filePaths = await GetMediaFilesFromCategoryAsync(
+                            route.CategoryId.Value,
+                            route.Filter,
+                            route.ResponseStrategy,
+                            parameters,
+                            cancellationToken);
+
+                        result.FilePaths = filePaths;
+
+                        // 读取文本文件内容
+                        var textContents = new List<string>();
+                        foreach (var filePath in filePaths)
+                        {
+                            try
+                            {
+                                // 这里需要一个文件存储服务来读取文件内容
+                                var fileStorageService = _httpContextAccessor.HttpContext?.RequestServices.GetService<IFileStorageService>();
+                                if (fileStorageService == null)
+                                {
+                                    throw new InvalidOperationException("无法获取文件存储服务");
+                                }
+
+                                // 读取文件内容
+                                var fileContent = await fileStorageService.ReadTextFileAsync(filePath, cancellationToken);
+                                if (!string.IsNullOrEmpty(fileContent))
+                                {
+                                    // 按行分割文本内容
+                                    var lines = fileContent.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                                    if (lines.Length > 0)
+                                    {
+                                        // 使用通用的选择策略选择行
+                                        var selectedLine = SelectContent(lines, route.ResponseStrategy, parameters, filePath);
+                                        textContents.Add(selectedLine);
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                textContents.Add($"处理文件 {Path.GetFileName(filePath)} 时出错: {ex.Message}");
+                            }
+                        }
+
+                        // 根据响应类型处理文本内容
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { texts = textContents });
+                                result.ContentType = "application/json";
+                                break;
+
+                            case CustomRouteResponseType.Html:
+                                // 生成HTML文本显示
+                                var textHtml = new System.Text.StringBuilder();
+                                textHtml.AppendLine("<div class=\"text-content\">");
+                                foreach (var text in textContents)
+                                {
+                                    textHtml.AppendLine($"<p>{System.Web.HttpUtility.HtmlEncode(text)}</p>");
+                                }
+                                textHtml.AppendLine("</div>");
+                                result.Content = textHtml.ToString();
+                                result.ContentType = "text/html";
+                                break;
+
+                            case CustomRouteResponseType.Text:
+                            default:
+                                // 默认文本处理，合并所有文本内容
+                                result.Content = string.Join(Environment.NewLine, textContents);
+                                result.ContentType = "text/plain";
+                                break;
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(route.ResponseTemplate))
+                    {
+                        var processedTemplate = ProcessTemplate(route.ResponseTemplate, parameters);
+
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                try
+                                {
+                                    // 验证是否是有效的JSON
+                                    var jsonObj = System.Text.Json.JsonDocument.Parse(processedTemplate);
+                                    result.JsonData = processedTemplate;
+                                }
+                                catch
+                                {
+                                    // 如果不是有效的JSON，则将内容包装为JSON
+                                    result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { content = processedTemplate });
+                                }
+                                result.ContentType = "application/json";
+                                break;
+
+                            default:
+                                result.Content = processedTemplate;
+                                result.ContentType = DetermineContentType(route.ResponseType);
+                                break;
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(route.Content))
+                    {
+                        string processedContent = ProcessTemplate(route.Content, parameters);
+
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                // 尝试解析JSON内容
+                                try
+                                {
+                                    // 检查内容是否是有效的JSON
+                                    var jsonObj = System.Text.Json.JsonDocument.Parse(processedContent);
+                                    result.JsonData = processedContent;
+                                }
+                                catch
+                                {
+                                    // 如果不是有效的JSON，则将内容包装为JSON
+                                    result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { content = processedContent });
+                                }
+                                break;
+
+                            case CustomRouteResponseType.Html:
+                                // HTML内容可能需要额外处理
+                                result.Content = processedContent;
+                                break;
+
+                            case CustomRouteResponseType.Xml:
+                                // XML内容可能需要额外验证
+                                result.Content = processedContent;
+                                break;
+
+                            case CustomRouteResponseType.Text:
+                            default:
+                                // 默认文本处理
+                                result.Content = processedContent;
+                                break;
+                        }
+
+                        result.ContentType = DetermineContentType(route.ResponseType);
+                    }
+                    break;
+
+                case CustomRouteTargetType.Image:
+                    // 图片类型
+                    if (route.CategoryId.HasValue)
+                    {
+                        var filePaths = await GetMediaFilesFromCategoryAsync(
+                            route.CategoryId.Value,
+                            route.Filter,
+                            route.ResponseStrategy,
+                            parameters,
+                            cancellationToken);
+
+                        result.FilePaths = filePaths;
+
+                        // 根据响应类型处理
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { images = filePaths });
+                                result.ContentType = "application/json";
+                                break;
+
+                            case CustomRouteResponseType.Html:
+                                // 生成HTML图片展示
+                                var imageHtml = new System.Text.StringBuilder();
+                                imageHtml.AppendLine("<div class=\"image-gallery\">");
+                                foreach (var path in filePaths)
+                                {
+                                    imageHtml.AppendLine($"<img src=\"{path}\" alt=\"图片\" class=\"gallery-image\" />");
+                                }
+                                imageHtml.AppendLine("</div>");
+                                result.Content = imageHtml.ToString();
+                                result.ContentType = "text/html";
+                                break;
+
+                            case CustomRouteResponseType.Image:
+                            default:
+                                // 默认图片处理
+                                result.ContentType = "image/*";
+                                break;
+                        }
+                    }
+                    break;
+
+                case CustomRouteTargetType.Video:
+                    // 视频类型
+                    if (route.CategoryId.HasValue)
+                    {
+                        var filePaths = await GetMediaFilesFromCategoryAsync(
+                            route.CategoryId.Value,
+                            route.Filter,
+                            route.ResponseStrategy,
+                            parameters,
+                            cancellationToken);
+
+                        result.FilePaths = filePaths;
+
+                        // 根据响应类型处理
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { videos = filePaths });
+                                result.ContentType = "application/json";
+                                break;
+
+                            case CustomRouteResponseType.Html:
+                                // 生成HTML视频播放器
+                                var videoHtml = new System.Text.StringBuilder();
+                                videoHtml.AppendLine("<div class=\"video-gallery\">");
+                                foreach (var path in filePaths)
+                                {
+                                    videoHtml.AppendLine("<div class=\"video-container\">");
+                                    videoHtml.AppendLine($"<video controls src=\"{path}\"></video>");
+                                    videoHtml.AppendLine("</div>");
+                                }
+                                videoHtml.AppendLine("</div>");
+                                result.Content = videoHtml.ToString();
+                                result.ContentType = "text/html";
+                                break;
+
+                            case CustomRouteResponseType.Video:
+                            default:
+                                // 默认视频处理
+                                result.ContentType = "video/*";
+                                break;
+                        }
+                    }
+                    break;
+
+                case CustomRouteTargetType.Music:
+                    // 音频类型
+                    if (route.CategoryId.HasValue)
+                    {
+                        var filePaths = await GetMediaFilesFromCategoryAsync(
+                            route.CategoryId.Value,
+                            route.Filter,
+                            route.ResponseStrategy,
+                            parameters,
+                            cancellationToken);
+
+                        result.FilePaths = filePaths;
+
+                        // 根据响应类型处理
+                        switch (route.ResponseType)
+                        {
+                            case CustomRouteResponseType.Json:
+                                result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { audios = filePaths });
+                                result.ContentType = "application/json";
+                                break;
+
+                            case CustomRouteResponseType.Html:
+                                // 生成HTML音频播放器
+                                var audioHtml = new System.Text.StringBuilder();
+                                audioHtml.AppendLine("<div class=\"audio-gallery\">");
+                                foreach (var path in filePaths)
+                                {
+                                    audioHtml.AppendLine("<div class=\"audio-container\">");
+                                    audioHtml.AppendLine($"<audio controls src=\"{path}\"></audio>");
+                                    audioHtml.AppendLine("</div>");
+                                }
+                                audioHtml.AppendLine("</div>");
+                                result.Content = audioHtml.ToString();
+                                result.ContentType = "text/html";
+                                break;
+
+                            case CustomRouteResponseType.Audio:
+                            default:
+                                // 默认音频处理
+                                result.ContentType = "audio/*";
+                                break;
+                        }
+                    }
+                    break;
+
+                default:
+                    // 未知类型，返回简单文本
+                    result.Content = "未支持的路由类型";
+                    result.ContentType = "text/plain";
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            // 处理异常，生成错误响应
+            switch (route.ResponseType)
+            {
+                case CustomRouteResponseType.Json:
+                    result.JsonData = System.Text.Json.JsonSerializer.Serialize(new { error = ex.Message });
+                    break;
+
+                default:
+                    result.Content = $"处理路由时发生错误: {ex.Message}";
+                    break;
+            }
+        }
+        finally
+        {
+            // 计算执行时间
+            var endTime = DateTime.UtcNow;
+            result.ExecutionTimeMs = (int)(endTime - startTime).TotalMilliseconds;
         }
 
         return result;
@@ -592,5 +972,177 @@ public class RouteExecutionService : IRouteExecutionService
 
         // 示例实现，实际应用中应替换为真正的缓存逻辑
         return Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// 根据选择策略选择内容
+    /// </summary>
+    /// <typeparam name="T">内容类型</typeparam>
+    /// <param name="contents">内容集合</param>
+    /// <param name="strategy">响应策略</param>
+    /// <param name="parameters">请求参数</param>
+    /// <param name="sourceId">源标识（如文件路径）</param>
+    /// <returns>选中的内容</returns>
+    private T SelectContent<T>(T[] contents, CustomRouteResponseStrategyDto? strategy, Dictionary<string, string>? parameters, string? sourceId = null)
+    {
+        if (contents == null || contents.Length == 0)
+        {
+            throw new ArgumentException("内容集合不能为空");
+        }
+
+        if (contents.Length == 1 || strategy == null)
+        {
+            return contents[0];
+        }
+
+        // 使用类级别的静态字典
+        string stateKey = $"{sourceId}_{strategy.SelectionStrategy}";
+
+        switch (strategy.SelectionStrategy)
+        {
+            case ResponseSelectionStrategy.Random:
+                // 随机选择
+                var random = new Random();
+
+                // 如果设置了使用加权随机
+                if (strategy.UseWeightedRandom && !string.IsNullOrEmpty(strategy.WeightField) && contents is object[] objContents)
+                {
+                    // 这里仅提供一个简单的示例，实际实现应该根据内容类型获取权重
+                    // 假设我们有一个简单的权重系统，每个内容根据索引分配权重
+                    var weights = Enumerable.Range(0, contents.Length).Select(i => 1).ToArray();
+
+                    // 计算权重总和
+                    int totalWeight = weights.Sum();
+                    int randomWeight = random.Next(totalWeight);
+
+                    // 根据权重选择内容
+                    int currentWeight = 0;
+                    for (int i = 0; i < weights.Length; i++)
+                    {
+                        currentWeight += weights[i];
+                        if (randomWeight < currentWeight)
+                        {
+                            return contents[i];
+                        }
+                    }
+                }
+
+                return contents[random.Next(contents.Length)];
+
+            case ResponseSelectionStrategy.Sequential:
+                // 顺序选择
+                if (!_strategyState.TryGetValue(stateKey, out object? value))
+                {
+                    value = 0;
+                    _strategyState[stateKey] = value;
+                }
+
+                int index = (int)value;
+                _strategyState[stateKey] = (index + 1) % contents.Length;
+
+                return contents[index];
+
+            case ResponseSelectionStrategy.LeastRecentlyUsed:
+                // 最近最少使用（简化实现）
+                // 在实际应用中，应该记录每个内容的使用次数和时间
+                if (!_strategyState.TryGetValue(stateKey, out value))
+                {
+                    value = new Dictionary<int, DateTime>();
+                    _strategyState[stateKey] = value;
+                }
+
+                var usageLog = (Dictionary<int, DateTime>)value;
+
+                // 找到最久未使用的内容索引
+                int lruIndex = 0;
+                DateTime? oldestTime = null;
+
+                for (int i = 0; i < contents.Length; i++)
+                {
+                    if (!usageLog.TryGetValue(i, out DateTime usageTime))
+                    {
+                        // 如果某个内容从未使用过，立即返回
+                        usageLog[i] = DateTime.UtcNow;
+                        return contents[i];
+                    }
+
+                    if (oldestTime == null || usageTime < oldestTime)
+                    {
+                        oldestTime = usageTime;
+                        lruIndex = i;
+                    }
+                }
+
+                // 更新使用时间
+                usageLog[lruIndex] = DateTime.UtcNow;
+                return contents[lruIndex];
+
+            case ResponseSelectionStrategy.RoundRobin:
+                // 轮询
+                // 实现类似于顺序，但在分布式环境中应该使用更复杂的机制
+                if (!_strategyState.TryGetValue(stateKey, out value))
+                {
+                    value = 0;
+                    _strategyState[stateKey] = value;
+                }
+
+                index = (int)value;
+                _strategyState[stateKey] = (index + 1) % contents.Length;
+
+                return contents[index];
+
+            case ResponseSelectionStrategy.TimeBased:
+                // 基于时间
+                var now = DateTime.Now;
+
+                // 根据小时选择内容
+                if (parameters != null && parameters.TryGetValue("timeUnit", out string? timeUnit))
+                {
+                    switch (timeUnit.ToLower())
+                    {
+                        case "hour":
+                            return contents[now.Hour % contents.Length];
+                        case "day":
+                            return contents[now.Day % contents.Length];
+                        case "weekday":
+                            return contents[((int)now.DayOfWeek) % contents.Length];
+                        case "month":
+                            return contents[now.Month % contents.Length];
+                        default:
+                            // 默认按小时
+                            return contents[now.Hour % contents.Length];
+                    }
+                }
+
+                // 默认按小时
+                return contents[now.Hour % contents.Length];
+
+            case ResponseSelectionStrategy.All:
+                // 返回所有内容 - 这通常应该在调用方处理
+                // 由于方法签名限制，我们这里只能返回第一个
+                return contents[0];
+
+            case ResponseSelectionStrategy.TagMatching:
+                // 基于标签匹配
+                // 这需要内容有标签属性，简化实现
+                if (parameters != null && parameters.TryGetValue("tag", out string? tag) && !string.IsNullOrEmpty(tag))
+                {
+                    // 实际实现应该检查内容的标签属性
+                    // 这里简单返回第一个内容
+                    return contents[0];
+                }
+
+                // 如果没有标签参数，返回随机内容
+                return contents[new Random().Next(contents.Length)];
+
+            case ResponseSelectionStrategy.CustomRule:
+                // 基于自定义规则
+                // 这需要额外的规则引擎支持，简化实现
+                return contents[0];
+
+            default:
+                // 默认返回第一个内容
+                return contents[0];
+        }
     }
 }

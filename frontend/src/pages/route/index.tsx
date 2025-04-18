@@ -11,7 +11,11 @@ import {
     Select,
     Switch,
     Tooltip,
-    Badge
+    Badge,
+    Modal,
+    Spin,
+    Typography,
+    Empty
 } from 'antd';
 import {
     PlusOutlined,
@@ -27,13 +31,16 @@ import {
     Route,
     RouteQueryParams,
     CustomRouteTargetType,
-    CustomRouteResponseType
+    CustomRouteResponseType,
+    RouteExecuteResponse,
+    RouteList
 } from '@/types/route';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import RouteFormModal from './components/RouteFormModal';
 
 const { Option } = Select;
+const { Text } = Typography;
 
 /**
  * 路由目标类型标签颜色映射
@@ -77,7 +84,7 @@ const responseTypeNames = {
 const RoutePage: React.FC = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState<boolean>(false);
-    const [routes, setRoutes] = useState<Route[]>([]);
+    const [routes, setRoutes] = useState<RouteList[]>([]);
     const [pagination, setPagination] = useState({
         current: 1,
         pageSize: 10,
@@ -86,6 +93,13 @@ const RoutePage: React.FC = () => {
     const [filters, setFilters] = useState<RouteQueryParams>({});
     const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
     const [editingRoute, setEditingRoute] = useState<Route | null>(null);
+
+    // 预览相关状态
+    const [previewVisible, setPreviewVisible] = useState<boolean>(false);
+    const [previewLoading, setPreviewLoading] = useState<boolean>(false);
+    const [previewResult, setPreviewResult] = useState<RouteExecuteResponse | null>(null);
+    const [previewError, setPreviewError] = useState<string>('');
+    const [previewingRoute, setPreviewingRoute] = useState<RouteList | null>(null);
 
     /**
      * 加载路由列表
@@ -103,9 +117,9 @@ const RoutePage: React.FC = () => {
             if (response) {
                 setRoutes(response.items);
                 setPagination({
-                    current: response.pageIndex,
+                    current: response.page || 1,
                     pageSize: response.pageSize,
-                    total: response.totalCount
+                    total: response.total || 0
                 });
             }
         } catch (error) {
@@ -143,7 +157,8 @@ const RoutePage: React.FC = () => {
      * 处理过滤器变更
      */
     const handleFilterChange = (key: string, value: any) => {
-        const newFilters = { ...filters, [key]: value };
+        const newFilters = { ...filters } as any;
+        newFilters[key] = value;
         if (value === undefined || value === null || value === '') {
             delete newFilters[key];
         }
@@ -213,11 +228,164 @@ const RoutePage: React.FC = () => {
     /**
      * 预览路由
      */
-    const previewRoute = (path: string) => {
-        // 使用相对路径构建完整URL
-        const baseUrl = window.location.origin;
-        const url = `${baseUrl}/${path.startsWith('/') ? path.substring(1) : path}`;
-        window.open(url, '_blank');
+    const previewRoute = async (path: string, record: RouteList) => {
+        try {
+            setPreviewVisible(true);
+            setPreviewLoading(true);
+            setPreviewError('');
+            setPreviewingRoute(record);
+
+            // 调用路由执行接口
+            const result = await routeService.executeRoute(
+                path,
+                undefined,  // 不传递参数
+                undefined   // 不传递密码
+            );
+
+            setPreviewResult(result);
+        } catch (error: any) {
+            console.error('预览路由失败:', error);
+            setPreviewError(error.message || '预览失败，请检查路由配置');
+            setPreviewResult(null);
+        } finally {
+            setPreviewLoading(false);
+        }
+    };
+
+    /**
+     * 关闭预览模态框
+     */
+    const handleClosePreview = () => {
+        setPreviewVisible(false);
+        setPreviewingRoute(null);
+        setPreviewResult(null);
+        setPreviewError('');
+    };
+
+    /**
+     * 渲染预览结果
+     */
+    const renderPreviewContent = () => {
+        if (previewLoading) {
+            return (
+                <div style={{ textAlign: 'center', padding: '30px 0' }}>
+                    <Spin>
+                        <div style={{ padding: '30px', textAlign: 'center' }}>
+                            <Text>预览加载中...</Text>
+                        </div>
+                    </Spin>
+                </div>
+            );
+        }
+
+        if (previewError) {
+            return (
+                <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                    <Text type="danger">{previewError}</Text>
+                </div>
+            );
+        }
+
+        if (!previewResult) {
+            return <Empty description="暂无预览数据" />;
+        }
+
+        // 确保previewingRoute不为空
+        if (!previewingRoute) {
+            return <Empty description="无法确定路由信息" />;
+        }
+
+        // 获取响应类型
+        const responseType = previewingRoute.responseType;
+
+        return (
+            <div>
+                <div style={{ marginBottom: 16 }}>
+                    <Text type="secondary">响应类型: {previewResult.responseTypeName}</Text>
+                </div>
+
+                {/* 内容展示 */}
+                {(responseType === CustomRouteResponseType.Text ||
+                    responseType === CustomRouteResponseType.Html ||
+                    responseType === CustomRouteResponseType.Xml) && (
+                        <Card
+                            size="small"
+                            title="内容"
+                            style={{ marginTop: 16 }}
+                            styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
+                        >
+                            <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                                {previewResult.content}
+                            </pre>
+                        </Card>
+                    )}
+
+                {/* JSON数据 */}
+                {responseType === CustomRouteResponseType.Json && previewResult.jsonData && (
+                    <Card
+                        size="small"
+                        title="JSON数据"
+                        style={{ marginTop: 16 }}
+                        styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
+                    >
+                        <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                            {JSON.stringify(previewResult.jsonData, null, 2)}
+                        </pre>
+                    </Card>
+                )}
+
+                {/* 重定向URL */}
+                {previewResult.redirectUrl && (
+                    <Card size="small" title="重定向URL" style={{ marginTop: 16 }}>
+                        <a href={previewResult.redirectUrl} target="_blank" rel="noopener noreferrer">
+                            {previewResult.redirectUrl}
+                        </a>
+                    </Card>
+                )}
+
+                {/* 文件路径 */}
+                {previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                    <Card
+                        size="small"
+                        title="文件路径"
+                        style={{ marginTop: 16 }}
+                        styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
+                    >
+                        <ul>
+                            {previewResult.filePaths.map((path: string, index: number) => (
+                                <li key={index}>
+                                    <Text copyable>{path}</Text>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
+                )}
+
+                {/* 图片预览 */}
+                {responseType === CustomRouteResponseType.Image && previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                    <Card
+                        size="small"
+                        title="图片预览"
+                        style={{ marginTop: 16 }}
+                        styles={{ body: { textAlign: 'center' } }}
+                    >
+                        <img
+                            src={previewResult.filePaths[0]}
+                            alt="图片预览"
+                            style={{ maxWidth: '100%', maxHeight: '300px' }}
+                        />
+                    </Card>
+                )}
+
+                {/* 执行信息 */}
+                <div style={{ marginTop: 16 }}>
+                    <Text type="secondary">
+                        执行时间: {previewResult.executionTimeMs}ms |
+                        {previewResult.isFromCache ? ' 来自缓存' : ' 实时生成'}
+                    </Text>
+                </div>
+            </div>
+        );
     };
 
     /**
@@ -229,14 +397,9 @@ const RoutePage: React.FC = () => {
             dataIndex: 'name',
             key: 'name',
             width: 180,
-            render: (text: string, record: Route) => (
+            render: (text: string, record: RouteList) => (
                 <Space>
                     {text}
-                    {record.accessControl > 0 && (
-                        <Tooltip title="需要访问控制">
-                            <Badge color="red" />
-                        </Tooltip>
-                    )}
                 </Space>
             )
         },
@@ -280,7 +443,7 @@ const RoutePage: React.FC = () => {
             dataIndex: 'isActive',
             key: 'isActive',
             width: 80,
-            render: (isActive: boolean, record: Route) => (
+            render: (isActive: boolean, record: RouteList) => (
                 <Switch
                     checked={isActive}
                     size="small"
@@ -299,14 +462,14 @@ const RoutePage: React.FC = () => {
             title: '操作',
             key: 'action',
             width: 180,
-            render: (_: any, record: Route) => (
+            render: (_: any, record: RouteList) => (
                 <Space size="small">
                     <Tooltip title="预览">
                         <Button
                             type="link"
                             size="small"
                             icon={<EyeOutlined />}
-                            onClick={() => previewRoute(record.path)}
+                            onClick={() => previewRoute(record.path, record)}
                         />
                     </Tooltip>
                     <Tooltip title="编辑">
@@ -314,7 +477,7 @@ const RoutePage: React.FC = () => {
                             type="link"
                             size="small"
                             icon={<EditOutlined />}
-                            onClick={() => handleEdit(record)}
+                            onClick={() => handleEdit(record as unknown as Route)}
                         />
                     </Tooltip>
                     <Popconfirm
@@ -430,6 +593,21 @@ const RoutePage: React.FC = () => {
                     onFinish={handleFormFinish}
                 />
             )}
+
+            {/* 预览模态框 */}
+            <Modal
+                title={previewingRoute ? `预览路由: ${previewingRoute.name}` : "路由预览"}
+                open={previewVisible}
+                width={700}
+                onCancel={handleClosePreview}
+                footer={[
+                    <Button key="close" onClick={handleClosePreview}>
+                        关闭
+                    </Button>
+                ]}
+            >
+                {renderPreviewContent()}
+            </Modal>
         </Card>
     );
 };

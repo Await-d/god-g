@@ -247,6 +247,7 @@ namespace GodApi.Api.Controllers
                         {
                             sb.Append(hash[i].ToString("x2"));
                         }
+
                         checksum = sb.ToString();
                     }
                 }
@@ -300,13 +301,13 @@ namespace GodApi.Api.Controllers
                 // 创建媒体文件实体
                 var mediaFile = new MediaFile(
                     userId,
-        fileName,
+                    fileName,
                     filePath,
-        contentType,
-        fileSize,
-        request.Description ?? string.Empty,
-        checksum,
-        request.CategoryId);
+                    contentType,
+                    fileSize,
+                    request.Description ?? string.Empty,
+                    checksum,
+                    request.CategoryId);
 
                 // 保存到数据库
                 var savedFile = await _mediaFileRepository.AddAsync(mediaFile);
@@ -477,7 +478,6 @@ namespace GodApi.Api.Controllers
                 try
                 {
                     //TODO 获取文件关联的所有分类
-
                 }
                 catch (Exception ex)
                 {
@@ -846,6 +846,7 @@ namespace GodApi.Api.Controllers
                 {
                     sb.Append(hashBytes[i].ToString("x2"));
                 }
+
                 return sb.ToString();
             }
         }
@@ -874,9 +875,9 @@ namespace GodApi.Api.Controllers
 
                 // 计算总文件大小（MB）及收集文件校验和
                 long totalSizeInMB = 0;
-                var fileChecksums = new Dictionary<int, string>(); // 索引 -> 校验和
+                var fileChecksums = new Dictionary<int, string>();     // 索引 -> 校验和
                 var duplicateFiles = new Dictionary<int, MediaFile>(); // 索引 -> 已存在的文件
-                var filesToUpload = new List<int>(); // 需要上传的文件索引
+                var filesToUpload = new List<int>();                   // 需要上传的文件索引
 
                 for (int i = 0; i < request.Files.Count; i++)
                 {
@@ -1158,7 +1159,6 @@ namespace GodApi.Api.Controllers
                         try
                         {
                             //TODO 获取文件关联的所有分类
-
                         }
                         catch (Exception ex)
                         {

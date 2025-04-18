@@ -60,36 +60,36 @@ public class LocalFileStorageService : IFileStorageService
 
             // 创建唯一的文件标识符
             string fileId = Guid.NewGuid().ToString();
-            
+
             // 获取文件扩展名
             string extension = Path.GetExtension(fileName);
-            
+
             // 创建相对存储路径
             string relativePath = DateTime.UtcNow.ToString("yyyy/MM/dd");
             string directoryPath = Path.Combine(_options.LocalRootPath, relativePath);
-            
+
             // 构建绝对路径
             string absoluteDirectoryPath = _options.UseRelativePath
                 ? Path.Combine(_environment.ContentRootPath, directoryPath)
                 : directoryPath;
-            
+
             // 确保目录存在
             if (!Directory.Exists(absoluteDirectoryPath))
             {
                 Directory.CreateDirectory(absoluteDirectoryPath);
             }
-            
+
             // 构建文件名
             string newFileName = $"{fileId}{extension}";
             string filePath = Path.Combine(absoluteDirectoryPath, newFileName);
-            
+
             // 保存文件
             using (var fileStream = new FileStream(filePath, FileMode.Create))
             {
                 content.Position = 0;
                 await content.CopyToAsync(fileStream);
             }
-            
+
             // 返回文件的存储路径（作为ID）
             string storagePath = Path.Combine(relativePath, newFileName).Replace("\\", "/");
             return storagePath;
@@ -114,20 +114,20 @@ public class LocalFileStorageService : IFileStorageService
             string filePath = _options.UseRelativePath
                 ? Path.Combine(_environment.ContentRootPath, _options.LocalRootPath, fileId)
                 : Path.Combine(_options.LocalRootPath, fileId);
-            
+
             if (!File.Exists(filePath))
             {
                 _logger.LogWarning("文件不存在: {FileId}", fileId);
                 return null;
             }
-            
+
             // 创建内存流，避免文件锁定
             var memoryStream = new MemoryStream();
             using (var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read))
             {
                 await fileStream.CopyToAsync(memoryStream);
             }
-            
+
             // 重置流位置
             memoryStream.Position = 0;
             return memoryStream;
@@ -152,13 +152,13 @@ public class LocalFileStorageService : IFileStorageService
             string filePath = _options.UseRelativePath
                 ? Path.Combine(_environment.ContentRootPath, _options.LocalRootPath, fileId)
                 : Path.Combine(_options.LocalRootPath, fileId);
-            
+
             if (!File.Exists(filePath))
             {
                 _logger.LogWarning("尝试删除不存在的文件: {FileId}", fileId);
                 return Task.FromResult(false);
             }
-            
+
             // 删除文件
             File.Delete(filePath);
             return Task.FromResult(true);
@@ -182,7 +182,7 @@ public class LocalFileStorageService : IFileStorageService
         string url = $"{_options.BaseUrl}/{fileId}";
         return Task.FromResult(url);
     }
-    
+
     /// <summary>
     /// 保存文件分片
     /// </summary>
@@ -200,24 +200,24 @@ public class LocalFileStorageService : IFileStorageService
             // 创建临时目录路径 - 使用wwwroot目录
             string tempPath = Path.Combine("upload_temp", tempId);
             string absoluteTempPath = Path.Combine(_environment.ContentRootPath, tempPath);
-            
+
             // 确保目录存在
             if (!Directory.Exists(absoluteTempPath))
             {
                 Directory.CreateDirectory(absoluteTempPath);
             }
-            
+
             // 构建分片文件名
             string chunkFileName = $"chunk_{chunkIndex:D5}.part";
             string chunkFilePath = Path.Combine(absoluteTempPath, chunkFileName);
-            
+
             // 保存分片文件
             using (var fileStream = new FileStream(chunkFilePath, FileMode.Create))
             {
                 content.Position = 0;
                 await content.CopyToAsync(fileStream);
             }
-            
+
             // 返回临时路径 - 基于wwwroot的相对路径
             return Path.Combine(tempPath, chunkFileName).Replace("\\", "/");
         }
@@ -227,7 +227,7 @@ public class LocalFileStorageService : IFileStorageService
             throw;
         }
     }
-    
+
     /// <summary>
     /// 合并分片
     /// </summary>
@@ -241,7 +241,7 @@ public class LocalFileStorageService : IFileStorageService
         // 临时目录路径 - 使用wwwroot目录
         string tempPath = Path.Combine("upload_temp", tempId);
         string absoluteTempPath = Path.Combine(_environment.ContentRootPath, tempPath);
-            
+
         try
         {
             // 验证临时目录是否存在
@@ -249,40 +249,40 @@ public class LocalFileStorageService : IFileStorageService
             {
                 throw new DirectoryNotFoundException($"临时目录不存在: {tempPath}");
             }
-            
+
             // 验证所有分片是否存在
             for (int i = 0; i < totalChunks; i++)
             {
                 string chunkFileName = $"chunk_{i:D5}.part";
                 string chunkFilePath = Path.Combine(absoluteTempPath, chunkFileName);
-                
+
                 if (!File.Exists(chunkFilePath))
                 {
                     throw new FileNotFoundException($"分片文件不存在: {chunkFileName}");
                 }
             }
-            
+
             // 创建最终文件的存储路径
             string fileId = Guid.NewGuid().ToString();
             string extension = Path.GetExtension(fileName);
             string relativePath = DateTime.UtcNow.ToString("yyyy/MM/dd");
             string directoryPath = Path.Combine(_options.LocalRootPath, relativePath);
-            
+
             // 构建绝对路径
             string absoluteDirectoryPath = _options.UseRelativePath
                 ? Path.Combine(_environment.ContentRootPath, directoryPath)
                 : directoryPath;
-            
+
             // 确保目录存在
             if (!Directory.Exists(absoluteDirectoryPath))
             {
                 Directory.CreateDirectory(absoluteDirectoryPath);
             }
-            
+
             // 构建最终文件名
             string newFileName = $"{fileId}{extension}";
             string filePath = Path.Combine(absoluteDirectoryPath, newFileName);
-            
+
             // 合并文件
             using (var outputStream = new FileStream(filePath, FileMode.Create))
             {
@@ -290,17 +290,17 @@ public class LocalFileStorageService : IFileStorageService
                 {
                     string chunkFileName = $"chunk_{i:D5}.part";
                     string chunkFilePath = Path.Combine(absoluteTempPath, chunkFileName);
-                    
+
                     using (var inputStream = new FileStream(chunkFilePath, FileMode.Open))
                     {
                         await inputStream.CopyToAsync(outputStream);
                     }
                 }
             }
-            
+
             // 返回文件的存储路径
             string storagePath = Path.Combine(relativePath, newFileName).Replace("\\", "/");
-            
+
             // 清理临时文件
             try
             {
@@ -311,7 +311,7 @@ public class LocalFileStorageService : IFileStorageService
                 // 记录但不抛出异常
                 _logger.LogWarning(ex, "清理临时文件时发生错误: {TempPath}", absoluteTempPath);
             }
-            
+
             return storagePath;
         }
         catch (Exception ex)
@@ -320,4 +320,30 @@ public class LocalFileStorageService : IFileStorageService
             throw;
         }
     }
-} 
+
+    public Task<string> ReadTextFileAsync(string fileId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            // 构建绝对文件路径
+            string filePath = _options.UseRelativePath
+                ? Path.Combine(_environment.ContentRootPath, _options.LocalRootPath, fileId)
+                : Path.Combine(_options.LocalRootPath, fileId);
+
+            if (!File.Exists(filePath))
+            {
+                _logger.LogWarning("文本文件不存在: {FileId}", fileId);
+                return Task.FromResult(string.Empty);
+            }
+
+            // 读取文件内容
+            string content = File.ReadAllText(filePath);
+            return Task.FromResult(content);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "读取文本文件时发生错误: {FileId}", fileId);
+            return Task.FromResult(string.Empty);
+        }
+    }
+}
