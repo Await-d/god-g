@@ -1,10 +1,9 @@
-import { get, post, put, del, patch, ApiResponse, PaginatedData } from './api';
+import { get, post, put, del,  PaginatedData } from './api';
 import {
     Route,
     RouteList,
     CreateRouteRequest,
     UpdateRouteRequest,
-    RouteQueryParams,
     RouteExecuteResponse,
     CustomRouteTargetType,
     CustomRouteResponseType

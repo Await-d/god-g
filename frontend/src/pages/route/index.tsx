@@ -48,7 +48,6 @@ import {
     RouteExecuteResponse,
     RouteList
 } from '@/types/route';
-import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import RouteFormModal from './components/RouteFormModal';
 import styles from './index.module.css';
@@ -96,7 +95,6 @@ const responseTypeNames = {
  * 路由列表页面
  */
 const RoutePage: React.FC = () => {
-    const navigate = useNavigate();
     const [loading, setLoading] = useState<boolean>(false);
     const [routes, setRoutes] = useState<RouteList[]>([]);
     const [pagination, setPagination] = useState({
@@ -402,7 +400,7 @@ const RoutePage: React.FC = () => {
                 <Card
                     size="small"
                     title={<Space><InfoCircleOutlined /> 响应信息</Space>}
-                    bordered={false}
+                    variant="borderless"
                     style={{ marginBottom: 16 }}
                 >
                     <Descriptions column={{ xs: 1, sm: 2, md: 3 }} size="small">
@@ -701,7 +699,7 @@ const RoutePage: React.FC = () => {
             dataIndex: 'name',
             key: 'name',
             width: 180,
-            render: (text: string, record: RouteList) => (
+            render: (text: string) => (
                 <Space>
                     {text}
                 </Space>
@@ -983,4 +981,4 @@ const RoutePage: React.FC = () => {
     );
 };
 
-export default RoutePage; 
+export default RoutePage;

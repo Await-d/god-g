@@ -104,7 +104,7 @@ const ConfigIndexPage: React.FC = () => {
                             <Card
                                 hoverable
                                 className="config-module-card"
-                                bodyStyle={{ padding: 16 }}
+                                style={{ padding: 16 }}
                             >
                                 <Space direction="vertical" style={{ width: '100%' }}>
                                     <div style={{ color: '#1890ff', marginBottom: 8 }}>
@@ -122,4 +122,4 @@ const ConfigIndexPage: React.FC = () => {
     );
 };
 
-export default ConfigIndexPage; 
+export default ConfigIndexPage;
