@@ -501,6 +501,24 @@ export interface RouteQueryParams {
      * 页大小
      */
     pageSize?: number;
+
+    /**
+     * 排序字段
+     */
+    orderBy?: string;
+
+    /**
+     * 是否升序排序
+     */
+    isAscending?: boolean;
+
+    /**
+     * 访问次数过滤器
+     * low: 0-10
+     * medium: 11-100
+     * high: >100
+     */
+    accessCountFilter?: 'low' | 'medium' | 'high';
 }
 
 /**
@@ -606,4 +624,9 @@ export interface RouteList {
      * 更新时间
      */
     updatedAt?: string;
+
+    /**
+     * 访问次数
+     */
+    accessCount?: number;
 } 

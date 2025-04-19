@@ -15,7 +15,10 @@ import {
     Modal,
     Spin,
     Typography,
-    Empty
+    Empty,
+    Alert,
+    List,
+    Descriptions
 } from 'antd';
 import {
     PlusOutlined,
@@ -24,7 +27,17 @@ import {
     EditOutlined,
     DeleteOutlined,
     LinkOutlined,
-    EyeOutlined
+    EyeOutlined,
+    FileTextOutlined,
+    Html5Outlined,
+    FileOutlined,
+    FileImageOutlined,
+    AudioOutlined,
+    VideoCameraOutlined,
+    CopyOutlined,
+    InfoCircleOutlined,
+    WarningOutlined,
+    DownloadOutlined
 } from '@ant-design/icons';
 import routeService from '@/services/routeService';
 import {
@@ -38,6 +51,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import RouteFormModal from './components/RouteFormModal';
+import styles from './index.module.css';
 
 const { Option } = Select;
 const { Text } = Typography;
@@ -162,7 +176,17 @@ const RoutePage: React.FC = () => {
     /**
      * 处理表格变更
      */
-    const handleTableChange = (pagination: any) => {
+    const handleTableChange = (pagination: any, filters: any, sorter: any) => {
+        // 处理排序
+        const newFilters = { ...filters } as RouteQueryParams;
+
+        // 如果有排序字段，添加到过滤器
+        if (sorter && sorter.field) {
+            newFilters.orderBy = sorter.field;
+            newFilters.isAscending = sorter.order === 'ascend';
+        }
+
+        setFilters(newFilters);
         loadRoutes(pagination.current, pagination.pageSize);
     };
 
@@ -264,6 +288,23 @@ const RoutePage: React.FC = () => {
                 undefined   // 不传递密码
             );
 
+            // 检查返回结果
+            if (!result) {
+                setPreviewError('未获取到预览数据');
+                setPreviewResult(null);
+                return;
+            }
+
+            // 根据响应类型处理数据
+            // 如果返回了响应类型但没有适当的数据字段，尝试转换
+            if (result.responseType === CustomRouteResponseType.Json && !result.jsonData && result.content) {
+                try {
+                    result.jsonData = JSON.parse(result.content);
+                } catch (e) {
+                    console.warn('无法解析JSON:', result.content);
+                }
+            }
+
             setPreviewResult(result);
         } catch (error: any) {
             console.error('预览路由失败:', error);
@@ -285,14 +326,43 @@ const RoutePage: React.FC = () => {
     };
 
     /**
+     * 根据响应类型获取适当的图标
+     */
+    const getResponseTypeIcon = (responseType?: number) => {
+        // 如果没有提供响应类型，使用默认值
+        const type = responseType !== undefined ? responseType : CustomRouteResponseType.Text;
+
+        switch (type) {
+            case CustomRouteResponseType.Text:
+                return <FileTextOutlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.Html:
+                return <Html5Outlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.Json:
+                return <FileOutlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.Xml:
+                return <FileTextOutlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.Image:
+                return <FileImageOutlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.Audio:
+                return <AudioOutlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.Video:
+                return <VideoCameraOutlined style={{ marginRight: 8 }} />;
+            case CustomRouteResponseType.FileStream:
+                return <FileOutlined style={{ marginRight: 8 }} />;
+            default:
+                return <FileOutlined style={{ marginRight: 8 }} />;
+        }
+    };
+
+    /**
      * 渲染预览结果
      */
     const renderPreviewContent = () => {
         if (previewLoading) {
             return (
-                <div style={{ textAlign: 'center', padding: '30px 0' }}>
-                    <Spin>
-                        <div style={{ padding: '30px', textAlign: 'center' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 0' }}>
+                    <Spin size="large">
+                        <div style={{ padding: '20px', textAlign: 'center' }}>
                             <Text>预览加载中...</Text>
                         </div>
                     </Spin>
@@ -302,14 +372,23 @@ const RoutePage: React.FC = () => {
 
         if (previewError) {
             return (
-                <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                    <Text type="danger">{previewError}</Text>
+                <div style={{ textAlign: 'center', padding: '30px 0' }}>
+                    <div style={{ marginBottom: 16 }}>
+                        <WarningOutlined style={{ fontSize: 32, color: '#ff4d4f' }} />
+                    </div>
+                    <Text type="danger" strong style={{ fontSize: 16 }}>{previewError}</Text>
                 </div>
             );
         }
 
         if (!previewResult) {
-            return <Empty description="暂无预览数据" />;
+            return (
+                <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="暂无预览数据"
+                    style={{ margin: '40px 0' }}
+                />
+            );
         }
 
         // 确保previewingRoute不为空
@@ -317,40 +396,119 @@ const RoutePage: React.FC = () => {
             return <Empty description="无法确定路由信息" />;
         }
 
-        // 获取响应类型
-        const responseType = previewingRoute.responseType;
-
         return (
-            <div>
-                <div style={{ marginBottom: 16 }}>
-                    <Text type="secondary">响应类型: {previewResult.responseTypeName}</Text>
-                </div>
+            <div className={styles['route-preview-content']}>
+                {/* 响应概览 */}
+                <Card
+                    size="small"
+                    title={<Space><InfoCircleOutlined /> 响应信息</Space>}
+                    bordered={false}
+                    style={{ marginBottom: 16 }}
+                >
+                    <Descriptions column={{ xs: 1, sm: 2, md: 3 }} size="small">
+                        <Descriptions.Item label="响应类型">
+                            <Space>
+                                {getResponseTypeIcon(previewResult.responseType)}
+                                {previewResult.responseTypeName}
+                            </Space>
+                        </Descriptions.Item>
+                        <Descriptions.Item label="内容类型">{previewResult.contentType}</Descriptions.Item>
+                        <Descriptions.Item label="执行时间">
+                            {previewResult.executionTimeMs} ms
+                            {previewResult.isFromCache && <Tag color="blue" style={{ marginLeft: 8 }}>来自缓存</Tag>}
+                        </Descriptions.Item>
+                    </Descriptions>
+                </Card>
 
-                {/* 内容展示 */}
-                {(responseType === CustomRouteResponseType.Text ||
-                    responseType === CustomRouteResponseType.Html ||
-                    responseType === CustomRouteResponseType.Xml) && (
-                        <Card
-                            size="small"
-                            title="内容"
-                            style={{ marginTop: 16 }}
-                            styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
-                        >
-                            <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                                {previewResult.content}
-                            </pre>
-                        </Card>
-                    )}
-
-                {/* JSON数据 */}
-                {responseType === CustomRouteResponseType.Json && previewResult.jsonData && (
+                {/* 文本内容 - 根据实际内容而非路由配置的类型来显示 */}
+                {previewResult.content && (
                     <Card
                         size="small"
-                        title="JSON数据"
-                        style={{ marginTop: 16 }}
+                        title={
+                            <Space>
+                                {getResponseTypeIcon(previewResult.responseType)}
+                                {previewResult.responseType === CustomRouteResponseType.Html ? 'HTML内容' :
+                                    previewResult.responseType === CustomRouteResponseType.Json ? 'JSON内容' :
+                                        previewResult.responseType === CustomRouteResponseType.Xml ? 'XML内容' : '文本内容'}
+                            </Space>
+                        }
+                        style={{ marginBottom: 16 }}
                         styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
+                        extra={
+                            <Tooltip title="复制内容">
+                                <Button
+                                    type="text"
+                                    icon={<CopyOutlined />}
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(previewResult.content || '');
+                                        message.success('内容已复制到剪贴板');
+                                    }}
+                                />
+                            </Tooltip>
+                        }
                     >
-                        <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                        {/* 对HTML内容特殊处理 */}
+                        {previewResult.responseType === CustomRouteResponseType.Html ? (
+                            <div>
+                                <Alert
+                                    message="HTML内容预览"
+                                    description="以下是HTML内容的渲染效果。"
+                                    type="info"
+                                    showIcon
+                                    style={{ marginBottom: 8 }}
+                                />
+                                <iframe
+                                    srcDoc={previewResult.content}
+                                    title="HTML预览"
+                                    style={{ width: '100%', height: '280px', border: 'none', borderRadius: '4px', backgroundColor: '#f5f5f5' }}
+                                    sandbox="allow-same-origin allow-scripts"
+                                />
+                            </div>
+                        ) : (
+                            <pre style={{
+                                whiteSpace: 'pre-wrap',
+                                wordBreak: 'break-all',
+                                backgroundColor: '#f5f5f5',
+                                padding: '8px',
+                                borderRadius: '4px',
+                                fontSize: '13px',
+                                fontFamily: 'monospace'
+                            }}>
+                                {previewResult.content}
+                            </pre>
+                        )}
+                    </Card>
+                )}
+
+                {/* JSON数据 */}
+                {previewResult.jsonData && (
+                    <Card
+                        size="small"
+                        title={<Space><FileOutlined /> JSON数据</Space>}
+                        style={{ marginBottom: 16 }}
+                        styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
+                        extra={
+                            <Tooltip title="复制JSON">
+                                <Button
+                                    type="text"
+                                    icon={<CopyOutlined />}
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(JSON.stringify(previewResult.jsonData, null, 2) || '');
+                                        message.success('JSON已复制到剪贴板');
+                                    }}
+                                />
+                            </Tooltip>
+                        }
+                    >
+                        <pre style={{
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-all',
+                            backgroundColor: '#f5f5f5',
+                            padding: '8px',
+                            borderRadius: '4px',
+                            fontSize: '13px',
+                            fontFamily: 'monospace'
+                        }}>
                             {JSON.stringify(previewResult.jsonData, null, 2)}
                         </pre>
                     </Card>
@@ -358,10 +516,36 @@ const RoutePage: React.FC = () => {
 
                 {/* 重定向URL */}
                 {previewResult.redirectUrl && (
-                    <Card size="small" title="重定向URL" style={{ marginTop: 16 }}>
-                        <a href={previewResult.redirectUrl} target="_blank" rel="noopener noreferrer">
-                            {previewResult.redirectUrl}
-                        </a>
+                    <Card
+                        size="small"
+                        title={<Space><LinkOutlined /> 重定向URL</Space>}
+                        style={{ marginBottom: 16 }}
+                        extra={
+                            <Button
+                                type="primary"
+                                size="small"
+                                icon={<LinkOutlined />}
+                                onClick={() => window.open(previewResult.redirectUrl, '_blank')}
+                            >
+                                访问
+                            </Button>
+                        }
+                    >
+                        <Input
+                            value={previewResult.redirectUrl}
+                            readOnly
+                            addonAfter={
+                                <Tooltip title="复制URL">
+                                    <CopyOutlined
+                                        onClick={() => {
+                                            navigator.clipboard.writeText(previewResult.redirectUrl);
+                                            message.success('URL已复制到剪贴板');
+                                        }}
+                                        style={{ cursor: 'pointer' }}
+                                    />
+                                </Tooltip>
+                            }
+                        />
                     </Card>
                 )}
 
@@ -369,43 +553,141 @@ const RoutePage: React.FC = () => {
                 {previewResult.filePaths && previewResult.filePaths.length > 0 && (
                     <Card
                         size="small"
-                        title="文件路径"
-                        style={{ marginTop: 16 }}
+                        title={<Space><FileOutlined /> 文件路径</Space>}
+                        style={{ marginBottom: 16 }}
                         styles={{ body: { maxHeight: '300px', overflow: 'auto' } }}
                     >
-                        <ul>
-                            {previewResult.filePaths.map((path: string, index: number) => (
-                                <li key={index}>
-                                    <Text copyable>{path}</Text>
-                                </li>
-                            ))}
-                        </ul>
-                    </Card>
-                )}
-
-                {/* 图片预览 */}
-                {responseType === CustomRouteResponseType.Image && previewResult.filePaths && previewResult.filePaths.length > 0 && (
-                    <Card
-                        size="small"
-                        title="图片预览"
-                        style={{ marginTop: 16 }}
-                        styles={{ body: { textAlign: 'center' } }}
-                    >
-                        <img
-                            src={previewResult.filePaths[0]}
-                            alt="图片预览"
-                            style={{ maxWidth: '100%', maxHeight: '300px' }}
+                        <List
+                            itemLayout="horizontal"
+                            dataSource={previewResult.filePaths}
+                            renderItem={(path: string, index: number) => (
+                                <List.Item
+                                    actions={[
+                                        <Button
+                                            key="copy"
+                                            type="link"
+                                            icon={<CopyOutlined />}
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(path);
+                                                message.success('文件路径已复制');
+                                            }}
+                                        >
+                                            复制
+                                        </Button>,
+                                        <Button
+                                            key="open"
+                                            type="link"
+                                            icon={<LinkOutlined />}
+                                            onClick={() => window.open(path, '_blank')}
+                                        >
+                                            打开
+                                        </Button>
+                                    ]}
+                                >
+                                    <List.Item.Meta
+                                        avatar={<FileOutlined />}
+                                        title={`文件 ${index + 1}`}
+                                        description={path}
+                                    />
+                                </List.Item>
+                            )}
                         />
                     </Card>
                 )}
 
-                {/* 执行信息 */}
-                <div style={{ marginTop: 16 }}>
-                    <Text type="secondary">
-                        执行时间: {previewResult.executionTimeMs}ms |
-                        {previewResult.isFromCache ? ' 来自缓存' : ' 实时生成'}
-                    </Text>
-                </div>
+                {/* 图片预览 */}
+                {previewResult.responseType === CustomRouteResponseType.Image &&
+                    previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                        <Card
+                            size="small"
+                            title={<Space><FileImageOutlined /> 图片预览</Space>}
+                            style={{ marginBottom: 16 }}
+                            styles={{ body: { textAlign: 'center', padding: '16px' } }}
+                            extra={
+                                <Button
+                                    type="link"
+                                    icon={<DownloadOutlined />}
+                                    onClick={() => {
+                                        const a = document.createElement('a');
+                                        a.href = previewResult.filePaths[0];
+                                        a.download = previewResult.filePaths[0].split('/').pop() || 'image';
+                                        document.body.appendChild(a);
+                                        a.click();
+                                        document.body.removeChild(a);
+                                    }}
+                                >
+                                    下载
+                                </Button>
+                            }
+                        >
+                            <div style={{
+                                display: 'flex',
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                                backgroundColor: '#f0f0f0',
+                                borderRadius: '4px',
+                                minHeight: '200px',
+                                padding: '8px'
+                            }}>
+                                <img
+                                    src={previewResult.filePaths[0]}
+                                    alt="图片预览"
+                                    style={{
+                                        maxWidth: '100%',
+                                        maxHeight: '300px',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                                        borderRadius: '2px'
+                                    }}
+                                />
+                            </div>
+                        </Card>
+                    )}
+
+                {/* 视频预览 */}
+                {previewResult.responseType === CustomRouteResponseType.Video &&
+                    previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                        <Card
+                            size="small"
+                            title={<Space><VideoCameraOutlined /> 视频预览</Space>}
+                            style={{ marginBottom: 16 }}
+                            styles={{ body: { textAlign: 'center', padding: '16px' } }}
+                        >
+                            <div style={{
+                                backgroundColor: '#000',
+                                borderRadius: '4px',
+                                padding: '8px'
+                            }}>
+                                <video
+                                    src={previewResult.filePaths[0]}
+                                    controls
+                                    style={{ maxWidth: '100%', maxHeight: '300px' }}
+                                />
+                            </div>
+                        </Card>
+                    )}
+
+                {/* 音频预览 */}
+                {previewResult.responseType === CustomRouteResponseType.Audio &&
+                    previewResult.filePaths && previewResult.filePaths.length > 0 && (
+                        <Card
+                            size="small"
+                            title={<Space><AudioOutlined /> 音频预览</Space>}
+                            style={{ marginBottom: 16 }}
+                            styles={{ body: { padding: '16px' } }}
+                        >
+                            <div style={{
+                                backgroundColor: '#f5f5f5',
+                                borderRadius: '4px',
+                                padding: '16px'
+                            }}>
+                                <audio
+                                    src={previewResult.filePaths[0]}
+                                    controls
+                                    style={{ width: '100%' }}
+                                />
+                            </div>
+                        </Card>
+                    )}
             </div>
         );
     };
@@ -458,6 +740,26 @@ const RoutePage: React.FC = () => {
                 <Tag>
                     {responseTypeNames[type] || '未知'}
                 </Tag>
+            )
+        },
+        {
+            title: '访问次数',
+            dataIndex: 'accessCount',
+            key: 'accessCount',
+            width: 100,
+            sorter: true,
+            sortDirections: ['descend', 'ascend'] as any,
+            render: (count: number) => (
+                <Badge
+                    count={count || 0}
+                    overflowCount={9999}
+                    showZero
+                    style={{
+                        backgroundColor: count > 0 ? '#1677ff' : '#d9d9d9',
+                        fontSize: '12px',
+                        padding: '0 6px'
+                    }}
+                />
             )
         },
         {
@@ -532,7 +834,13 @@ const RoutePage: React.FC = () => {
 
     return (
         <Card
-            title="自定义路由管理"
+            title={
+                <Space size="middle">
+                    <span>自定义路由管理</span>
+                    <Tag color="blue">{routes.length > 0 ? `共${pagination.total}条` : '暂无数据'}</Tag>
+                </Space>
+            }
+            className={styles['route-management-card']}
             extra={
                 <Space>
                     <Button
@@ -554,8 +862,8 @@ const RoutePage: React.FC = () => {
                 </Space>
             }
         >
-            <div style={{ marginBottom: 16 }}>
-                <Space size="middle">
+            <div style={{ marginBottom: 16, backgroundColor: '#f5f5f5', padding: '16px', borderRadius: '4px' }}>
+                <Space size="middle" wrap>
                     <Input.Search
                         placeholder="搜索路由名称或路径"
                         allowClear
@@ -596,6 +904,16 @@ const RoutePage: React.FC = () => {
                         <Option value="true">已启用</Option>
                         <Option value="false">已禁用</Option>
                     </Select>
+                    <Select
+                        placeholder="访问量"
+                        allowClear
+                        style={{ width: 110 }}
+                        onChange={(value) => handleFilterChange('accessCountFilter', value)}
+                    >
+                        <Option value="low">较少 (0-10)</Option>
+                        <Option value="medium">中等 (11-100)</Option>
+                        <Option value="high">较多 (&gt;100)</Option>
+                    </Select>
                 </Space>
             </div>
 
@@ -612,6 +930,9 @@ const RoutePage: React.FC = () => {
                 loading={loading}
                 onChange={handleTableChange}
                 scroll={{ x: 1200 }}
+                bordered
+                size="middle"
+                className={styles['route-table']}
             />
 
             {showCreateModal && (
@@ -628,14 +949,32 @@ const RoutePage: React.FC = () => {
 
             {/* 预览模态框 */}
             <Modal
-                title={previewingRoute ? `预览路由: ${previewingRoute.name}` : "路由预览"}
+                title={
+                    <Space>
+                        {previewingRoute && previewResult ? getResponseTypeIcon(previewResult.responseType) : null}
+                        {previewingRoute ? `预览路由: ${previewingRoute.name}` : "路由预览"}
+                    </Space>
+                }
                 open={previewVisible}
-                width={700}
+                width={800}
+                centered
+                destroyOnClose
+                className={styles['route-preview-modal']}
                 onCancel={handleClosePreview}
                 footer={[
                     <Button key="close" onClick={handleClosePreview}>
                         关闭
-                    </Button>
+                    </Button>,
+                    previewingRoute && (
+                        <Button
+                            key="open"
+                            type="primary"
+                            icon={<LinkOutlined />}
+                            onClick={() => openApiRoute(previewingRoute.path)}
+                        >
+                            在新窗口打开
+                        </Button>
+                    )
                 ]}
             >
                 {renderPreviewContent()}

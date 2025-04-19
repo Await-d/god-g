@@ -1,0 +1,54 @@
+/* 路由管理卡片样式 */
+.route-management-card {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* 路由表格样式 */
+.route-table {
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.route-table :global(.ant-table-thead > tr > th) {
+    background-color: #f5f7fa;
+    font-weight: 500;
+}
+
+.route-table :global(.ant-table-tbody > tr:hover > td) {
+    background-color: #e6f7ff;
+}
+
+/* 路由预览模态框样式 */
+:global(.route-preview-modal) {
+    min-height: 300px;
+}
+
+:global(.route-preview-modal .ant-modal-body) {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+:global(.route-preview-content) {
+    padding: 0 8px;
+}
+
+/* 预览内容代码样式 */
+.code-block {
+    background-color: #f5f5f5;
+    padding: 12px;
+    border-radius: 4px;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* 媒体预览区域样式 */
+.media-preview {
+    background-color: #f0f0f0;
+    padding: 16px;
+    border-radius: 4px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+} 

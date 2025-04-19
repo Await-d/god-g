@@ -14,12 +14,27 @@ namespace GodApi.Application.Content.Interfaces;
 public interface IRouteService
 {
     /// <summary>
+    /// 切换路由激活状态
+    /// </summary>
+    /// <param name="id">路由ID</param>
+    /// <param name="userId">用户ID</param>
+    /// <param name="isActive">是否激活</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新后的路由</returns>
+    Task<CustomRouteDto> ToggleRouteActiveAsync(
+        Guid id,
+        Guid userId,
+        bool isActive,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// 获取路由列表
     /// </summary>
     /// <param name="name">路由名称(可选)</param>
     /// <param name="userId">用户ID(可选)</param>
     /// <param name="page">页码</param>
     /// <param name="pageSize">每页大小</param>
+    /// <param name="includeInactive">是否包含禁用的路由</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>路由列表及总数</returns>
     Task<(List<CustomRouteDto> Routes, int TotalCount)> GetRouteListAsync(
@@ -27,6 +42,7 @@ public interface IRouteService
         Guid? userId,
         int page,
         int pageSize,
+        bool includeInactive,
         CancellationToken cancellationToken);
 
     /// <summary>

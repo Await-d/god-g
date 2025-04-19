@@ -18,6 +18,73 @@ namespace GodApi.Application.Content.Services;
 /// </summary>
 public class RouteService : IRouteService
 {
+    /// <summary>
+    /// 切换路由激活状态
+    /// </summary>
+    /// <param name="id">路由ID</param>
+    /// <param name="userId">用户ID</param>
+    /// <param name="isActive">是否激活</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新后的路由</returns>
+    public async Task<CustomRouteDto> ToggleRouteActiveAsync(
+        Guid id,
+        Guid userId,
+        bool isActive,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            // 检查路由是否存在
+            var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
+            if (route == null)
+            {
+                throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
+            }
+
+            // 根据目标状态调用相应方法
+            bool result;
+            if (isActive)
+            {
+                result = await _customRouteService.ActivateRouteAsync(id, userId, cancellationToken);
+                if (result)
+                {
+                    _logger.LogInformation("用户 {UserId} 激活了路由 {RouteId}", userId, id);
+                }
+            }
+            else
+            {
+                result = await _customRouteService.DeactivateRouteAsync(id, userId, cancellationToken);
+                if (result)
+                {
+                    _logger.LogInformation("用户 {UserId} 禁用了路由 {RouteId}", userId, id);
+                }
+            }
+
+            if (!result)
+            {
+                throw new InvalidOperationException($"切换路由状态失败，可能是权限不足");
+            }
+
+            // 返回更新后的路由
+            return await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning(ex, "用户 {UserId} 无权切换路由 {RouteId} 的状态", userId, id);
+            throw;
+        }
+        catch (KeyNotFoundException ex)
+        {
+            _logger.LogWarning(ex, "切换路由状态失败: 找不到路由 {RouteId}", id);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "切换路由状态时发生错误 {RouteId}, {IsActive}", id, isActive);
+            throw;
+        }
+    }
+
     private readonly IRouteExecutionService _routeExecutionService;
     private readonly ICustomRouteService _customRouteService;
     private readonly ILogger<RouteService> _logger;
@@ -44,15 +111,16 @@ public class RouteService : IRouteService
         Guid? userId,
         int page,
         int pageSize,
+        bool includeInactive,
         CancellationToken cancellationToken)
     {
         var searchResult = await _customRouteService.SearchRoutesAsync(
             name,
             userId,
-            null, // responseType
-            null, // targetType
-            null, // categoryId
-            false, // includeInactive
+            null,  // responseType
+            null,  // targetType
+            null,  // categoryId
+            includeInactive, // 使用传入的includeInactive参数
             page,
             pageSize,
             cancellationToken);
@@ -238,7 +306,7 @@ public class RouteService : IRouteService
         }
 
         var userIdClaim = userClaims.FirstOrDefault(c => c.Type == "sub") ??
-                         userClaims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+                          userClaims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
 
         if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
         {

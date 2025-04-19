@@ -275,17 +275,12 @@ public class CustomRouteService : ICustomRouteService
     /// <summary>
     /// 根据路径获取自定义路由
     /// </summary>
-    public async Task<CustomRouteDto> GetRouteByPathAsync(
+    public async Task<CustomRouteDto?> GetRouteByPathAsync(
         string path,
         CancellationToken cancellationToken = default)
     {
         var route = await _routeRepository.GetByPathAsync(path, cancellationToken: cancellationToken);
-        if (route == null)
-        {
-            throw new KeyNotFoundException($"找不到路径为 '{path}' 的路由");
-        }
-
-        return MapToDto(route);
+        return route == null ? null : MapToDto(route);
     }
 
     /// <summary>

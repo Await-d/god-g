@@ -6,7 +6,8 @@ import {
     UpdateRouteRequest,
     RouteQueryParams,
     RouteExecuteResponse,
-    CustomRouteTargetType
+    CustomRouteTargetType,
+    CustomRouteResponseType
 } from '@/types/route';
 import mediaCategoryService from './mediaCategoryService';
 
@@ -115,7 +116,78 @@ const routeService = {
      * @returns 执行结果
      */
     executeRoute: async (path: string, params?: Record<string, string>, password?: string): Promise<RouteExecuteResponse | null> => {
-        return post<RouteExecuteResponse>('/api/routes/execute', { path, parameters: params, accessPassword: password });
+        try {
+            // 创建请求数据
+            const requestData = {
+                path,
+                parameters: params,
+                accessPassword: password
+            };
+
+            // 直接使用api调用，这种方式会被响应拦截器处理
+            const response = await post<any>('/api/routes/execute', requestData);
+
+            // 检查是否已经是标准API响应的data部分
+            if (response &&
+                typeof response === 'object' &&
+                'responseType' in response &&
+                'responseTypeName' in response) {
+                // 已经是RouteExecuteResponse格式，直接返回
+                return response as RouteExecuteResponse;
+            }
+
+            // 如果不是，尝试根据响应内容构建结果
+            // 这种情况应该很少发生，因为我们使用了标准的post方法
+            let result: RouteExecuteResponse = {
+                routeId: '',
+                path: path,
+                responseType: CustomRouteResponseType.Text,
+                responseTypeName: 'Text',
+                contentType: 'text/plain',
+                content: typeof response === 'string' ? response : JSON.stringify(response),
+                filePaths: [],
+                redirectUrl: '',
+                isFromCache: false,
+                executionTimeMs: 0
+            };
+
+            // 尝试判断数据类型
+            if (typeof response === 'object') {
+                if (Array.isArray(response)) {
+                    result.responseType = CustomRouteResponseType.Json;
+                    result.responseTypeName = 'Json';
+                    result.contentType = 'application/json';
+                    result.jsonData = response;
+                } else {
+                    result.responseType = CustomRouteResponseType.Json;
+                    result.responseTypeName = 'Json';
+                    result.contentType = 'application/json';
+                    result.jsonData = response;
+                }
+            } else if (typeof response === 'string') {
+                // 尝试解析JSON
+                try {
+                    const jsonData = JSON.parse(response);
+                    result.responseType = CustomRouteResponseType.Json;
+                    result.responseTypeName = 'Json';
+                    result.contentType = 'application/json';
+                    result.jsonData = jsonData;
+                } catch (e) {
+                    // 检查是否可能是HTML
+                    if (response.includes('<!DOCTYPE html>') || response.includes('<html>')) {
+                        result.responseType = CustomRouteResponseType.Html;
+                        result.responseTypeName = 'Html';
+                        result.contentType = 'text/html';
+                    }
+                    // 否则保持为文本
+                }
+            }
+
+            return result;
+        } catch (error) {
+            console.error('执行路由失败:', error);
+            throw error;
+        }
     },
 
     /**

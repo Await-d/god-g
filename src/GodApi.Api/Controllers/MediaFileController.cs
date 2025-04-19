@@ -301,13 +301,13 @@ namespace GodApi.Api.Controllers
                 // 创建媒体文件实体
                 var mediaFile = new MediaFile(
                     userId,
-                    fileName,
+            fileName,
                     filePath,
-                    contentType,
-                    fileSize,
-                    request.Description ?? string.Empty,
-                    checksum,
-                    request.CategoryId);
+            contentType,
+            fileSize,
+            request.Description ?? string.Empty,
+            checksum,
+            request.CategoryId);
 
                 // 保存到数据库
                 var savedFile = await _mediaFileRepository.AddAsync(mediaFile);

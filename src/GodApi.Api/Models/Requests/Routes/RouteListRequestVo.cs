@@ -23,4 +23,9 @@ public class RouteListRequestVo
     /// 名称搜索
     /// </summary>
     public string? Name { get; set; }
+    
+    /// <summary>
+    /// 是否包含已禁用的路由
+    /// </summary>
+    public bool IncludeInactive { get; set; } = true;
 }
