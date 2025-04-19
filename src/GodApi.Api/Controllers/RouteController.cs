@@ -25,23 +25,19 @@ namespace GodApi.Api.Controllers;
 [Route("api/routes")]
 public class RouteController : ControllerBase
 {
-    private readonly IRouteExecutionService _routeExecutionService;
-    private readonly ICustomRouteService _customRouteService;
+    private readonly IRouteService _routeService;
     private readonly ILogger<RouteController> _logger;
 
     /// <summary>
     /// 构造函数
     /// </summary>
-    /// <param name="routeExecutionService">路由执行服务</param>
-    /// <param name="customRouteService">自定义路由服务</param>
+    /// <param name="routeService">路由服务</param>
     /// <param name="logger">日志记录器</param>
     public RouteController(
-        IRouteExecutionService routeExecutionService,
-        ICustomRouteService customRouteService,
+        IRouteService routeService,
         ILogger<RouteController> logger)
     {
-        _routeExecutionService = routeExecutionService;
-        _customRouteService = customRouteService;
+        _routeService = routeService;
         _logger = logger;
     }
 
@@ -70,19 +66,12 @@ public class RouteController : ControllerBase
                 }
             }
 
-            var searchResult = await _customRouteService.SearchRoutesAsync(
+            var (routes, totalCount) = await _routeService.GetRouteListAsync(
                 request.Name,
                 userId,
-                null, // responseType
-                null, // targetType
-                null, // categoryId
-                false, // includeInactive
                 request.Page,
                 request.PageSize,
                 cancellationToken);
-
-            var routes = searchResult.Routes;
-            var totalCount = searchResult.TotalCount;
 
             // 构建分页响应
             var response = new PaginatedResponse<CustomRouteDto>
@@ -126,8 +115,12 @@ public class RouteController : ControllerBase
 
         try
         {
-            var exists = await _customRouteService.PathExistsAsync(path, excludeId, cancellationToken);
+            var exists = await _routeService.CheckPathExistsAsync(path, excludeId, cancellationToken);
             return Ok(ApiResult<dynamic>.CreateSuccess(new { exists }));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResult<dynamic>.CreateFail(ex.Message, 400));
         }
         catch (Exception ex)
         {
@@ -169,10 +162,10 @@ public class RouteController : ControllerBase
             var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
             var referrer = HttpContext.Request.Headers.Referer.ToString();
 
-            // 如果请求中有密码参数，但没有在专用字段中提供，添加到参数字典
+            // 处理参数
             if (requestVo.Parameters == null)
             {
-                requestVo.Parameters = new System.Collections.Generic.Dictionary<string, string>();
+                requestVo.Parameters = new Dictionary<string, string>();
             }
 
             if (!string.IsNullOrEmpty(requestVo.AccessPassword) &&
@@ -182,7 +175,7 @@ public class RouteController : ControllerBase
             }
 
             // 执行路由
-            var result = await _routeExecutionService.ExecuteRouteAsync(
+            var result = await _routeService.ExecuteRouteAsync(
                 requestVo.Path,
                 requestVo.Parameters,
                 userId,
@@ -220,9 +213,6 @@ public class RouteController : ControllerBase
                 default:
                     return Ok(ApiResult<RouteExecuteResponseVo>.CreateSuccess(responseVo));
             }
-
-            // 默认返回标准响应
-            return Ok(ApiResult<RouteExecuteResponseVo>.CreateSuccess(responseVo));
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -263,13 +253,12 @@ public class RouteController : ControllerBase
     {
         try
         {
-            var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-            if (route == null)
-            {
-                return NotFound(ApiResult<CustomRouteDto>.CreateFail($"找不到ID为 {id} 的路由", 404));
-            }
-
+            var route = await _routeService.GetRouteByIdAsync(id, cancellationToken);
             return Ok(ApiResult<CustomRouteDto>.CreateSuccess(route));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ApiResult<CustomRouteDto>.CreateFail(ex.Message, 404));
         }
         catch (Exception ex)
         {
@@ -311,7 +300,7 @@ public class RouteController : ControllerBase
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             var referrer = HttpContext.Request.Headers.Referer.ToString();
 
-            var hasAccess = await _routeExecutionService.CheckRouteAccessAsync(
+            var hasAccess = await _routeService.CheckRouteAccessAsync(
                 id,
                 userId,
                 ipAddress,
@@ -368,13 +357,6 @@ public class RouteController : ControllerBase
                 _logger.LogWarning("无法从令牌中获取用户ID，当前令牌信息: {@Claims}",
                     User.Claims.Select(c => new { Type = c.Type, Value = c.Value }));
                 return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("无法验证用户身份", 401));
-            }
-
-            // 检查路径是否已存在
-            var pathExists = await _customRouteService.PathExistsAsync(requestVo.Path, null, cancellationToken);
-            if (pathExists)
-            {
-                return Conflict(ApiResult<CustomRouteDto>.CreateFail($"路径 '{requestVo.Path}' 已被使用", 409));
             }
 
             // 转换请求到DTO
@@ -449,13 +431,19 @@ public class RouteController : ControllerBase
             }
 
             // 创建路由
-            var createdRoute = await _customRouteService.CreateRouteAsync(userId, createDto, cancellationToken);
-
-            _logger.LogInformation("用户 {UserId} 创建了路由 {RouteId}: {RoutePath}", userId, createdRoute.Id, createdRoute.Path);
-
-            // 返回创建的路由
-            var successResult = ApiResult<CustomRouteDto>.CreateSuccess(createdRoute, "路由创建成功");
-            return CreatedAtAction(nameof(GetRouteById), new { id = createdRoute.Id }, successResult);
+            try
+            {
+                var createdRoute = await _routeService.CreateRouteAsync(userId, createDto, cancellationToken);
+                
+                // 返回创建的路由
+                var successResult = ApiResult<CustomRouteDto>.CreateSuccess(createdRoute, "路由创建成功");
+                return CreatedAtAction(nameof(GetRouteById), new { id = createdRoute.Id }, successResult);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // 路径已存在
+                return Conflict(ApiResult<CustomRouteDto>.CreateFail(ex.Message, 409));
+            }
         }
         catch (Exception ex)
         {
@@ -499,25 +487,15 @@ public class RouteController : ControllerBase
                 return Unauthorized(ApiResult<bool>.CreateFail("无法验证用户身份", 401));
             }
 
-            // 首先检查路由是否存在
-            var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-            if (route == null)
-            {
-                return NotFound(ApiResult<bool>.CreateFail($"找不到ID为 {id} 的路由", 404));
-            }
-
             // 调用服务删除路由
-            var result = await _customRouteService.DeleteRouteAsync(id, userId, cancellationToken);
-
-            if (result)
+            try
             {
-                _logger.LogInformation("用户 {UserId} 成功删除了路由 {RouteId}", userId, id);
-                return Ok(ApiResult<bool>.CreateSuccess(true, "路由删除成功"));
+                var result = await _routeService.DeleteRouteAsync(id, userId, cancellationToken);
+                return Ok(ApiResult<bool>.CreateSuccess(result, "路由删除成功"));
             }
-            else
+            catch (KeyNotFoundException ex)
             {
-                _logger.LogWarning("用户 {UserId} 尝试删除路由 {RouteId} 失败", userId, id);
-                return BadRequest(ApiResult<bool>.CreateFail("删除路由失败", 400));
+                return NotFound(ApiResult<bool>.CreateFail(ex.Message, 404));
             }
         }
         catch (Exception ex)
@@ -564,23 +542,6 @@ public class RouteController : ControllerBase
                 _logger.LogWarning("无法从令牌中获取用户ID，当前令牌信息: {@Claims}",
                     User.Claims.Select(c => new { Type = c.Type, Value = c.Value }));
                 return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("无法验证用户身份", 401));
-            }
-
-            // 检查路由是否存在
-            var existingRoute = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-            if (existingRoute == null)
-            {
-                return NotFound(ApiResult<CustomRouteDto>.CreateFail($"找不到ID为 {id} 的路由", 404));
-            }
-
-            // 检查路径是否与其他路由冲突
-            if (requestVo.Path != existingRoute.Path)
-            {
-                var pathExists = await _customRouteService.PathExistsAsync(requestVo.Path, id, cancellationToken);
-                if (pathExists)
-                {
-                    return Conflict(ApiResult<CustomRouteDto>.CreateFail($"路径 '{requestVo.Path}' 已被使用", 409));
-                }
             }
 
             // 转换请求到DTO
@@ -657,23 +618,26 @@ public class RouteController : ControllerBase
                 };
             }
 
-            // 更新路由
-            var updatedRoute = await _customRouteService.UpdateRouteAsync(id, userId, updateDto, cancellationToken);
-
-            _logger.LogInformation("用户 {UserId} 更新了路由 {RouteId}: {RoutePath}", userId, updatedRoute.Id, updatedRoute.Path);
-
-            // 返回更新后的路由
-            return Ok(ApiResult<CustomRouteDto>.CreateSuccess(updatedRoute, "路由更新成功"));
-        }
-        catch (KeyNotFoundException ex)
-        {
-            _logger.LogWarning(ex, "更新路由时找不到资源: {RouteId}", id);
-            return NotFound(ApiResult<CustomRouteDto>.CreateFail($"找不到路由: {ex.Message}", 404));
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            _logger.LogWarning(ex, "用户无权更新路由: {RouteId}", id);
-            return Unauthorized(ApiResult<CustomRouteDto>.CreateFail($"无权更新此路由: {ex.Message}", 401));
+            try
+            {
+                // 更新路由
+                var updatedRoute = await _routeService.UpdateRouteAsync(id, userId, updateDto, cancellationToken);
+                
+                // 返回更新后的路由
+                return Ok(ApiResult<CustomRouteDto>.CreateSuccess(updatedRoute, "路由更新成功"));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ApiResult<CustomRouteDto>.CreateFail(ex.Message, 404));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ApiResult<CustomRouteDto>.CreateFail(ex.Message, 409));
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail(ex.Message, 401));
+            }
         }
         catch (Exception ex)
         {

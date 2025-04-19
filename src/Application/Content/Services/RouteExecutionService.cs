@@ -7,9 +7,11 @@ using GodApi.Application.Content.Interfaces;
 using GodApi.Domain.Models.Content;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using System.Linq;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Services.Storage;
+using GodApi.Domain.Services.Cache;
 using System.IO;
 using System.Text;
 using System.Web;
@@ -23,8 +25,7 @@ public class RouteExecutionService : IRouteExecutionService
 {
     private readonly ICustomRouteService _customRouteService;
     private readonly IHttpContextAccessor _httpContextAccessor;
-    // 在这里添加其他依赖项
-
+    private readonly ILogger<RouteExecutionService> _logger;
     // 添加静态字典用于存储策略状态
     private static readonly Dictionary<string, object> _strategyState = new Dictionary<string, object>();
 
@@ -33,10 +34,15 @@ public class RouteExecutionService : IRouteExecutionService
     /// </summary>
     /// <param name="customRouteService">自定义路由服务</param>
     /// <param name="httpContextAccessor">HTTP上下文访问器</param>
-    public RouteExecutionService(ICustomRouteService customRouteService, IHttpContextAccessor httpContextAccessor)
+    /// <param name="logger">日志服务</param>
+    public RouteExecutionService(
+        ICustomRouteService customRouteService, 
+        IHttpContextAccessor httpContextAccessor,
+        ILogger<RouteExecutionService> logger)
     {
         _customRouteService = customRouteService;
         _httpContextAccessor = httpContextAccessor;
+        _logger = logger;
     }
 
     /// <summary>
@@ -230,6 +236,13 @@ public class RouteExecutionService : IRouteExecutionService
                                 result.ContentType = "application/json";
                                 break;
 
+                            case CustomRouteResponseType.Text:
+                                // 处理文本类型响应，如果内容为空则提供提示
+                                result.Content = string.IsNullOrEmpty(processedTemplate) ? 
+                                    "暂无可用内容" : processedTemplate;
+                                result.ContentType = "text/plain; charset=utf-8";
+                                break;
+
                             default:
                                 result.Content = processedTemplate;
                                 result.ContentType = DetermineContentType(route.ResponseType);
@@ -309,8 +322,15 @@ public class RouteExecutionService : IRouteExecutionService
                             case CustomRouteResponseType.Text:
                             default:
                                 // 默认文本处理，合并所有文本内容
-                                result.Content = string.Join(Environment.NewLine, textContents);
-                                result.ContentType = "text/plain";
+                                if (textContents.Count > 0)
+                                {
+                                    result.Content = string.Join(Environment.NewLine, textContents);
+                                }
+                                else
+                                {
+                                    result.Content = "暂无可用内容";
+                                }
+                                result.ContentType = "text/plain; charset=utf-8";
                                 break;
                         }
                     }
@@ -375,7 +395,9 @@ public class RouteExecutionService : IRouteExecutionService
                             case CustomRouteResponseType.Text:
                             default:
                                 // 默认文本处理
-                                result.Content = processedContent;
+                                result.Content = string.IsNullOrEmpty(processedContent) ? 
+                                    "暂无可用内容" : processedContent;
+                                result.ContentType = "text/plain; charset=utf-8";
                                 break;
                         }
 
@@ -554,15 +576,15 @@ public class RouteExecutionService : IRouteExecutionService
     {
         return responseType switch
         {
-            CustomRouteResponseType.Text => "text/plain",
-            CustomRouteResponseType.Html => "text/html",
-            CustomRouteResponseType.Json => "application/json",
-            CustomRouteResponseType.Xml => "application/xml",
+            CustomRouteResponseType.Text => "text/plain; charset=utf-8",
+            CustomRouteResponseType.Html => "text/html; charset=utf-8",
+            CustomRouteResponseType.Json => "application/json; charset=utf-8",
+            CustomRouteResponseType.Xml => "application/xml; charset=utf-8",
             CustomRouteResponseType.Image => "image/*",
             CustomRouteResponseType.FileStream => "application/octet-stream",
             CustomRouteResponseType.Video => "video/*",
             CustomRouteResponseType.Audio => "audio/*",
-            _ => "text/plain",
+            _ => "text/plain; charset=utf-8",
         };
     }
 
@@ -790,60 +812,126 @@ public class RouteExecutionService : IRouteExecutionService
         string? referrer = null,
         CancellationToken cancellationToken = default)
     {
-        // 获取路由信息
-        var route = await _customRouteService.GetRouteByIdAsync(routeId, cancellationToken);
-        if (route == null)
+        try
         {
-            return false;
-        }
-
-        // 检查路由是否激活
-        if (!route.IsActive)
-        {
-            return false;
-        }
-
-        // 检查访问次数限制
-        if (route.AccessLimit > 0 && route.AccessCount >= route.AccessLimit)
-        {
-            return false;
-        }
-
-        // 根据访问控制类型进行检查
-        switch (route.AccessControl)
-        {
-            case RouteAccessControl.Public:
-                return true;
-
-            case RouteAccessControl.Owner:
-                // 只有创建者可以访问
-                return userId.HasValue && userId.Value == route.UserId;
-
-            case RouteAccessControl.Password:
-                // 需要密码访问
-                return !string.IsNullOrEmpty(accessPassword) && route.HasAccessPassword;
-            // 注意：实际实现中需要验证密码是否正确，这里简化处理
-
-            case RouteAccessControl.Token:
-                // 需要令牌访问
-                return !string.IsNullOrEmpty(accessToken);
-            // 注意：实际实现中需要验证令牌是否有效，这里简化处理
-
-            case RouteAccessControl.IpWhitelist:
-                // 需要特定来源访问
-                return !string.IsNullOrEmpty(referrer);
-            // 注意：实际实现中需要验证来源是否允许，这里简化处理
-
-            case RouteAccessControl.Authenticated:
-                // 已登录用户可访问
-                return userId.HasValue;
-
-            case RouteAccessControl.Role:
-                // 特定角色可访问（需要实现）
+            // 获取路由信息
+            var route = await _customRouteService.GetRouteByIdAsync(routeId, cancellationToken);
+            if (route == null)
+            {
+                _logger.LogWarning("访问检查失败：找不到路由 {RouteId}", routeId);
                 return false;
+            }
 
-            default:
+            // 检查路由是否激活
+            if (!route.IsActive)
+            {
+                _logger.LogWarning("访问检查失败：路由未激活 {RouteId}", routeId);
                 return false;
+            }
+
+            // 检查访问次数限制
+            if (route.AccessLimit > 0 && route.AccessCount >= route.AccessLimit)
+            {
+                _logger.LogWarning("访问检查失败：已达到访问次数限制 {RouteId}, 当前访问次数: {AccessCount}, 限制: {AccessLimit}",
+                    routeId, route.AccessCount, route.AccessLimit);
+                return false;
+            }
+
+            // 根据访问控制类型进行检查
+            switch (route.AccessControl)
+            {
+                case RouteAccessControl.Public:
+                    return true;
+
+                case RouteAccessControl.Owner:
+                    // 只有创建者可以访问
+                    var isOwner = userId.HasValue && userId.Value == route.UserId;
+                    if (!isOwner)
+                    {
+                        _logger.LogWarning("访问检查失败：非所有者访问 {RouteId}, 用户: {UserId}, 所有者: {OwnerId}",
+                            routeId, userId, route.UserId);
+                    }
+                    return isOwner;
+
+                case RouteAccessControl.Password:
+                    // 需要密码访问
+                    if (string.IsNullOrEmpty(accessPassword))
+                    {
+                        _logger.LogWarning("访问检查失败：未提供密码 {RouteId}", routeId);
+                        return false;
+                    }
+
+                    if (!route.HasAccessPassword)
+                    {
+                        _logger.LogWarning("访问检查失败：路由未设置密码 {RouteId}", routeId);
+                        return false;
+                    }
+
+                    // TODO: 实现密码验证逻辑
+                    // 需要与路由实体中存储的密码哈希进行比对
+                    // 例如：return route.VerifyPassword(accessPassword);
+                    return true; // 简化处理，待完善
+
+                case RouteAccessControl.Token:
+                    // 需要令牌访问
+                    if (string.IsNullOrEmpty(accessToken))
+                    {
+                        _logger.LogWarning("访问检查失败：未提供令牌 {RouteId}", routeId);
+                        return false;
+                    }
+
+                    // TODO: 实现令牌验证逻辑
+                    // 需要验证令牌的有效性、过期时间和是否匹配当前路由
+                    // 例如：return await _tokenService.ValidateTokenAsync(accessToken, routeId);
+                    return true; // 简化处理，待完善
+
+                case RouteAccessControl.IpWhitelist:
+                    // 需要特定IP访问
+                    if (string.IsNullOrEmpty(ipAddress))
+                    {
+                        _logger.LogWarning("访问检查失败：未提供IP地址 {RouteId}", routeId);
+                        return false;
+                    }
+
+                    // TODO: 实现IP白名单验证逻辑
+                    // 需要检查IP地址是否在路由设置的白名单列表中
+                    // 例如：return route.IsIpAllowed(ipAddress);
+                    return true; // 简化处理，待完善
+
+                case RouteAccessControl.Authenticated:
+                    // 已登录用户可访问
+                    var isAuthenticated = userId.HasValue;
+                    if (!isAuthenticated)
+                    {
+                        _logger.LogWarning("访问检查失败：用户未登录 {RouteId}", routeId);
+                    }
+                    return isAuthenticated;
+
+                case RouteAccessControl.Role:
+                    // 特定角色可访问
+                    if (!userId.HasValue)
+                    {
+                        _logger.LogWarning("访问检查失败：用户未登录（角色检查） {RouteId}", routeId);
+                        return false;
+                    }
+
+                    // TODO: 实现角色权限验证逻辑
+                    // 需要检查用户是否具有访问此路由所需的角色
+                    // 需要：1. 获取路由所需角色信息 2. 验证用户是否具有该角色
+                    // 例如：return await _userService.UserHasRoleAsync(userId.Value, route.RequiredRole);
+                    _logger.LogWarning("角色检查暂未实现 {RouteId}", routeId);
+                    return false; // 禁止访问，直到实现角色验证
+
+                default:
+                    _logger.LogWarning("访问检查失败：未知的访问控制类型 {RouteId}, {AccessControl}", 
+                        routeId, route.AccessControl);
+                    return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "检查路由访问权限时发生错误: {RouteId}", routeId);
+            return false;
         }
     }
 
@@ -942,11 +1030,113 @@ public class RouteExecutionService : IRouteExecutionService
     /// 使用规则验证参数
     /// </summary>
     private bool ValidateWithRule(string value, string rule)
+    // TODO: 增强验证规则系统
+    // 1. 支持更多验证类型（如JSON Schema、自定义验证器）
+    // 2. 添加复合规则支持（多个规则组合）
+    // 3. 考虑将验证规则迁移到单独的验证服务中
     {
-        // 这里应实现基于规则的验证逻辑
-        // 例如，可以支持正则表达式、范围验证等
-        // 简化起见，这里直接返回true
-        return true;
+        if (string.IsNullOrEmpty(rule))
+        {
+            return true;
+        }
+
+        // 支持几种验证规则格式
+        
+        // 1. 正则表达式验证: regex:表达式
+        if (rule.StartsWith("regex:", StringComparison.OrdinalIgnoreCase))
+        {
+            var pattern = rule.Substring(6).Trim();
+            try
+            {
+                return System.Text.RegularExpressions.Regex.IsMatch(value, pattern);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        
+        // 2. 数值范围验证: range:最小值-最大值
+        if (rule.StartsWith("range:", StringComparison.OrdinalIgnoreCase))
+        {
+            var range = rule.Substring(6).Trim();
+            var parts = range.Split('-');
+            if (parts.Length == 2)
+            {
+                if (decimal.TryParse(value, out var numValue) &&
+                    decimal.TryParse(parts[0], out var min) &&
+                    decimal.TryParse(parts[1], out var max))
+                {
+                    return numValue >= min && numValue <= max;
+                }
+            }
+            return false;
+        }
+        
+        // 3. 长度验证: length:最小长度-最大长度
+        if (rule.StartsWith("length:", StringComparison.OrdinalIgnoreCase))
+        {
+            var range = rule.Substring(7).Trim();
+            var parts = range.Split('-');
+            if (parts.Length == 2)
+            {
+                if (int.TryParse(parts[0], out var min) &&
+                    int.TryParse(parts[1], out var max))
+                {
+                    return value.Length >= min && value.Length <= max;
+                }
+            }
+            return false;
+        }
+        
+        // 4. 枚举值验证: enum:值1,值2,值3
+        if (rule.StartsWith("enum:", StringComparison.OrdinalIgnoreCase))
+        {
+            var values = rule.Substring(5).Split(',')
+                .Select(v => v.Trim())
+                .ToList();
+            return values.Contains(value, StringComparer.OrdinalIgnoreCase);
+        }
+        
+        // 5. 布尔值验证: bool
+        if (rule.Equals("bool", StringComparison.OrdinalIgnoreCase))
+        {
+            return bool.TryParse(value, out _) || 
+                   value.Equals("0") || 
+                   value.Equals("1") || 
+                   value.Equals("yes", StringComparison.OrdinalIgnoreCase) || 
+                   value.Equals("no", StringComparison.OrdinalIgnoreCase);
+        }
+        
+        // 6. 日期验证: date
+        if (rule.Equals("date", StringComparison.OrdinalIgnoreCase))
+        {
+            return DateTime.TryParse(value, out _);
+        }
+        
+        // 7. 电子邮件验证: email
+        if (rule.Equals("email", StringComparison.OrdinalIgnoreCase))
+        {
+            var pattern = @"^[^@\s]+@[^@\s]+\.[^@\s]+$";
+            try
+            {
+                return System.Text.RegularExpressions.Regex.IsMatch(value, pattern);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        
+        // 8. URL验证: url
+        if (rule.Equals("url", StringComparison.OrdinalIgnoreCase))
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                   (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        }
+        
+        // 未知的验证规则，返回失败
+        return false;
     }
 
     /// <summary>
@@ -957,17 +1147,71 @@ public class RouteExecutionService : IRouteExecutionService
     /// <param name="userId">用户ID（可选）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>缓存的路由结果，如不存在则返回null</returns>
-    public Task<RouteResultDto?> GetRouteCacheAsync(
+    public async Task<RouteResultDto?> GetRouteCacheAsync(
         Guid routeId,
         Dictionary<string, string>? parameters = null,
         Guid? userId = null,
         CancellationToken cancellationToken = default)
+    // TODO: 实现分布式缓存支持
+    // 当前实现使用内存缓存，在多实例环境中可能导致缓存不一致
+    // 考虑使用Redis或其他分布式缓存解决方案
     {
-        // TODO: 实现从缓存获取路由结果的逻辑
-        // 这可能需要一个缓存服务的依赖
+        try
+        {
+            // 获取缓存服务
+            var cacheService = _httpContextAccessor.HttpContext?.RequestServices.GetService<GodApi.Domain.Services.Cache.ICacheService>();
+            if (cacheService == null)
+            {
+                return null;
+            }
 
-        // 示例实现，实际应用中应替换为真正的缓存逻辑
-        return Task.FromResult<RouteResultDto?>(null);
+            // 生成缓存键
+            string cacheKey = GenerateCacheKey(routeId, parameters, userId);
+
+            // 尝试从缓存获取
+            var cachedData = await cacheService.GetAsync<RouteResultDto>(cacheKey, cancellationToken);
+            if (cachedData != null)
+            {
+                cachedData.IsFromCache = true;
+                return cachedData;
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            // 记录错误，但不影响主流程
+            _logger?.LogError(ex, "从缓存获取路由结果时出错: {RouteId}", routeId);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 生成缓存键
+    /// </summary>
+    private string GenerateCacheKey(Guid routeId, Dictionary<string, string>? parameters, Guid? userId)
+    {
+        // 基础缓存键
+        var keyBuilder = new StringBuilder($"route:{routeId}");
+
+        // 添加用户ID（如果有）
+        if (userId.HasValue)
+        {
+            keyBuilder.Append($":user:{userId.Value}");
+        }
+
+        // 添加参数（如果有）
+        if (parameters != null && parameters.Count > 0)
+        {
+            // 对参数进行排序以确保相同参数集合生成相同的键
+            var orderedParams = parameters
+                .OrderBy(p => p.Key)
+                .Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value ?? string.Empty)}");
+
+            keyBuilder.Append($":params:{string.Join("&", orderedParams)}");
+        }
+
+        return keyBuilder.ToString();
     }
 
     /// <summary>
@@ -977,16 +1221,45 @@ public class RouteExecutionService : IRouteExecutionService
     /// <param name="cacheDuration">缓存时间（秒）</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>操作是否成功</returns>
-    public Task<bool> SetRouteCacheAsync(
+    public async Task<bool> SetRouteCacheAsync(
         RouteResultDto result,
         int cacheDuration,
         CancellationToken cancellationToken = default)
+    // TODO: 实现缓存优化策略
+    // 1. 考虑添加缓存压缩以减少内存占用
+    // 2. 实现缓存淘汰策略，防止内存溢出
+    // 3. 添加缓存统计信息，用于监控和优化
     {
-        // TODO: 实现将路由结果存入缓存的逻辑
-        // 这可能需要一个缓存服务的依赖
+        if (result == null || cacheDuration <= 0)
+        {
+            return false;
+        }
 
-        // 示例实现，实际应用中应替换为真正的缓存逻辑
-        return Task.FromResult(true);
+        try
+        {
+            // 获取缓存服务
+            var cacheService = _httpContextAccessor.HttpContext?.RequestServices.GetService<GodApi.Domain.Services.Cache.ICacheService>();
+            if (cacheService == null)
+            {
+                return false;
+            }
+
+            // 生成缓存键
+            string cacheKey = GenerateCacheKey(result.RouteId, result.RequestParameters, null);
+
+            // 设置缓存过期时间
+            var expirationTime = TimeSpan.FromSeconds(cacheDuration);
+
+            // 保存到缓存
+            await cacheService.SetAsync(cacheKey, result, expirationTime, cancellationToken);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // 记录错误，但不影响主流程
+            _logger?.LogError(ex, "设置路由结果缓存时出错: {RouteId}", result.RouteId);
+            return false;
+        }
     }
 
     /// <summary>

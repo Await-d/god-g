@@ -6,6 +6,7 @@ using GodApi.Application.Analytics.Services;
 using GodApi.Application.Auth;
 using GodApi.Application.Common;
 using GodApi.Application.Content;
+using GodApi.Application.Content.Extensions;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Content.Services;
 using GodApi.Domain.Services.Access;
@@ -26,9 +27,12 @@ public static class DependencyInjection
 
         // 注册媒体分类服务
         services.AddScoped<IMediaCategoryService, MediaCategoryService>();
-        
+
         services.AddScoped<IRouteExecutionService, RouteExecutionService>();
         services.AddScoped<ICustomRouteService, CustomRouteService>();
+
+        // 注册内容模块服务
+        services.AddContentServices();
 
         // 注册用户服务
         services.AddScoped<IUserService, UserService>();
