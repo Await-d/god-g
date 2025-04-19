@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       RouteService.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 21:03
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-19 11:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,6 +16,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
+using GodApi.Application.Content.VOs;
 using GodApi.Application.Responses;
 using GodApi.Domain.Models.Content;
 using Microsoft.Extensions.Logging;
@@ -18,6 +28,26 @@ namespace GodApi.Application.Content.Services;
 /// </summary>
 public class RouteService : IRouteService
 {
+    private readonly ICustomRouteService _customRouteService;
+    private readonly ILogger<RouteService> _logger;
+    private readonly IRouteExecutionService _routeExecutionService;
+
+    /// <summary>
+    /// 构造函数
+    /// </summary>
+    /// <param name="routeExecutionService">路由执行服务</param>
+    /// <param name="customRouteService">自定义路由服务</param>
+    /// <param name="logger">日志记录器</param>
+    public RouteService(
+        IRouteExecutionService routeExecutionService,
+        ICustomRouteService customRouteService,
+        ILogger<RouteService> logger)
+    {
+        _routeExecutionService = routeExecutionService;
+        _customRouteService = customRouteService;
+        _logger = logger;
+    }
+
     /// <summary>
     /// 切换路由激活状态
     /// </summary>
@@ -36,34 +66,22 @@ public class RouteService : IRouteService
         {
             // 检查路由是否存在
             var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-            if (route == null)
-            {
-                throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
-            }
+            if (route == null) throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
 
             // 根据目标状态调用相应方法
             bool result;
             if (isActive)
             {
                 result = await _customRouteService.ActivateRouteAsync(id, userId, cancellationToken);
-                if (result)
-                {
-                    _logger.LogInformation("用户 {UserId} 激活了路由 {RouteId}", userId, id);
-                }
+                if (result) _logger.LogInformation("用户 {UserId} 激活了路由 {RouteId}", userId, id);
             }
             else
             {
                 result = await _customRouteService.DeactivateRouteAsync(id, userId, cancellationToken);
-                if (result)
-                {
-                    _logger.LogInformation("用户 {UserId} 禁用了路由 {RouteId}", userId, id);
-                }
+                if (result) _logger.LogInformation("用户 {UserId} 禁用了路由 {RouteId}", userId, id);
             }
 
-            if (!result)
-            {
-                throw new InvalidOperationException($"切换路由状态失败，可能是权限不足");
-            }
+            if (!result) throw new InvalidOperationException($"切换路由状态失败，可能是权限不足");
 
             // 返回更新后的路由
             return await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
@@ -85,26 +103,6 @@ public class RouteService : IRouteService
         }
     }
 
-    private readonly IRouteExecutionService _routeExecutionService;
-    private readonly ICustomRouteService _customRouteService;
-    private readonly ILogger<RouteService> _logger;
-
-    /// <summary>
-    /// 构造函数
-    /// </summary>
-    /// <param name="routeExecutionService">路由执行服务</param>
-    /// <param name="customRouteService">自定义路由服务</param>
-    /// <param name="logger">日志记录器</param>
-    public RouteService(
-        IRouteExecutionService routeExecutionService,
-        ICustomRouteService customRouteService,
-        ILogger<RouteService> logger)
-    {
-        _routeExecutionService = routeExecutionService;
-        _customRouteService = customRouteService;
-        _logger = logger;
-    }
-
     /// <inheritdoc />
     public async Task<(List<CustomRouteDto> Routes, int TotalCount)> GetRouteListAsync(
         string name,
@@ -117,9 +115,9 @@ public class RouteService : IRouteService
         var searchResult = await _customRouteService.SearchRoutesAsync(
             name,
             userId,
-            null,  // responseType
-            null,  // targetType
-            null,  // categoryId
+            null,            // responseType
+            null,            // targetType
+            null,            // categoryId
             includeInactive, // 使用传入的includeInactive参数
             page,
             pageSize,
@@ -134,10 +132,7 @@ public class RouteService : IRouteService
         Guid? excludeId,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(path))
-        {
-            throw new ArgumentException("路径不能为空", nameof(path));
-        }
+        if (string.IsNullOrEmpty(path)) throw new ArgumentException("路径不能为空", nameof(path));
 
         return await _customRouteService.PathExistsAsync(path, excludeId, cancellationToken);
     }
@@ -168,10 +163,7 @@ public class RouteService : IRouteService
         CancellationToken cancellationToken)
     {
         var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
-        }
+        if (route == null) throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
 
         return route;
     }
@@ -204,10 +196,7 @@ public class RouteService : IRouteService
     {
         // 检查路径是否已存在
         var pathExists = await _customRouteService.PathExistsAsync(createDto.Path, null, cancellationToken);
-        if (pathExists)
-        {
-            throw new InvalidOperationException($"路径 '{createDto.Path}' 已被使用");
-        }
+        if (pathExists) throw new InvalidOperationException($"路径 '{createDto.Path}' 已被使用");
 
         // 创建路由
         var createdRoute = await _customRouteService.CreateRouteAsync(userId, createDto, cancellationToken);
@@ -224,21 +213,14 @@ public class RouteService : IRouteService
     {
         // 首先检查路由是否存在
         var route = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
-        }
+        if (route == null) throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
 
         // 调用服务删除路由
         var result = await _customRouteService.DeleteRouteAsync(id, userId, cancellationToken);
         if (result)
-        {
             _logger.LogInformation("用户 {UserId} 成功删除了路由 {RouteId}", userId, id);
-        }
         else
-        {
             _logger.LogWarning("用户 {UserId} 尝试删除路由 {RouteId} 失败", userId, id);
-        }
 
         return result;
     }
@@ -252,19 +234,13 @@ public class RouteService : IRouteService
     {
         // 检查路由是否存在
         var existingRoute = await _customRouteService.GetRouteByIdAsync(id, cancellationToken);
-        if (existingRoute == null)
-        {
-            throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
-        }
+        if (existingRoute == null) throw new KeyNotFoundException($"找不到ID为 {id} 的路由");
 
         // 检查路径是否与其他路由冲突
         if (updateDto.Path != existingRoute.Path)
         {
             var pathExists = await _customRouteService.PathExistsAsync(updateDto.Path, id, cancellationToken);
-            if (pathExists)
-            {
-                throw new InvalidOperationException($"路径 '{updateDto.Path}' 已被使用");
-            }
+            if (pathExists) throw new InvalidOperationException($"路径 '{updateDto.Path}' 已被使用");
         }
 
         // 更新路由
@@ -277,9 +253,9 @@ public class RouteService : IRouteService
     /// <summary>
     /// 将DTO映射为响应模型
     /// </summary>
-    public object MapRouteResultToResponseObject(RouteResultDto dto)
+    public RouteExecuteResponseVo MapRouteResultToResponseObject(RouteResultDto dto)
     {
-        return new
+        return new RouteExecuteResponseVo
         {
             RouteId = dto.RouteId,
             Path = dto.Path,
@@ -300,18 +276,12 @@ public class RouteService : IRouteService
     /// </summary>
     public Guid? ExtractUserIdFromClaims(IEnumerable<Claim> userClaims)
     {
-        if (userClaims == null || !userClaims.Any())
-        {
-            return null;
-        }
+        if (userClaims == null || !userClaims.Any()) return null;
 
         var userIdClaim = userClaims.FirstOrDefault(c => c.Type == "sub") ??
                           userClaims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
 
-        if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
-        {
-            return parsedUserId;
-        }
+        if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId)) return parsedUserId;
 
         return null;
     }

@@ -37,7 +37,6 @@ public class CustomRouteConfiguration : IEntityTypeConfiguration<CustomRoute>
         builder.Property(x => x.AccessControl).IsRequired().HasConversion<int>();
         builder.Property(x => x.CategoryId);
         builder.Property(x => x.TargetUrl).HasMaxLength(500);
-        builder.Property(x => x.Content).HasMaxLength(4000);
         builder.Property(x => x.ResponseTemplate).HasMaxLength(4000);
         builder.Property(x => x.IsRandom).IsRequired().HasDefaultValue(false);
         builder.Property(x => x.CacheSeconds).IsRequired().HasDefaultValue(0);

@@ -23,7 +23,7 @@ export enum CustomRouteTargetType {
     Video = 3,
 
     /**
-     * 外部URL 
+     * 外部URL
      */
     ExternalUrl = 4,
 }
@@ -629,4 +629,4 @@ export interface RouteList {
      * 访问次数
      */
     accessCount?: number;
-} 
+}

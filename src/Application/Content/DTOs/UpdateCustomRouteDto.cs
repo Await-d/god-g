@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       UpdateCustomRouteDto.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 20:51
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-09 21:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -49,11 +58,6 @@ public class UpdateCustomRouteDto
     [Url(ErrorMessage = "目标URL格式不正确")]
     public string? TargetUrl { get; set; }
 
-    /// <summary>
-    /// 直接内容
-    /// </summary>
-    [StringLength(4000, ErrorMessage = "直接内容长度不能超过4000个字符")]
-    public string? Content { get; set; }
 
     /// <summary>
     /// 是否随机返回内容
@@ -98,7 +102,7 @@ public class UpdateCustomRouteDto
     /// <summary>
     /// 自定义路由参数集合
     /// </summary>
-    public List<CreateCustomRouteParameterDto> Parameters { get; set; } = new List<CreateCustomRouteParameterDto>();
+    public List<CreateCustomRouteParameterDto> Parameters { get; set; } = new();
 
     /// <summary>
     /// 自定义路由过滤器

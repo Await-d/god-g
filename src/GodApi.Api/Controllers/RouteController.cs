@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       RouteController.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 21:07
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-10 20:04 Await
+// // ******************************************************************
+
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +24,7 @@ using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
+using GodApi.Application.Content.VOs;
 
 namespace GodApi.Api.Controllers;
 
@@ -25,8 +35,8 @@ namespace GodApi.Api.Controllers;
 [Route("api/routes")]
 public class RouteController : ControllerBase
 {
-    private readonly IRouteService _routeService;
     private readonly ILogger<RouteController> _logger;
+    private readonly IRouteService _routeService;
 
     /// <summary>
     /// 构造函数
@@ -60,10 +70,7 @@ public class RouteController : ControllerBase
             if (User.Identity?.IsAuthenticated == true)
             {
                 var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
-                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
-                {
-                    userId = parsedUserId;
-                }
+                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId)) userId = parsedUserId;
             }
 
             var (routes, totalCount) = await _routeService.GetRouteListAsync(
@@ -109,10 +116,7 @@ public class RouteController : ControllerBase
         [FromQuery] Guid? excludeId,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(path))
-        {
-            return BadRequest(ApiResult<dynamic>.CreateFail("路径不能为空", 400));
-        }
+        if (string.IsNullOrEmpty(path)) return BadRequest(ApiResult<dynamic>.CreateFail("路径不能为空", 400));
 
         try
         {
@@ -153,10 +157,7 @@ public class RouteController : ControllerBase
             if (User.Identity?.IsAuthenticated == true)
             {
                 var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
-                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
-                {
-                    userId = parsedUserId;
-                }
+                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId)) userId = parsedUserId;
             }
 
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -164,16 +165,11 @@ public class RouteController : ControllerBase
             var referrer = HttpContext.Request.Headers.Referer.ToString();
 
             // 处理参数
-            if (requestVo.Parameters == null)
-            {
-                requestVo.Parameters = new Dictionary<string, string>();
-            }
+            requestVo.Parameters ??= new Dictionary<string, string>();
 
             if (!string.IsNullOrEmpty(requestVo.AccessPassword) &&
                 !requestVo.Parameters.ContainsKey("password"))
-            {
                 requestVo.Parameters["password"] = requestVo.AccessPassword;
-            }
 
             // 执行路由
             var result = await _routeService.ExecuteRouteAsync(
@@ -292,10 +288,7 @@ public class RouteController : ControllerBase
             if (User.Identity?.IsAuthenticated == true)
             {
                 var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
-                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId))
-                {
-                    userId = parsedUserId;
-                }
+                if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var parsedUserId)) userId = parsedUserId;
             }
 
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -344,10 +337,7 @@ public class RouteController : ControllerBase
         try
         {
             // 确保用户已登录
-            if (!User.Identity.IsAuthenticated)
-            {
-                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
-            }
+            if (!User.Identity.IsAuthenticated) return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
 
             // 使用多种方式尝试获取用户ID
             Guid userId;
@@ -391,7 +381,6 @@ public class RouteController : ControllerBase
 
             // 添加过滤器
             if (requestVo.Filter != null)
-            {
                 createDto.Filter = new CreateCustomRouteFilterDto
                 {
                     FileTypeFilter = requestVo.Filter.FileTypeFilter,
@@ -405,11 +394,9 @@ public class RouteController : ControllerBase
                     OrderBy = requestVo.Filter.OrderBy,
                     IsAscending = requestVo.Filter.IsAscending
                 };
-            }
 
             // 添加响应策略
             if (requestVo.ResponseStrategy != null)
-            {
                 createDto.ResponseStrategy = new CreateCustomRouteResponseStrategyDto
                 {
                     SelectionStrategy = requestVo.ResponseStrategy.SelectionStrategy,
@@ -429,7 +416,6 @@ public class RouteController : ControllerBase
                     SessionSticky = requestVo.ResponseStrategy.SessionSticky,
                     UserSticky = requestVo.ResponseStrategy.UserSticky
                 };
-            }
 
             // 创建路由
             try
@@ -472,10 +458,7 @@ public class RouteController : ControllerBase
         try
         {
             // 确保用户已登录
-            if (!User.Identity.IsAuthenticated)
-            {
-                return Unauthorized(ApiResult<bool>.CreateFail("用户未登录", 401));
-            }
+            if (!User.Identity.IsAuthenticated) return Unauthorized(ApiResult<bool>.CreateFail("用户未登录", 401));
 
             // 获取用户ID
             Guid userId;
@@ -529,10 +512,7 @@ public class RouteController : ControllerBase
         try
         {
             // 确保用户已登录
-            if (!User.Identity.IsAuthenticated)
-            {
-                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
-            }
+            if (!User.Identity.IsAuthenticated) return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
 
             // 获取用户ID
             Guid userId;
@@ -554,7 +534,6 @@ public class RouteController : ControllerBase
                 TargetType = requestVo.TargetType,
                 CategoryId = requestVo.CategoryId,
                 TargetUrl = requestVo.TargetUrl,
-                Content = requestVo.Content,
                 IsRandom = requestVo.IsRandom,
                 CacheSeconds = requestVo.CacheSeconds,
                 AccessControl = requestVo.AccessControl,
@@ -577,7 +556,6 @@ public class RouteController : ControllerBase
 
             // 添加过滤器
             if (requestVo.Filter != null)
-            {
                 updateDto.Filter = new CreateCustomRouteFilterDto
                 {
                     Id = requestVo.Filter.Id,
@@ -592,11 +570,9 @@ public class RouteController : ControllerBase
                     OrderBy = requestVo.Filter.OrderBy,
                     IsAscending = requestVo.Filter.IsAscending
                 };
-            }
 
             // 添加响应策略
             if (requestVo.ResponseStrategy != null)
-            {
                 updateDto.ResponseStrategy = new CreateCustomRouteResponseStrategyDto
                 {
                     Id = requestVo.ResponseStrategy.Id,
@@ -617,7 +593,6 @@ public class RouteController : ControllerBase
                     SessionSticky = requestVo.ResponseStrategy.SessionSticky,
                     UserSticky = requestVo.ResponseStrategy.UserSticky
                 };
-            }
 
             try
             {
@@ -662,16 +637,13 @@ public class RouteController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ToggleRouteActive(
         Guid id,
-        [FromBody]ToggleActiveRequestVo request,
+        [FromBody] ToggleActiveRequestVo request,
         CancellationToken cancellationToken)
     {
         try
         {
             // 确保用户已登录
-            if (!User.Identity.IsAuthenticated)
-            {
-                return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
-            }
+            if (!User.Identity.IsAuthenticated) return Unauthorized(ApiResult<CustomRouteDto>.CreateFail("用户未登录", 401));
 
             // 获取用户ID
             Guid userId;
@@ -711,6 +683,6 @@ public class RouteController : ControllerBase
     /// <returns>响应模型</returns>
     private RouteExecuteResponseVo MapToResponseVo(RouteResultDto dto)
     {
-        return (RouteExecuteResponseVo)_routeService.MapRouteResultToResponseObject(dto);
+        return _routeService.MapRouteResultToResponseObject(dto);
     }
 }

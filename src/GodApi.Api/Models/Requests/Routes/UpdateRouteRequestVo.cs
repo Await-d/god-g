@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       UpdateRouteRequestVo.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 20:51
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-10 20:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -50,12 +59,6 @@ public class UpdateRouteRequestVo
     public string? TargetUrl { get; set; }
 
     /// <summary>
-    /// 直接内容
-    /// </summary>
-    [StringLength(4000, ErrorMessage = "直接内容长度不能超过4000个字符")]
-    public string? Content { get; set; }
-
-    /// <summary>
     /// 是否随机返回内容
     /// </summary>
     public bool IsRandom { get; set; }
@@ -98,7 +101,7 @@ public class UpdateRouteRequestVo
     /// <summary>
     /// 路由参数列表
     /// </summary>
-    public List<RouteParameterVo> Parameters { get; set; } = new List<RouteParameterVo>();
+    public List<RouteParameterVo> Parameters { get; set; } = new();
 
     /// <summary>
     /// 过滤器设置

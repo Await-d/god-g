@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       CustomRouteRepository.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 20:26
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-09 21:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -42,10 +51,7 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
         {
             var query = DbSet.AsQueryable();
 
-            if (!includeInactive)
-            {
-                query = query.Where(r => r.IsActive);
-            }
+            if (!includeInactive) query = query.Where(r => r.IsActive);
 
             return await query
                 .Include(r => r.Parameters)
@@ -74,10 +80,7 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
         {
             var query = DbSet.Where(r => r.UserId == userId);
 
-            if (!includeInactive)
-            {
-                query = query.Where(r => r.IsActive);
-            }
+            if (!includeInactive) query = query.Where(r => r.IsActive);
 
             return await query
                 .Include(r => r.Parameters)
@@ -107,10 +110,7 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
         {
             var query = DbSet.Where(r => r.CategoryId == categoryId);
 
-            if (!includeInactive)
-            {
-                query = query.Where(r => r.IsActive);
-            }
+            if (!includeInactive) query = query.Where(r => r.IsActive);
 
             return await query
                 .Include(r => r.Parameters)
@@ -140,10 +140,7 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
         {
             var query = DbSet.Where(r => r.ResponseType == responseType);
 
-            if (!includeInactive)
-            {
-                query = query.Where(r => r.IsActive);
-            }
+            if (!includeInactive) query = query.Where(r => r.IsActive);
 
             return await query
                 .Include(r => r.Parameters)
@@ -199,10 +196,7 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
         {
             var query = DbSet.Where(r => r.Path == path);
 
-            if (excludeId.HasValue)
-            {
-                query = query.Where(r => r.Id != excludeId.Value);
-            }
+            if (excludeId.HasValue) query = query.Where(r => r.Id != excludeId.Value);
 
             return await query.AnyAsync(cancellationToken);
         }
@@ -243,37 +237,20 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
 
             // 应用过滤条件
             if (!string.IsNullOrEmpty(searchTerm))
-            {
                 query = query.Where(r =>
                     r.Name.Contains(searchTerm) ||
-                    r.Path.Contains(searchTerm) ||
-                    r.Content.Contains(searchTerm));
-            }
+                    r.Path.Contains(searchTerm)
+                );
 
-            if (userId.HasValue)
-            {
-                query = query.Where(r => r.UserId == userId.Value);
-            }
+            if (userId.HasValue) query = query.Where(r => r.UserId == userId.Value);
 
-            if (responseType.HasValue)
-            {
-                query = query.Where(r => r.ResponseType == responseType.Value);
-            }
+            if (responseType.HasValue) query = query.Where(r => r.ResponseType == responseType.Value);
 
-            if (targetType.HasValue)
-            {
-                query = query.Where(r => r.TargetType == targetType.Value);
-            }
+            if (targetType.HasValue) query = query.Where(r => r.TargetType == targetType.Value);
 
-            if (categoryId.HasValue)
-            {
-                query = query.Where(r => r.CategoryId == categoryId.Value);
-            }
+            if (categoryId.HasValue) query = query.Where(r => r.CategoryId == categoryId.Value);
 
-            if (!includeInactive)
-            {
-                query = query.Where(r => r.IsActive);
-            }
+            if (!includeInactive) query = query.Where(r => r.IsActive);
 
             // 应用分页
             return await query
@@ -320,37 +297,19 @@ public class CustomRouteRepository : RepositoryBase<CustomRoute>, ICustomRouteRe
 
             // 应用过滤条件
             if (!string.IsNullOrEmpty(searchTerm))
-            {
                 query = query.Where(r =>
                     r.Name.Contains(searchTerm) ||
-                    r.Path.Contains(searchTerm) ||
-                    r.Content.Contains(searchTerm));
-            }
+                    r.Path.Contains(searchTerm));
 
-            if (userId.HasValue)
-            {
-                query = query.Where(r => r.UserId == userId.Value);
-            }
+            if (userId.HasValue) query = query.Where(r => r.UserId == userId.Value);
 
-            if (responseType.HasValue)
-            {
-                query = query.Where(r => r.ResponseType == responseType.Value);
-            }
+            if (responseType.HasValue) query = query.Where(r => r.ResponseType == responseType.Value);
 
-            if (targetType.HasValue)
-            {
-                query = query.Where(r => r.TargetType == targetType.Value);
-            }
+            if (targetType.HasValue) query = query.Where(r => r.TargetType == targetType.Value);
 
-            if (categoryId.HasValue)
-            {
-                query = query.Where(r => r.CategoryId == categoryId.Value);
-            }
+            if (categoryId.HasValue) query = query.Where(r => r.CategoryId == categoryId.Value);
 
-            if (!includeInactive)
-            {
-                query = query.Where(r => r.IsActive);
-            }
+            if (!includeInactive) query = query.Where(r => r.IsActive);
 
             return await query.CountAsync(cancellationToken);
         }

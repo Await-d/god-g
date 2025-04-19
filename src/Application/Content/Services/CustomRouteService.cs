@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       CustomRouteService.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 20:26
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-10 20:04 Await
+// // ******************************************************************
+
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Domain.Models.Content;
@@ -11,8 +20,8 @@ namespace GodApi.Application.Content.Services;
 /// </summary>
 public class CustomRouteService : ICustomRouteService
 {
-    private readonly ICustomRouteRepository _routeRepository;
     private readonly ILogger<CustomRouteService> _logger;
+    private readonly ICustomRouteRepository _routeRepository;
 
     /// <summary>
     /// 构造函数
@@ -36,10 +45,7 @@ public class CustomRouteService : ICustomRouteService
         CancellationToken cancellationToken = default)
     {
         // 检查路径是否已存在
-        if (await _routeRepository.PathExistsAsync(createDto.Path, cancellationToken: cancellationToken))
-        {
-            throw new ArgumentException($"路径 '{createDto.Path}' 已存在");
-        }
+        if (await _routeRepository.PathExistsAsync(createDto.Path, cancellationToken: cancellationToken)) throw new ArgumentException($"路径 '{createDto.Path}' 已存在");
 
         // 创建路由实体
         var route = new CustomRoute(
@@ -61,9 +67,7 @@ public class CustomRouteService : ICustomRouteService
 
         // 添加参数
         if (createDto.Parameters != null)
-        {
             foreach (var param in createDto.Parameters)
-            {
                 route.AddParameter(
                     param.Name,
                     param.Type,
@@ -72,12 +76,9 @@ public class CustomRouteService : ICustomRouteService
                     param.ValidationRule,
                     param.Description,
                     param.SortOrder);
-            }
-        }
 
         // 添加过滤器和响应策略
         if (createDto.Filter != null)
-        {
             route.SetFilter(
                 createDto.Filter.FileTypeFilter,
                 createDto.Filter.FileNameFilter,
@@ -89,10 +90,8 @@ public class CustomRouteService : ICustomRouteService
                 createDto.Filter.MaxResults,
                 createDto.Filter.OrderBy,
                 createDto.Filter.IsAscending);
-        }
 
         if (createDto.ResponseStrategy != null)
-        {
             route.SetResponseStrategy(
                 createDto.ResponseStrategy.SelectionStrategy,
                 createDto.ResponseStrategy.EnsureDistinct,
@@ -110,7 +109,6 @@ public class CustomRouteService : ICustomRouteService
                 createDto.ResponseStrategy.SeasonalRulesConfig,
                 createDto.ResponseStrategy.SessionSticky,
                 createDto.ResponseStrategy.UserSticky);
-        }
 
         // 保存到数据库
         await _routeRepository.AddAsync(route, cancellationToken);
@@ -131,22 +129,13 @@ public class CustomRouteService : ICustomRouteService
     {
         // 获取路由
         var route = await _routeRepository.GetCompleteByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            throw new KeyNotFoundException($"找不到ID为 '{id}' 的路由");
-        }
+        if (route == null) throw new KeyNotFoundException($"找不到ID为 '{id}' 的路由");
 
         // 检查权限
-        if (route.UserId != userId)
-        {
-            throw new UnauthorizedAccessException("无权更新此路由");
-        }
+        if (route.UserId != userId) throw new UnauthorizedAccessException("无权更新此路由");
 
         // 检查路径是否已存在
-        if (await _routeRepository.PathExistsAsync(updateDto.Path, id, cancellationToken))
-        {
-            throw new ArgumentException($"路径 '{updateDto.Path}' 已存在");
-        }
+        if (await _routeRepository.PathExistsAsync(updateDto.Path, id, cancellationToken)) throw new ArgumentException($"路径 '{updateDto.Path}' 已存在");
 
         // 更新基本信息
         route.Update(
@@ -157,7 +146,6 @@ public class CustomRouteService : ICustomRouteService
             updateDto.AccessControl,
             updateDto.CategoryId,
             updateDto.TargetUrl,
-            updateDto.Content,
             updateDto.ResponseTemplate,
             updateDto.IsRandom,
             updateDto.CacheSeconds,
@@ -170,7 +158,6 @@ public class CustomRouteService : ICustomRouteService
         {
             route.ClearParameters();
             foreach (var param in updateDto.Parameters)
-            {
                 route.AddParameter(
                     param.Name,
                     param.Type,
@@ -179,12 +166,10 @@ public class CustomRouteService : ICustomRouteService
                     param.ValidationRule,
                     param.Description,
                     param.SortOrder);
-            }
         }
 
         // 更新过滤器和响应策略
         if (updateDto.Filter != null)
-        {
             route.SetFilter(
                 updateDto.Filter.FileTypeFilter,
                 updateDto.Filter.FileNameFilter,
@@ -196,10 +181,8 @@ public class CustomRouteService : ICustomRouteService
                 updateDto.Filter.MaxResults,
                 updateDto.Filter.OrderBy,
                 updateDto.Filter.IsAscending);
-        }
 
         if (updateDto.ResponseStrategy != null)
-        {
             route.SetResponseStrategy(
                 updateDto.ResponseStrategy.SelectionStrategy,
                 updateDto.ResponseStrategy.EnsureDistinct,
@@ -217,7 +200,6 @@ public class CustomRouteService : ICustomRouteService
                 updateDto.ResponseStrategy.SeasonalRulesConfig,
                 updateDto.ResponseStrategy.SessionSticky,
                 updateDto.ResponseStrategy.UserSticky);
-        }
 
         // 保存更改
         _routeRepository.Update(route);
@@ -237,16 +219,10 @@ public class CustomRouteService : ICustomRouteService
     {
         // 获取路由
         var route = await _routeRepository.GetByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            throw new KeyNotFoundException($"找不到ID为 '{id}' 的路由");
-        }
+        if (route == null) throw new KeyNotFoundException($"找不到ID为 '{id}' 的路由");
 
         // 检查权限
-        if (route.UserId != userId)
-        {
-            throw new UnauthorizedAccessException("无权删除此路由");
-        }
+        if (route.UserId != userId) throw new UnauthorizedAccessException("无权删除此路由");
 
         // 删除路由
         _routeRepository.Remove(route);
@@ -264,10 +240,7 @@ public class CustomRouteService : ICustomRouteService
         CancellationToken cancellationToken = default)
     {
         var route = await _routeRepository.GetCompleteByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            throw new KeyNotFoundException($"找不到ID为 '{id}' 的路由");
-        }
+        if (route == null) throw new KeyNotFoundException($"找不到ID为 '{id}' 的路由");
 
         return MapToDto(route);
     }
@@ -364,10 +337,7 @@ public class CustomRouteService : ICustomRouteService
         CancellationToken cancellationToken = default)
     {
         var route = await _routeRepository.GetByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            return false;
-        }
+        if (route == null) return false;
 
         route.IncrementAccessCount();
         _routeRepository.Update(route);
@@ -385,15 +355,9 @@ public class CustomRouteService : ICustomRouteService
         CancellationToken cancellationToken = default)
     {
         var route = await _routeRepository.GetByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            return false;
-        }
+        if (route == null) return false;
 
-        if (route.UserId != userId)
-        {
-            throw new UnauthorizedAccessException("无权重置此路由的访问计数");
-        }
+        if (route.UserId != userId) throw new UnauthorizedAccessException("无权重置此路由的访问计数");
 
         route.ResetAccessCount();
         _routeRepository.Update(route);
@@ -411,15 +375,9 @@ public class CustomRouteService : ICustomRouteService
         CancellationToken cancellationToken = default)
     {
         var route = await _routeRepository.GetByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            return false;
-        }
+        if (route == null) return false;
 
-        if (route.UserId != userId)
-        {
-            throw new UnauthorizedAccessException("无权激活此路由");
-        }
+        if (route.UserId != userId) throw new UnauthorizedAccessException("无权激活此路由");
 
         route.Update(
             route.Name,
@@ -429,7 +387,6 @@ public class CustomRouteService : ICustomRouteService
             route.AccessControl,
             route.CategoryId,
             route.TargetUrl,
-            route.Content,
             route.ResponseTemplate,
             route.IsRandom,
             route.CacheSeconds,
@@ -452,15 +409,9 @@ public class CustomRouteService : ICustomRouteService
         CancellationToken cancellationToken = default)
     {
         var route = await _routeRepository.GetByIdAsync(id, cancellationToken);
-        if (route == null)
-        {
-            return false;
-        }
+        if (route == null) return false;
 
-        if (route.UserId != userId)
-        {
-            throw new UnauthorizedAccessException("无权禁用此路由");
-        }
+        if (route.UserId != userId) throw new UnauthorizedAccessException("无权禁用此路由");
 
         route.Update(
             route.Name,
@@ -470,7 +421,6 @@ public class CustomRouteService : ICustomRouteService
             route.AccessControl,
             route.CategoryId,
             route.TargetUrl,
-            route.Content,
             route.ResponseTemplate,
             route.IsRandom,
             route.CacheSeconds,
@@ -499,7 +449,6 @@ public class CustomRouteService : ICustomRouteService
             CategoryId = route.CategoryId,
             CategoryName = route.Category?.Name,
             TargetUrl = route.TargetUrl,
-            Content = route.Content,
             IsRandom = route.IsRandom,
             CacheSeconds = route.CacheSeconds,
             IsActive = route.IsActive,
@@ -521,42 +470,46 @@ public class CustomRouteService : ICustomRouteService
                 Description = p.Description,
                 SortOrder = p.SortOrder
             }).ToList(),
-            Filter = route.Filter != null ? new CustomRouteFilterDto
-            {
-                Id = route.Filter.Id,
-                RouteId = route.Filter.RouteId,
-                FileTypeFilter = route.Filter.FileTypeFilter,
-                FileNameFilter = route.Filter.FileNameFilter,
-                TagFilter = route.Filter.TagFilter,
-                MinSize = route.Filter.MinSize,
-                MaxSize = route.Filter.MaxSize,
-                MinCreatedAt = route.Filter.MinCreatedAt,
-                MaxCreatedAt = route.Filter.MaxCreatedAt,
-                MaxResults = route.Filter.MaxResults,
-                OrderBy = route.Filter.OrderBy,
-                IsAscending = route.Filter.IsAscending
-            } : null,
-            ResponseStrategy = route.ResponseStrategy != null ? new CustomRouteResponseStrategyDto
-            {
-                Id = route.ResponseStrategy.Id,
-                RouteId = route.ResponseStrategy.RouteId,
-                SelectionStrategy = route.ResponseStrategy.SelectionStrategy,
-                EnsureDistinct = route.ResponseStrategy.EnsureDistinct,
-                UseWeightedRandom = route.ResponseStrategy.UseWeightedRandom,
-                WeightField = route.ResponseStrategy.WeightField,
-                RotationIntervalSeconds = route.ResponseStrategy.RotationIntervalSeconds,
-                CacheDurationSeconds = route.ResponseStrategy.CacheDurationSeconds,
-                CacheKey = route.ResponseStrategy.CacheKey,
-                SupportPagination = route.ResponseStrategy.SupportPagination,
-                DefaultPageSize = route.ResponseStrategy.DefaultPageSize,
-                UsePopularityBased = route.ResponseStrategy.UsePopularityBased,
-                PopularityField = route.ResponseStrategy.PopularityField,
-                TimeSpecificRules = route.ResponseStrategy.TimeSpecificRules,
-                UseSeasonalRules = route.ResponseStrategy.UseSeasonalRules,
-                SeasonalRulesConfig = route.ResponseStrategy.SeasonalRulesConfig,
-                SessionSticky = route.ResponseStrategy.SessionSticky,
-                UserSticky = route.ResponseStrategy.UserSticky
-            } : null,
+            Filter = route.Filter != null
+                ? new CustomRouteFilterDto
+                {
+                    Id = route.Filter.Id,
+                    RouteId = route.Filter.RouteId,
+                    FileTypeFilter = route.Filter.FileTypeFilter,
+                    FileNameFilter = route.Filter.FileNameFilter,
+                    TagFilter = route.Filter.TagFilter,
+                    MinSize = route.Filter.MinSize,
+                    MaxSize = route.Filter.MaxSize,
+                    MinCreatedAt = route.Filter.MinCreatedAt,
+                    MaxCreatedAt = route.Filter.MaxCreatedAt,
+                    MaxResults = route.Filter.MaxResults,
+                    OrderBy = route.Filter.OrderBy,
+                    IsAscending = route.Filter.IsAscending
+                }
+                : null,
+            ResponseStrategy = route.ResponseStrategy != null
+                ? new CustomRouteResponseStrategyDto
+                {
+                    Id = route.ResponseStrategy.Id,
+                    RouteId = route.ResponseStrategy.RouteId,
+                    SelectionStrategy = route.ResponseStrategy.SelectionStrategy,
+                    EnsureDistinct = route.ResponseStrategy.EnsureDistinct,
+                    UseWeightedRandom = route.ResponseStrategy.UseWeightedRandom,
+                    WeightField = route.ResponseStrategy.WeightField,
+                    RotationIntervalSeconds = route.ResponseStrategy.RotationIntervalSeconds,
+                    CacheDurationSeconds = route.ResponseStrategy.CacheDurationSeconds,
+                    CacheKey = route.ResponseStrategy.CacheKey,
+                    SupportPagination = route.ResponseStrategy.SupportPagination,
+                    DefaultPageSize = route.ResponseStrategy.DefaultPageSize,
+                    UsePopularityBased = route.ResponseStrategy.UsePopularityBased,
+                    PopularityField = route.ResponseStrategy.PopularityField,
+                    TimeSpecificRules = route.ResponseStrategy.TimeSpecificRules,
+                    UseSeasonalRules = route.ResponseStrategy.UseSeasonalRules,
+                    SeasonalRulesConfig = route.ResponseStrategy.SeasonalRulesConfig,
+                    SessionSticky = route.ResponseStrategy.SessionSticky,
+                    UserSticky = route.ResponseStrategy.UserSticky
+                }
+                : null,
             CreatedAt = route.CreatedAt,
             UpdatedAt = route.UpdatedAt
         };

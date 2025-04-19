@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       CustomRouteDto.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 21:07
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-09 21:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using GodApi.Domain.Models.Content;
@@ -49,10 +58,10 @@ public class CustomRouteDto
     /// </summary>
     public string? TargetUrl { get; set; }
 
-    /// <summary>
-    /// 直接内容
-    /// </summary>
-    public string? Content { get; set; }
+    // /// <summary>
+    // /// 直接内容
+    // /// </summary>
+    // public string? Content { get; set; }
 
     /// <summary>
     /// 是否随机返回内容
@@ -117,7 +126,7 @@ public class CustomRouteDto
     /// <summary>
     /// 自定义路由参数集合
     /// </summary>
-    public List<CustomRouteParameterDto> Parameters { get; set; } = new List<CustomRouteParameterDto>();
+    public List<CustomRouteParameterDto>? Parameters { get; set; } = new();
 
     /// <summary>
     /// 自定义路由过滤器

@@ -1,8 +1,15 @@
-using System;
-using System.Collections.Generic;
+﻿// // ******************************************************************
+// //       /\ /|       @file       RouteExecuteResponseVo.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 21:02
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-19 21:04 Await
+// // ******************************************************************
+
 using GodApi.Domain.Models.Content;
 
-namespace GodApi.Api.Models.Responses.Routes;
+namespace GodApi.Application.Content.VOs;
 
 /// <summary>
 /// 路由执行响应模型
@@ -37,7 +44,7 @@ public class RouteExecuteResponseVo
     /// <summary>
     /// 直接内容
     /// </summary>
-    public string Content { get; set; }
+    public string? Content { get; set; }
 
     /// <summary>
     /// 文件路径列表
@@ -47,12 +54,12 @@ public class RouteExecuteResponseVo
     /// <summary>
     /// 重定向URL
     /// </summary>
-    public string RedirectUrl { get; set; }
+    public string? RedirectUrl { get; set; }
 
     /// <summary>
     /// 响应数据（JSON格式）
     /// </summary>
-    public object JsonData { get; set; }
+    public object? JsonData { get; set; }
 
     /// <summary>
     /// 是否从缓存获取

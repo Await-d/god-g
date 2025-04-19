@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       CustomRoute.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 20:27
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-09 21:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using GodApi.Domain.Models.Access;
@@ -10,6 +19,47 @@ namespace GodApi.Domain.Models.Content;
 /// </summary>
 public class CustomRoute : Entity, IAuditableEntity
 {
+    protected CustomRoute()
+    {
+    }
+
+    public CustomRoute(
+        string name,
+        string path,
+        CustomRouteResponseType responseType,
+        CustomRouteTargetType targetType,
+        Guid userId,
+        RouteAccessControl accessControl = RouteAccessControl.Public,
+        Guid? categoryId = null,
+        string? targetUrl = null,
+        string? content = null,
+        string? responseTemplate = null,
+        bool isRandom = false,
+        int cacheSeconds = 0,
+        string? accessPassword = null,
+        int accessLimit = 0,
+        bool isActive = true)
+    {
+        Id = Guid.NewGuid();
+        Name = name;
+        Path = path;
+        ResponseType = responseType;
+        TargetType = targetType;
+        UserId = userId;
+        AccessControl = accessControl;
+        CategoryId = categoryId;
+        TargetUrl = targetUrl;
+        ResponseTemplate = responseTemplate;
+        IsRandom = isRandom;
+        CacheSeconds = cacheSeconds;
+        AccessPassword = accessPassword;
+        AccessLimit = accessLimit;
+        AccessCount = 0;
+        IsActive = isActive;
+        CreatedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     /// <summary>
     /// 路由名称
     /// </summary>
@@ -45,10 +95,6 @@ public class CustomRoute : Entity, IAuditableEntity
     /// </summary>
     public string? TargetUrl { get; private set; }
 
-    /// <summary>
-    /// 直接内容
-    /// </summary>
-    public string? Content { get; private set; }
 
     /// <summary>
     /// 是否随机返回内容
@@ -78,7 +124,7 @@ public class CustomRoute : Entity, IAuditableEntity
     /// <summary>
     /// 访问控制
     /// </summary>
-    public RouteAccessControl AccessControl { get; private set; }
+    public RouteAccessControl AccessControl { get; private set; } = RouteAccessControl.Public;
 
     /// <summary>
     /// 访问密码
@@ -101,16 +147,6 @@ public class CustomRoute : Entity, IAuditableEntity
     public string? ResponseTemplate { get; private set; }
 
     /// <summary>
-    /// 创建时间
-    /// </summary>
-    public DateTime CreatedAt { get; set; }
-
-    /// <summary>
-    /// 更新时间
-    /// </summary>
-    public DateTime? UpdatedAt { get; set; }
-
-    /// <summary>
     /// 自定义路由参数集合
     /// </summary>
     public ICollection<CustomRouteParameter> Parameters { get; private set; } = new List<CustomRouteParameter>();
@@ -125,45 +161,15 @@ public class CustomRoute : Entity, IAuditableEntity
     /// </summary>
     public CustomRouteResponseStrategy? ResponseStrategy { get; private set; }
 
-    protected CustomRoute() { }
+    /// <summary>
+    /// 创建时间
+    /// </summary>
+    public DateTime CreatedAt { get; set; }
 
-    public CustomRoute(
-        string name,
-        string path,
-        CustomRouteResponseType responseType,
-        CustomRouteTargetType targetType,
-        Guid userId,
-        RouteAccessControl accessControl = RouteAccessControl.Public,
-        Guid? categoryId = null,
-        string? targetUrl = null,
-        string? content = null,
-        string? responseTemplate = null,
-        bool isRandom = false,
-        int cacheSeconds = 0,
-        string? accessPassword = null,
-        int accessLimit = 0,
-        bool isActive = true)
-    {
-        Id = Guid.NewGuid();
-        Name = name;
-        Path = path;
-        ResponseType = responseType;
-        TargetType = targetType;
-        UserId = userId;
-        AccessControl = accessControl;
-        CategoryId = categoryId;
-        TargetUrl = targetUrl;
-        Content = content;
-        ResponseTemplate = responseTemplate;
-        IsRandom = isRandom;
-        CacheSeconds = cacheSeconds;
-        AccessPassword = accessPassword;
-        AccessLimit = accessLimit;
-        AccessCount = 0;
-        IsActive = isActive;
-        CreatedAt = DateTime.UtcNow;
-        UpdatedAt = DateTime.UtcNow;
-    }
+    /// <summary>
+    /// 更新时间
+    /// </summary>
+    public DateTime? UpdatedAt { get; set; }
 
     /// <summary>
     /// 更新路由信息
@@ -176,7 +182,6 @@ public class CustomRoute : Entity, IAuditableEntity
         RouteAccessControl accessControl,
         Guid? categoryId,
         string? targetUrl,
-        string? content,
         string? responseTemplate,
         bool isRandom,
         int cacheSeconds,
@@ -191,7 +196,6 @@ public class CustomRoute : Entity, IAuditableEntity
         AccessControl = accessControl;
         CategoryId = categoryId;
         TargetUrl = targetUrl;
-        Content = content;
         ResponseTemplate = responseTemplate;
         IsRandom = isRandom;
         CacheSeconds = cacheSeconds;

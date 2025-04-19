@@ -1,8 +1,18 @@
+// // ******************************************************************
+// //       /\ /|       @file       IRouteService.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 21:04
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-19 11:04 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using GodApi.Application.Content.DTOs;
+using GodApi.Application.Content.VOs;
 using GodApi.Application.Responses;
 using GodApi.Domain.Models.Content;
 
@@ -150,5 +160,5 @@ public interface IRouteService
     /// </summary>
     /// <param name="dto">路由结果DTO</param>
     /// <returns>响应模型</returns>
-    object MapRouteResultToResponseObject(RouteResultDto dto);
+    RouteExecuteResponseVo MapRouteResultToResponseObject(RouteResultDto dto);
 }

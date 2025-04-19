@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       PublicRouteController.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-19 21:04
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-04-10 20:04 Await
+// // ******************************************************************
+
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +17,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
+using GodApi.Application.Content.VOs;
 
 namespace GodApi.Api.Controllers;
 
@@ -18,8 +28,8 @@ namespace GodApi.Api.Controllers;
 [Route("r")]
 public class PublicRouteController : ControllerBase
 {
-    private readonly IRouteExecutionService _routeExecutionService;
     private readonly ILogger<PublicRouteController> _logger;
+    private readonly IRouteExecutionService _routeExecutionService;
 
     /// <summary>
     /// 构造函数
@@ -51,10 +61,7 @@ public class PublicRouteController : ControllerBase
     {
         // 将 IQueryCollection 转换为 Dictionary<string, string>
         var parameters = new Dictionary<string, string>();
-        foreach (var key in Request.Query.Keys)
-        {
-            parameters[key] = Request.Query[key];
-        }
+        foreach (var key in Request.Query.Keys) parameters[key] = Request.Query[key];
 
         return await ProcessRouteRequest(path, parameters, cancellationToken);
     }
@@ -75,12 +82,9 @@ public class PublicRouteController : ControllerBase
         CancellationToken cancellationToken)
     {
         // 从POST请求的Form表单中获取参数
-        Dictionary<string, string> parameters = new Dictionary<string, string>();
+        var parameters = new Dictionary<string, string>();
 
-        foreach (var key in Request.Form.Keys)
-        {
-            parameters[key] = Request.Form[key];
-        }
+        foreach (var key in Request.Form.Keys) parameters[key] = Request.Form[key];
 
         return await ProcessRouteRequest(path, parameters, cancellationToken);
     }
@@ -96,9 +100,7 @@ public class PublicRouteController : ControllerBase
         try
         {
             // 获取请求相关信息
-            var userId = User.Identity?.IsAuthenticated == true ?
-                Guid.Parse(User.FindFirst("sub")?.Value ?? string.Empty) :
-                (Guid?)null;
+            var userId = User.Identity?.IsAuthenticated == true ? Guid.Parse(User.FindFirst("sub")?.Value ?? string.Empty) : (Guid?)null;
 
             var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
             var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
@@ -131,36 +133,24 @@ public class PublicRouteController : ControllerBase
 
                 case Domain.Models.Content.CustomRouteResponseType.Image:
                     if (result.FilePaths?.Count > 0)
-                    {
                         // 返回第一个文件
                         return PhysicalFile(result.FilePaths[0], result.ContentType ?? "image/jpeg");
-                    }
                     break;
 
                 case Domain.Models.Content.CustomRouteResponseType.Video:
                 case Domain.Models.Content.CustomRouteResponseType.Audio:
                 case Domain.Models.Content.CustomRouteResponseType.FileStream:
-                    if (result.FilePaths?.Count > 0)
-                    {
-                        return PhysicalFile(result.FilePaths[0], result.ContentType ?? "application/octet-stream");
-                    }
+                    if (result.FilePaths?.Count > 0) return PhysicalFile(result.FilePaths[0], result.ContentType ?? "application/octet-stream");
                     break;
             }
 
             // 如果没有特殊处理，返回一个通用响应
             if (!string.IsNullOrEmpty(result.Content))
-            {
                 return Content(result.Content, result.ContentType ?? "text/plain");
-            }
-            else if (result.FilePaths?.Count > 0)
-            {
+            if (result.FilePaths?.Count > 0)
                 return PhysicalFile(result.FilePaths[0], result.ContentType ?? "application/octet-stream");
-            }
-            else
-            {
-                // 如果没有内容，返回一个空响应
-                return NoContent();
-            }
+            // 如果没有内容，返回一个空响应
+            return NoContent();
         }
         catch (UnauthorizedAccessException ex)
         {
