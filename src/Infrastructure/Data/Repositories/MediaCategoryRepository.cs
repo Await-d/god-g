@@ -125,8 +125,8 @@ public class MediaCategoryRepository : Repository<MediaCategory>, IMediaCategory
         return await _dbSet
             .FirstOrDefaultAsync(c => c.Path == path);
     }
-    
-    
+
+
 
     /// <summary>
     /// 递归收集分类及其子分类的ID
@@ -197,5 +197,118 @@ public class MediaCategoryRepository : Repository<MediaCategory>, IMediaCategory
     {
         return await _dbSet.CountAsync();
     }
-    
+
+    /// <summary>
+    /// 获取分类（带用户验证）
+    /// </summary>
+    /// <param name="id">分类ID</param>
+    /// <param name="userId">用户ID</param>
+    /// <returns>分类实体</returns>
+    public async Task<MediaCategory> GetByIdAndUserIdAsync(Guid id, Guid userId)
+    {
+        return await _dbSet
+            .Include(c => c.Children)
+            .FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+    }
+
+    /// <summary>
+    /// 获取用户的所有分类
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <returns>用户的所有分类</returns>
+    public async Task<IEnumerable<MediaCategory>> GetAllByUserIdAsync(Guid userId)
+    {
+        return await _dbSet
+            .Where(c => c.UserId == userId)
+            .OrderBy(c => c.Level)
+            .ThenBy(c => c.SortOrder)
+            .ThenBy(c => c.Name)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 获取用户的顶级分类
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <returns>用户的顶级分类列表</returns>
+    public async Task<IEnumerable<MediaCategory>> GetRootCategoriesByUserIdAsync(Guid userId)
+    {
+        return await _dbSet
+            .Where(c => c.ParentId == null && c.UserId == userId)
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.Name)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 获取用户的子分类
+    /// </summary>
+    /// <param name="parentId">父分类ID</param>
+    /// <param name="userId">用户ID</param>
+    /// <returns>用户的子分类列表</returns>
+    public async Task<IEnumerable<MediaCategory>> GetChildrenByUserIdAsync(Guid parentId, Guid userId)
+    {
+        return await _dbSet
+            .Where(c => c.ParentId == parentId && c.UserId == userId)
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.Name)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 获取用户的分类树
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <returns>用户的分类树（包含所有层级）</returns>
+    public async Task<IEnumerable<MediaCategory>> GetCategoryTreeByUserIdAsync(Guid userId)
+    {
+        // 获取该用户的所有分类
+        var allCategories = await _dbSet
+            .Where(c => c.UserId == userId && c.ParentId == null)
+            .Include(c => c.Children)
+            .Include(x=>x.Files)
+            .OrderBy(c=>c.SortOrder)
+            .ThenBy(x=>x.Name)
+            .ToListAsync();
+        return allCategories;
+    }
+
+    /// <summary>
+    /// 删除用户的分类
+    /// </summary>
+    /// <param name="id">分类ID</param>
+    /// <param name="userId">用户ID</param>
+    /// <returns>是否成功删除</returns>
+    public async Task<bool> DeleteByUserIdAsync(Guid id, Guid userId)
+    {
+        // 检查分类是否存在且属于该用户
+        var category = await _dbSet.FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId);
+        if (category == null)
+        {
+            return false;
+        }
+
+        // 检查是否有子分类
+        var hasChildren = await _dbSet.AnyAsync(c => c.ParentId == id);
+        if (hasChildren)
+        {
+            throw new InvalidOperationException("无法删除包含子分类的分类，请先删除或移动其子分类");
+        }
+
+        // 删除分类
+        _dbSet.Remove(category);
+        await _dbContext.SaveChangesAsync();
+
+        return true;
+    }
+
+    /// <summary>
+    /// 获取用户分类数量
+    /// </summary>
+    /// <param name="userId">用户ID</param>
+    /// <returns>用户的分类总数</returns>
+    public async Task<int> GetCountByUserIdAsync(Guid userId)
+    {
+        return await _dbSet.CountAsync(c => c.UserId == userId);
+    }
 }

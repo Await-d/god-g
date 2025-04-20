@@ -40,6 +40,7 @@ public class MediaCategoryService : IMediaCategoryService
     /// </summary>
     public async Task<MediaCategoryDto> CreateCategoryAsync(
         string name,
+        Guid userId,
         string description = "",
         Guid? parentId = null,
         int sortOrder = 0,
@@ -58,12 +59,12 @@ public class MediaCategoryService : IMediaCategoryService
                     throw new ResourceNotFoundException("MediaCategory", parentId.Value);
                 }
 
-                category = new MediaCategory(name, parentCategory, description, sortOrder);
+                category = new MediaCategory(name, parentCategory, userId, description, sortOrder);
             }
             else
             {
                 // 创建根分类
-                category = new MediaCategory(name, description, sortOrder);
+                category = new MediaCategory(name, userId, description, sortOrder);
             }
 
             // 保存分类
@@ -120,12 +121,13 @@ public class MediaCategoryService : IMediaCategoryService
     public async Task<MediaCategoryDto> MoveCategoryAsync(
         Guid id,
         Guid? parentId,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         try
         {
             // 获取分类
-            var category = await _mediaCategoryRepository.GetByIdAsync(id);
+            var category = await _mediaCategoryRepository.GetByIdAndUserIdAsync(id, userId);
             if (category == null)
             {
                 throw new ResourceNotFoundException("MediaCategory", id);
@@ -134,7 +136,7 @@ public class MediaCategoryService : IMediaCategoryService
             if (parentId.HasValue)
             {
                 // 移动到新的父分类下
-                var parentCategory = await _mediaCategoryRepository.GetByIdAsync(parentId.Value);
+                var parentCategory = await _mediaCategoryRepository.GetByIdAndUserIdAsync(parentId.Value, userId);
                 if (parentCategory == null)
                 {
                     throw new ResourceNotFoundException("MediaCategory", parentId.Value);
@@ -166,9 +168,10 @@ public class MediaCategoryService : IMediaCategoryService
     /// </summary>
     public async Task<MediaCategoryDto> GetCategoryAsync(
         Guid id,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var category = await _mediaCategoryRepository.GetByIdAsync(id);
+        var category = await _mediaCategoryRepository.GetByIdAndUserIdAsync(id, userId);
         return ToDto(category);
     }
 
@@ -176,9 +179,10 @@ public class MediaCategoryService : IMediaCategoryService
     /// 获取分类树
     /// </summary>
     public async Task<IEnumerable<MediaCategoryDto>> GetCategoryTreeAsync(
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var categoryTree = await _mediaCategoryRepository.GetCategoryTreeAsync();
+        var categoryTree = await _mediaCategoryRepository.GetCategoryTreeByUserIdAsync(userId);
         return categoryTree.Select(c => ToDto(c)).ToList();
     }
 
@@ -186,9 +190,10 @@ public class MediaCategoryService : IMediaCategoryService
     /// 获取根分类
     /// </summary>
     public async Task<IEnumerable<MediaCategoryDto>> GetRootCategoriesAsync(
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var rootCategories = await _mediaCategoryRepository.GetRootCategoriesAsync();
+        var rootCategories = await _mediaCategoryRepository.GetRootCategoriesByUserIdAsync(userId);
         return rootCategories.Select(c => ToDto(c)).ToList();
     }
 
@@ -197,9 +202,10 @@ public class MediaCategoryService : IMediaCategoryService
     /// </summary>
     public async Task<IEnumerable<MediaCategoryDto>> GetChildCategoriesAsync(
         Guid parentId,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var childCategories = await _mediaCategoryRepository.GetChildrenAsync(parentId);
+        var childCategories = await _mediaCategoryRepository.GetChildrenByUserIdAsync(parentId, userId);
         return childCategories.Select(c => ToDto(c)).ToList();
     }
 
@@ -208,11 +214,12 @@ public class MediaCategoryService : IMediaCategoryService
     /// </summary>
     public async Task<bool> DeleteCategoryAsync(
         Guid id,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            return await _mediaCategoryRepository.DeleteAsync(id);
+            return await _mediaCategoryRepository.DeleteByUserIdAsync(id, userId);
         }
         catch (InvalidOperationException ex)
         {
@@ -231,12 +238,13 @@ public class MediaCategoryService : IMediaCategoryService
     /// </summary>
     public async Task<MediaCategoryDto> ActivateCategoryAsync(
         Guid id,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         try
         {
             // 获取分类
-            var category = await _mediaCategoryRepository.GetByIdAsync(id);
+            var category = await _mediaCategoryRepository.GetByIdAndUserIdAsync(id, userId);
             if (category == null)
             {
                 throw new ResourceNotFoundException("MediaCategory", id);
@@ -263,12 +271,13 @@ public class MediaCategoryService : IMediaCategoryService
     /// </summary>
     public async Task<MediaCategoryDto> DeactivateCategoryAsync(
         Guid id,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         try
         {
             // 获取分类
-            var category = await _mediaCategoryRepository.GetByIdAsync(id);
+            var category = await _mediaCategoryRepository.GetByIdAndUserIdAsync(id, userId);
             if (category == null)
             {
                 throw new ResourceNotFoundException("MediaCategory", id);

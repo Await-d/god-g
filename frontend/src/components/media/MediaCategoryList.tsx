@@ -105,8 +105,10 @@ const MediaCategoryList: React.FC = () => {
                     <div className="category-tree-node">
                         <div className="node-name-section">
                             <span>{node.name}</span>
-                            {node.mediaItemCount !== undefined && (
-                                <Tag color="blue" style={{ marginLeft: 8, flexShrink: 0 }}>{node.mediaItemCount}</Tag>
+                            {(node.fileCount !== undefined || node.mediaItemCount !== undefined) && (
+                                <Tag color="blue" style={{ marginLeft: 8, flexShrink: 0 }}>
+                                    {node.fileCount !== undefined ? node.fileCount : node.mediaItemCount}
+                                </Tag>
                             )}
                             {!node.isActive && (
                                 <Tag color="red" style={{ marginLeft: 8, flexShrink: 0 }}>已停用</Tag>
@@ -396,8 +398,10 @@ const MediaCategoryList: React.FC = () => {
                                         {category.children && category.children.length > 0 && (
                                             <span> - 子分类数量: {category.children.length}</span>
                                         )}
-                                        {category.mediaItemCount !== undefined && (
-                                            <Tag color="geekblue" style={{ marginLeft: 5 }}>媒体项: {category.mediaItemCount}</Tag>
+                                        {(category.fileCount !== undefined || category.mediaItemCount !== undefined) && (
+                                            <Tag color="geekblue" style={{ marginLeft: 5 }}>
+                                                媒体项: {category.fileCount !== undefined ? category.fileCount : category.mediaItemCount}
+                                            </Tag>
                                         )}
                                     </li>
                                 ))}

@@ -42,7 +42,6 @@ export enum Permission {
     ROUTE_CREATE = 'route:create',           // 创建路由
     ROUTE_EDIT = 'route:edit',               // 编辑路由
     ROUTE_DELETE = 'route:delete',           // 删除路由
-    ROUTE_TEST = 'route:test',               // 测试路由
 
     // 监控中心
     MONITOR_VIEW = 'monitor:view',           // 查看监控
@@ -54,12 +53,7 @@ export enum Permission {
     MEDIA_UPLOAD = 'media:upload',           // 上传媒体
     MEDIA_EDIT = 'media:edit',               // 编辑媒体
     MEDIA_DELETE = 'media:delete',           // 删除媒体
-    MEDIA_MANAGE = 'media:manage',           // 媒体管理
 
-    // 服务管理
-    SERVICE_VIEW = 'service:view',           // 查看服务
-    SERVICE_EDIT = 'service:edit',           // 编辑服务
-    SERVICE_MANAGE = 'service:manage',       // 服务管理
 }
 
 /**
@@ -69,15 +63,19 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     [UserRole.ADMIN]: Object.values(Permission),  // 管理员拥有所有权限
 
     [UserRole.USER]: [
-        Permission.ROUTE_VIEW,
-        Permission.ROUTE_TEST,
+        Permission.DASHBOARD_VIEW,
         Permission.MONITOR_USAGE,
+        Permission.ROUTE_VIEW,
+        Permission.ROUTE_CREATE,
+        Permission.ROUTE_EDIT,
+        Permission.ROUTE_DELETE,
         Permission.MEDIA_VIEW,
         Permission.MEDIA_UPLOAD,
         Permission.MEDIA_EDIT,
-        Permission.SERVICE_VIEW,
+        Permission.MEDIA_DELETE,
     ],
     [UserRole.GUEST]: [
+        Permission.DASHBOARD_VIEW,
         Permission.ROUTE_VIEW,
         Permission.MEDIA_VIEW,
     ]

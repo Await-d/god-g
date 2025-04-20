@@ -4,7 +4,7 @@ import {
     Popconfirm, Tag, Avatar, Typography, Row, Col, Card, Divider, Tooltip
 } from 'antd';
 import {
-    UserOutlined, PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined,
+    UserOutlined, PlusOutlined, EditOutlined, DeleteOutlined,
     LockOutlined, PoweroffOutlined, CopyOutlined, ExclamationCircleOutlined
 } from '@ant-design/icons';
 import userService, { User, UserCreateParams, UserUpdateParams } from '@/services/userService';
@@ -223,7 +223,7 @@ const UserManagement: React.FC = () => {
     };
 
     // 处理状态切换
-    const handleToggleStatus = async (id: string, currentStatus: 'active' | 'inactive') => {
+    const handleToggleStatus = async (id: string, currentStatus: 'active' | 'inactive' | 'locked') => {
         const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
         try {
             await userService.updateUserStatus(id, newStatus);
@@ -475,4 +475,4 @@ const UserManagement: React.FC = () => {
     );
 };
 
-export default UserManagement; 
+export default UserManagement;

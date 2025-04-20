@@ -4,6 +4,7 @@ export interface MediaCategoryDto {
     id: string;
     name: string;
     description: string;
+    fileCount: number;
     sortOrder: number;
     parentId: string | null;
     path: string;
@@ -13,6 +14,7 @@ export interface MediaCategoryDto {
     updatedAt: string;
     childCount?: number;
     children?: MediaCategoryDto[];
+    userId: string;
 }
 
 export interface MediaItemDto {

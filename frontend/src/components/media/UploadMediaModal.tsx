@@ -55,7 +55,7 @@ interface UploadMediaModalProps {
 }
 
 /**
- * 将 MediaCategory 转换为 TreeSelect 需要的数据结构
+ * 将 mediaCategory 转换为 TreeSelect 需要的数据结构
  */
 const convertCategoryToTreeSelectData = (categories: MediaCategory[]): DataNode[] => {
     const convertNode = (node: MediaCategory): DataNode => {
@@ -148,7 +148,7 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
             const values = await form.validateFields();
             const selectedCategoryId = values.categoryId; // 获取选中的分类ID
 
-            // --- 检查存储空间 --- 
+            // --- 检查存储空间 ---
             if (!storageUsage) {
                 message.error('无法获取存储空间信息，请稍后重试');
                 return;
@@ -1182,4 +1182,4 @@ const UploadMediaModal: React.FC<UploadMediaModalProps> = ({
     );
 };
 
-export default UploadMediaModal; 
+export default UploadMediaModal;

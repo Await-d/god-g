@@ -76,6 +76,11 @@ public class MediaCategory : Entity
     public DateTime UpdatedAt { get; private set; }
 
     /// <summary>
+    /// 创建人ID
+    /// </summary>
+    public Guid UserId { get; private set; }
+
+    /// <summary>
     /// 私有构造函数（供ORM使用）
     /// </summary>
     private MediaCategory()
@@ -88,13 +93,19 @@ public class MediaCategory : Entity
     /// 创建顶级分类
     /// </summary>
     /// <param name="name">分类名称</param>
+    /// <param name="userId">创建人ID</param>
     /// <param name="description">分类描述</param>
     /// <param name="sortOrder">排序序号</param>
-    public MediaCategory(string name, string description = "", int sortOrder = 0)
+    public MediaCategory(string name, Guid userId, string description = "", int sortOrder = 0)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("分类名称不能为空", nameof(name));
+        }
+
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("创建人ID不能为空", nameof(userId));
         }
 
         Id = Guid.NewGuid();
@@ -107,6 +118,7 @@ public class MediaCategory : Entity
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
+        UserId = userId;
         Children = new List<MediaCategory>();
         Files = new List<MediaFile>();
     }
@@ -116,9 +128,10 @@ public class MediaCategory : Entity
     /// </summary>
     /// <param name="name">分类名称</param>
     /// <param name="parent">父分类</param>
+    /// <param name="userId">创建人ID</param>
     /// <param name="description">分类描述</param>
     /// <param name="sortOrder">排序序号</param>
-    public MediaCategory(string name, MediaCategory parent, string description = "", int sortOrder = 0)
+    public MediaCategory(string name, MediaCategory parent, Guid userId, string description = "", int sortOrder = 0)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -128,6 +141,11 @@ public class MediaCategory : Entity
         if (parent == null)
         {
             throw new ArgumentNullException(nameof(parent), "父分类不能为空");
+        }
+
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("创建人ID不能为空", nameof(userId));
         }
 
         Id = Guid.NewGuid();
@@ -141,6 +159,7 @@ public class MediaCategory : Entity
         IsActive = true;
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
+        UserId = userId;
         Children = new List<MediaCategory>();
         Files = new List<MediaFile>();
     }
@@ -171,12 +190,13 @@ public class MediaCategory : Entity
     /// 添加子分类
     /// </summary>
     /// <param name="name">分类名称</param>
+    /// <param name="userId">创建人ID</param>
     /// <param name="description">分类描述</param>
     /// <param name="sortOrder">排序序号</param>
     /// <returns>创建的子分类</returns>
-    public MediaCategory AddChild(string name, string description = "", int sortOrder = 0)
+    public MediaCategory AddChild(string name, Guid userId, string description = "", int sortOrder = 0)
     {
-        var child = new MediaCategory(name, this, description, sortOrder);
+        var child = new MediaCategory(name, this, userId, description, sortOrder);
         Children.Add(child);
         return child;
     }

@@ -29,7 +29,6 @@ import FreeApiShowcase from '@/pages/home/FreeApiShowcase'; // 导入免费API�
 import ApiDetail from '@/pages/home/ApiDetail'; // 导入API详情页面
 import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
 import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
-import Settings from '@/pages/admin/Settings'; // 导入设置页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
 import RoutePage from '@/pages/route'; // 导入路由管理页面
 
@@ -145,11 +144,11 @@ const routes: RouteConfig[] = [
         label: '媒体管理',
         icon: <FileImageOutlined />,
         element: (
-            <PermissionGuard permission={Permission.MEDIA_MANAGE}>
+            <PermissionGuard permission={Permission.MEDIA_VIEW}>
                 <MediaManagement />
             </PermissionGuard>
         ),
-        permission: Permission.MEDIA_MANAGE
+        permission: Permission.MEDIA_VIEW
     },
     {
         path: '/routes',
@@ -163,19 +162,6 @@ const routes: RouteConfig[] = [
         ),
         permission: Permission.ROUTE_VIEW
     },
-    {
-        path: '/services',
-        key: 'services',
-        label: '服务管理',
-        icon: <TeamOutlined />,
-        element: (
-            <PermissionGuard permission={Permission.SERVICE_MANAGE}>
-                <UnderDevelopmentPage pageName="服务管理" />
-            </PermissionGuard>
-        ),
-        permission: Permission.SERVICE_MANAGE
-    },
-
     {
         path: '/config',
         key: 'config',
@@ -240,19 +226,6 @@ const routes: RouteConfig[] = [
                 element: <StorageManagementPage />
             }
         ]
-    },
-    {
-        path: '/settings',
-        key: 'settings',
-        label: '系统设置',
-        icon: <SettingOutlined />,
-        element: (
-            <PermissionGuard permission={Permission.SYSTEM_SETTINGS}>
-                <Settings />
-            </PermissionGuard>
-        ),
-        permission: Permission.SYSTEM_SETTINGS,
-        role: UserRole.ADMIN
     },
     {
         path: '/account',
