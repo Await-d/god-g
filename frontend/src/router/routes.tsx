@@ -139,18 +139,6 @@ const routes: RouteConfig[] = [
         ]
     },
     {
-        path: '/media',
-        key: 'media',
-        label: '媒体管理',
-        icon: <FileImageOutlined />,
-        element: (
-            <PermissionGuard permission={Permission.MEDIA_VIEW}>
-                <MediaManagement />
-            </PermissionGuard>
-        ),
-        permission: Permission.MEDIA_VIEW
-    },
-    {
         path: '/routes',
         key: 'routes',
         label: '路由管理',
@@ -161,6 +149,18 @@ const routes: RouteConfig[] = [
             </PermissionGuard>
         ),
         permission: Permission.ROUTE_VIEW
+    },
+    {
+        path: '/media',
+        key: 'media',
+        label: '媒体管理',
+        icon: <FileImageOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.MEDIA_VIEW}>
+                <MediaManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.MEDIA_VIEW
     },
     {
         path: '/config',

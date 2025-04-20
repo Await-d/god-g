@@ -14,29 +14,29 @@ public class SystemMetricStatisticsDto
     public string MetricName { get; set; }
 
     /// <summary>
-    /// 指标单位
-    /// </summary>
-    public string Unit { get; set; }
-
-    /// <summary>
     /// 指标类别
     /// </summary>
     public string Category { get; set; }
 
     /// <summary>
+    /// 指标单位
+    /// </summary>
+    public string Unit { get; set; }
+
+    /// <summary>
     /// 平均值
     /// </summary>
-    public string AverageValue { get; set; }
+    public double AverageValue { get; set; }
 
     /// <summary>
     /// 最大值
     /// </summary>
-    public string MaxValue { get; set; }
+    public double MaxValue { get; set; }
 
     /// <summary>
     /// 最小值
     /// </summary>
-    public string MinValue { get; set; }
+    public double MinValue { get; set; }
 
     /// <summary>
     /// 时间序列数据

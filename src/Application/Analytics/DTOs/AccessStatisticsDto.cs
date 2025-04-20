@@ -9,34 +9,39 @@ namespace GodApi.Application.Analytics.DTOs;
 public class AccessStatisticsDto
 {
     /// <summary>
-    /// 按时间分组的访问计数
+    /// 开始日期
+    /// </summary>
+    public DateTime StartDate { get; set; }
+
+    /// <summary>
+    /// 结束日期
+    /// </summary>
+    public DateTime EndDate { get; set; }
+
+    /// <summary>
+    /// 访问计数（按时间分组）
     /// </summary>
     public Dictionary<DateTime, int> AccessCounts { get; set; } = new Dictionary<DateTime, int>();
+
+    /// <summary>
+    /// 平均响应时间（毫秒）
+    /// </summary>
+    public double AverageResponseTime { get; set; }
+
+    /// <summary>
+    /// 最大响应时间（毫秒）
+    /// </summary>
+    public double MaxResponseTime { get; set; }
+
+    /// <summary>
+    /// 最小响应时间（毫秒）
+    /// </summary>
+    public double MinResponseTime { get; set; }
 
     /// <summary>
     /// 总访问次数
     /// </summary>
     public int TotalAccess { get; set; }
-
-    /// <summary>
-    /// 平均响应时间(毫秒)
-    /// </summary>
-    public long AverageResponseTime { get; set; }
-
-    /// <summary>
-    /// 最大响应时间(毫秒)
-    /// </summary>
-    public long MaxResponseTime { get; set; }
-
-    /// <summary>
-    /// 最小响应时间(毫秒)
-    /// </summary>
-    public long MinResponseTime { get; set; }
-
-    /// <summary>
-    /// 错误率
-    /// </summary>
-    public double ErrorRate { get; set; }
 
     /// <summary>
     /// 成功请求数
@@ -49,7 +54,12 @@ public class AccessStatisticsDto
     public int FailedRequests { get; set; }
 
     /// <summary>
-    /// 按国家/地区的访问次数
+    /// 错误率（百分比）
+    /// </summary>
+    public double ErrorRate { get; set; }
+
+    /// <summary>
+    /// 地理位置统计（国家 -> 访问次数）
     /// </summary>
     public Dictionary<string, int> GeographicalStats { get; set; } = new Dictionary<string, int>();
 
@@ -62,14 +72,4 @@ public class AccessStatisticsDto
     /// 按状态码的访问次数
     /// </summary>
     public Dictionary<int, int> StatusCodeStats { get; set; } = new Dictionary<int, int>();
-
-    /// <summary>
-    /// 统计开始日期
-    /// </summary>
-    public DateTime StartDate { get; set; }
-
-    /// <summary>
-    /// 统计结束日期
-    /// </summary>
-    public DateTime EndDate { get; set; }
 }

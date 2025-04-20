@@ -1,5 +1,20 @@
+// // ******************************************************************
+// //       /\ /|       @file       ApiAccessLogRepository.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-20 19:10
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-03-29 14:03 Await
+// // ******************************************************************
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using GodApi.Domain.Models.Analytics;
 using GodApi.Domain.Repositories;
+using GodApi.Domain.Repositories.Analytics;
 using GodApi.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +29,49 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
     {
     }
 
+    /// <inheritdoc />
+    public async Task<IEnumerable<ApiAccessLog>> GetLogsInTimeRangeAsync(DateTime startTime, DateTime endTime)
+    {
+        return await DbSet
+            .Where(log => log.Timestamp >= startTime && log.Timestamp <= endTime)
+            .OrderByDescending(log => log.Timestamp)
+            .ToListAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<IEnumerable<ApiAccessLog>> GetLogsByEndpointAsync(string path, string method, DateTime startTime, DateTime endTime)
+    {
+        return await DbSet
+            .Where(log => log.Path == path && log.Method == method && log.Timestamp >= startTime && log.Timestamp <= endTime)
+            .OrderByDescending(log => log.Timestamp)
+            .ToListAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<IEnumerable<ApiAccessLog>> GetLogsByIpAddressAsync(string ipAddress, DateTime startTime, DateTime endTime)
+    {
+        return await DbSet
+            .Where(log => log.IpAddress == ipAddress && log.Timestamp >= startTime && log.Timestamp <= endTime)
+            .OrderByDescending(log => log.Timestamp)
+            .ToListAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<Guid> AddAsync(ApiAccessLog apiAccessLog, CancellationToken cancellationToken = default)
+    {
+        await DbSet.AddAsync(apiAccessLog, cancellationToken);
+        await DbContext.SaveChangesAsync(cancellationToken);
+        return apiAccessLog.Id;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> AddRangeAsync(IEnumerable<ApiAccessLog> apiAccessLogs, CancellationToken cancellationToken = default)
+    {
+        await DbSet.AddRangeAsync(apiAccessLogs, cancellationToken);
+        return await DbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<List<ApiAccessLog>> GetByDateRangeAsync(
         DateTime startDate,
         DateTime endDate,
@@ -24,14 +82,13 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
             .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate);
 
         if (!string.IsNullOrEmpty(routePath))
-        {
-            query = query.Where(log => log.RoutePath == routePath);
-        }
+            query = query.Where(log => log.Path == routePath);
 
         return await query.OrderByDescending(log => log.Timestamp)
             .ToListAsync(cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<List<ApiAccessLog>> GetByApiTokenIdAsync(
         Guid apiTokenId,
         DateTime? startDate = null,
@@ -42,20 +99,79 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
             .Where(log => log.ApiTokenId == apiTokenId);
 
         if (startDate.HasValue)
-        {
             query = query.Where(log => log.Timestamp >= startDate.Value);
-        }
 
         if (endDate.HasValue)
-        {
             query = query.Where(log => log.Timestamp <= endDate.Value);
-        }
 
         return await query.OrderByDescending(log => log.Timestamp)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<Dictionary<DateTime, int>> GetAccessCountsAsync(
+    /// <inheritdoc />
+    public async Task<(int totalAccess, int successfulRequests, int failedRequests)> GetAccessCountsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string routePath = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate);
+
+        if (!string.IsNullOrEmpty(routePath))
+            query = query.Where(log => log.Path == routePath);
+
+        var total = await query.CountAsync(cancellationToken);
+        var successful = await query.CountAsync(log => log.IsSuccess, cancellationToken);
+        var failed = total - successful;
+
+        return (total, successful, failed);
+    }
+
+    /// <inheritdoc />
+    public async Task<(double average, long max, long min)> GetResponseTimeStatsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string routePath = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate);
+
+        if (!string.IsNullOrEmpty(routePath))
+            query = query.Where(log => log.Path == routePath);
+
+        if (!await query.AnyAsync(cancellationToken))
+            return (0, 0, 0);
+
+        var avg = await query.AverageAsync(log => log.ResponseTimeMs, cancellationToken);
+        var max = await query.MaxAsync(log => (long)log.ResponseTimeMs, cancellationToken);
+        var min = await query.MinAsync(log => (long)log.ResponseTimeMs, cancellationToken);
+
+        return (avg, max, min);
+    }
+
+    /// <inheritdoc />
+    public async Task<Dictionary<string, int>> GetGeographicalStatsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var query = await DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate)
+            .GroupBy(log => log.CountryCode)
+            .Select(g => new
+            {
+                Country = g.Key,
+                Count = g.Count()
+            })
+            .ToListAsync(cancellationToken);
+
+        return query.ToDictionary(x => x.Country ?? "Unknown", x => x.Count);
+    }
+
+    /// <inheritdoc />
+    public async Task<Dictionary<DateTime, int>> GetAccessCountsByTimeAsync(
         DateTime startDate,
         DateTime endDate,
         string groupBy = "day",
@@ -66,9 +182,7 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
             .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate);
 
         if (!string.IsNullOrEmpty(routePath))
-        {
-            query = query.Where(log => log.RoutePath == routePath);
-        }
+            query = query.Where(log => log.Path == routePath);
 
         var result = new Dictionary<DateTime, int>();
 
@@ -90,9 +204,25 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
                 .ToListAsync(cancellationToken);
 
             foreach (var data in hourlyData)
-            {
                 result.Add(data.Date, data.Count);
-            }
+        }
+        else if (groupBy.ToLower() == "month")
+        {
+            var monthlyData = await query
+                .GroupBy(log => new
+                {
+                    Year = log.Timestamp.Year,
+                    Month = log.Timestamp.Month
+                })
+                .Select(g => new
+                {
+                    Date = new DateTime(g.Key.Year, g.Key.Month, 1),
+                    Count = g.Count()
+                })
+                .ToListAsync(cancellationToken);
+
+            foreach (var data in monthlyData)
+                result.Add(data.Date, data.Count);
         }
         else // default: day
         {
@@ -111,86 +241,10 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
                 .ToListAsync(cancellationToken);
 
             foreach (var data in dailyData)
-            {
                 result.Add(data.Date, data.Count);
-            }
         }
 
         return result;
-    }
-
-    public async Task<(long Average, long Max, long Min)> GetResponseTimeStatsAsync(
-        DateTime startDate,
-        DateTime endDate,
-        string routePath = null,
-        CancellationToken cancellationToken = default)
-    {
-        var query = DbSet
-            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate);
-
-        if (!string.IsNullOrEmpty(routePath))
-        {
-            query = query.Where(log => log.RoutePath == routePath);
-        }
-
-        if (!await query.AnyAsync(cancellationToken))
-        {
-            return (0, 0, 0);
-        }
-
-        var avg = await query.AverageAsync(log => log.ResponseTime, cancellationToken);
-        var max = await query.MaxAsync(log => log.ResponseTime, cancellationToken);
-        var min = await query.MinAsync(log => log.ResponseTime, cancellationToken);
-
-        return ((long)avg, max, min);
-    }
-
-    public async Task<(int Total, int Success, int Failed, double ErrorRate)> GetErrorRateAsync(
-        DateTime startDate,
-        DateTime endDate,
-        string routePath = null,
-        CancellationToken cancellationToken = default)
-    {
-        var query = DbSet
-            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate);
-
-        if (!string.IsNullOrEmpty(routePath))
-        {
-            query = query.Where(log => log.RoutePath == routePath);
-        }
-
-        var total = await query.CountAsync(cancellationToken);
-
-        if (total == 0)
-        {
-            return (0, 0, 0, 0);
-        }
-
-        var success = await query
-            .CountAsync(log => log.StatusCode >= 200 && log.StatusCode < 400, cancellationToken);
-
-        var failed = total - success;
-        var errorRate = (double)failed / total;
-
-        return (total, success, failed, errorRate);
-    }
-
-    public async Task<Dictionary<string, int>> GetGeographicalStatsAsync(
-        DateTime startDate,
-        DateTime endDate,
-        CancellationToken cancellationToken = default)
-    {
-        var query = await DbSet
-            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate)
-            .GroupBy(log => log.Country)
-            .Select(g => new
-            {
-                Country = g.Key,
-                Count = g.Count()
-            })
-            .ToListAsync(cancellationToken);
-
-        return query.ToDictionary(x => x.Country ?? "Unknown", x => x.Count);
     }
 
     public async Task<Dictionary<string, int>> GetHttpMethodStatsAsync(
@@ -200,7 +254,7 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
     {
         var query = await DbSet
             .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate)
-            .GroupBy(log => log.HttpMethod)
+            .GroupBy(log => log.Method)
             .Select(g => new
             {
                 Method = g.Key,

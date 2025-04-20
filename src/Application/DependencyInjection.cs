@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       DependencyInjection.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-20 19:18
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-03-29 12:03 Await
+// // ******************************************************************
+
 using System.Reflection;
 using Application.Auth;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,9 +19,11 @@ using GodApi.Application.Content.Extensions;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Content.Services;
 using GodApi.Domain.Services.Access;
+using GodApi.Domain.Services.Analytics;
 using GodApi.Infrastructure.Common.Commands;
 using GodApi.Infrastructure.Common.Queries;
 using GodApi.Infrastructure.CQRS;
+
 namespace GodApi.Application;
 
 public static class DependencyInjection
@@ -41,6 +52,8 @@ public static class DependencyInjection
 
         services.AddScoped<IUserApplicationService, UserApplicationService>();
 
+        services.AddScoped<IUserActivityService, UserActivityService>();
+
         ServiceCollectionExtensions.AddAutoMapper(services);
         return services;
     }
@@ -59,10 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryDispatcher, QueryDispatcher>();
 
         // 自动注册命令和查询处理程序
-        if (assemblies != null && assemblies.Length > 0)
-        {
-            RegisterCommandAndQueryHandlers(services, assemblies);
-        }
+        if (assemblies != null && assemblies.Length > 0) RegisterCommandAndQueryHandlers(services, assemblies);
 
         return services;
     }
@@ -97,10 +107,7 @@ public static class DependencyInjection
             var handlerInterfaces = handlerType.GetInterfaces()
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<>));
 
-            foreach (var handlerInterface in handlerInterfaces)
-            {
-                services.AddScoped(handlerInterface, handlerType);
-            }
+            foreach (var handlerInterface in handlerInterfaces) services.AddScoped(handlerInterface, handlerType);
         }
 
         // 查找所有带返回值的命令处理程序
@@ -115,10 +122,7 @@ public static class DependencyInjection
             var handlerInterfaces = handlerType.GetInterfaces()
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommandHandler<,>));
 
-            foreach (var handlerInterface in handlerInterfaces)
-            {
-                services.AddScoped(handlerInterface, handlerType);
-            }
+            foreach (var handlerInterface in handlerInterfaces) services.AddScoped(handlerInterface, handlerType);
         }
     }
 
@@ -139,11 +143,7 @@ public static class DependencyInjection
             var handlerInterfaces = handlerType.GetInterfaces()
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IQueryHandler<,>));
 
-            foreach (var handlerInterface in handlerInterfaces)
-            {
-                services.AddScoped(handlerInterface, handlerType);
-            }
+            foreach (var handlerInterface in handlerInterfaces) services.AddScoped(handlerInterface, handlerType);
         }
     }
-
 }

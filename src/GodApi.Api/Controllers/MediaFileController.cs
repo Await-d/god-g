@@ -3,7 +3,7 @@
 // //       \ V/        @brief      await29
 // //       | "")       @author     Await, 285283010@qq.com
 // //       /  |
-// //      /  \\        @Modified   2025-04-20 12:25
+// //      /  \\        @Modified   2025-04-20 13:51
 // //    *(__\_\        @Copyright  Copyright (c) , 2025-03-29 12:03 Await
 // // ******************************************************************
 
@@ -55,8 +55,8 @@ public class MediaFileController : ControllerBase
     public MediaFileController(
         IMediaFileRepository mediaFileRepository,
         IFileStorageService fileStorageService,
-    IMediaCategoryService mediaCategoryService,
-    IMediaCategoryRepository mediaCategoryRepository,
+        IMediaCategoryService mediaCategoryService,
+        IMediaCategoryRepository mediaCategoryRepository,
         ILogger<MediaFileController> logger)
     {
         _mediaFileRepository = mediaFileRepository;
@@ -273,13 +273,13 @@ public class MediaFileController : ControllerBase
             // 创建媒体文件实体
             var mediaFile = new MediaFile(
                 userId,
-        fileName,
+                fileName,
                 filePath,
-        contentType,
-        fileSize,
-        request.Description ?? string.Empty,
-        checksum,
-        request.CategoryId);
+                contentType,
+                fileSize,
+                request.Description ?? string.Empty,
+                checksum,
+                request.CategoryId);
 
             // 保存到数据库
             var savedFile = await _mediaFileRepository.AddAsync(mediaFile);

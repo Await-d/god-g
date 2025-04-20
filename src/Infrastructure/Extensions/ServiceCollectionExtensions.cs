@@ -1,5 +1,15 @@
+// // ******************************************************************
+// //       /\ /|       @file       ServiceCollectionExtensions.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-20 19:19
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-03-24 20:03 Await
+// // ******************************************************************
+
 using System.Reflection;
 using GodApi.Domain.Repositories;
+using GodApi.Domain.Repositories.Analytics;
 using GodApi.Domain.Repositories.Auth;
 using GodApi.Domain.Services;
 using GodApi.Domain.Services.Access;
@@ -39,10 +49,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDomainEventService, DomainEventService>();
 
         // 自动注册领域事件处理程序
-        if (assemblies != null && assemblies.Length > 0)
-        {
-            RegisterDomainEventHandlers(services, assemblies);
-        }
+        if (assemblies != null && assemblies.Length > 0) RegisterDomainEventHandlers(services, assemblies);
 
         return services;
     }
@@ -56,18 +63,17 @@ public static class ServiceCollectionExtensions
     {
         // 注册各个领域服务
         services.AddScoped<IAccessService, AccessService>();
-        services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<ICreativeService, CreativeService>();
         services.AddScoped<IRouteService, RouteService>();
         services.AddScoped<IOAuthService, OAuthService>();
         // 注册认证服务
-        services.AddScoped<GodApi.Domain.Services.Access.IAuthService, GodApi.Domain.Services.Access.AuthService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         // 注册VIP服务
         services.AddScoped<IVipService, VipService>();
 
         // 注册各种服务
-        services.AddScoped<GodApi.Domain.Services.Access.IResourceQuotaService, GodApi.Domain.Services.Access.ResourceQuotaService>();
+        services.AddScoped<IResourceQuotaService, ResourceQuotaService>();
         // 添加密码哈希服务
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         return services;
@@ -87,18 +93,12 @@ public static class ServiceCollectionExtensions
 
         // 获取连接字符串
         var connectionString = configuration.GetConnectionString(dbConfig.ConnectionStringName);
-        if (string.IsNullOrEmpty(connectionString))
-        {
-            throw new InvalidOperationException($"未找到名为 {dbConfig.ConnectionStringName} 的连接字符串");
-        }
+        if (string.IsNullOrEmpty(connectionString)) throw new InvalidOperationException($"未找到名为 {dbConfig.ConnectionStringName} 的连接字符串");
 
         dbConfig.ConnectionString = connectionString;
 
         // 注册DbContext
-        services.AddDbContext<GodApiDbContext>((serviceProvider, options) =>
-        {
-            ConfigureDbContext(options, dbConfig, serviceProvider);
-        });
+        services.AddDbContext<GodApiDbContext>((serviceProvider, options) => { ConfigureDbContext(options, dbConfig, serviceProvider); });
 
         return services;
     }
@@ -112,23 +112,14 @@ public static class ServiceCollectionExtensions
     private static void ConfigureDbContext(DbContextOptionsBuilder options, DbProviderConfiguration dbConfig, IServiceProvider serviceProvider)
     {
         // 启用敏感数据日志（如果配置为启用）
-        if (dbConfig.EnableSensitiveDataLogging)
-        {
-            options.EnableSensitiveDataLogging();
-        }
+        if (dbConfig.EnableSensitiveDataLogging) options.EnableSensitiveDataLogging();
 
         // 启用详细错误（如果配置为启用）
-        if (dbConfig.EnableDetailedErrors)
-        {
-            options.EnableDetailedErrors();
-        }
+        if (dbConfig.EnableDetailedErrors) options.EnableDetailedErrors();
 
         // 获取日志工厂
         var loggerFactory = serviceProvider.GetService<ILoggerFactory>();
-        if (loggerFactory != null)
-        {
-            options.UseLoggerFactory(loggerFactory);
-        }
+        if (loggerFactory != null) options.UseLoggerFactory(loggerFactory);
 
         // 根据提供程序类型配置数据库
         switch (dbConfig.ProviderType)
@@ -163,16 +154,10 @@ public static class ServiceCollectionExtensions
             sqliteOptionsBuilder =>
             {
                 // 设置迁移程序集
-                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
-                {
-                    sqliteOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
-                }
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly)) sqliteOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
 
                 // 设置命令超时
-                if (dbConfig.CommandTimeout.HasValue)
-                {
-                    sqliteOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
-                }
+                if (dbConfig.CommandTimeout.HasValue) sqliteOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
             });
     }
 
@@ -186,22 +171,16 @@ public static class ServiceCollectionExtensions
             sqlServerOptionsBuilder =>
             {
                 // 设置迁移程序集
-                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
-                {
-                    sqlServerOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
-                }
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly)) sqlServerOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
 
                 // 设置命令超时
-                if (dbConfig.CommandTimeout.HasValue)
-                {
-                    sqlServerOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
-                }
+                if (dbConfig.CommandTimeout.HasValue) sqlServerOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
 
                 // 启用自动重试
                 sqlServerOptionsBuilder.EnableRetryOnFailure(
-                    maxRetryCount: 5,
-                    maxRetryDelay: TimeSpan.FromSeconds(30),
-                    errorNumbersToAdd: null);
+                    5,
+                    TimeSpan.FromSeconds(30),
+                    null);
             });
     }
 
@@ -215,22 +194,16 @@ public static class ServiceCollectionExtensions
             npgsqlOptionsBuilder =>
             {
                 // 设置迁移程序集
-                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly))
-                {
-                    npgsqlOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
-                }
+                if (!string.IsNullOrEmpty(dbConfig.MigrationsAssembly)) npgsqlOptionsBuilder.MigrationsAssembly(dbConfig.MigrationsAssembly);
 
                 // 设置命令超时
-                if (dbConfig.CommandTimeout.HasValue)
-                {
-                    npgsqlOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
-                }
+                if (dbConfig.CommandTimeout.HasValue) npgsqlOptionsBuilder.CommandTimeout(dbConfig.CommandTimeout.Value);
 
                 // 启用自动重试
                 npgsqlOptionsBuilder.EnableRetryOnFailure(
-                    maxRetryCount: 5,
-                    maxRetryDelay: TimeSpan.FromSeconds(30),
-                    errorCodesToAdd: null);
+                    5,
+                    TimeSpan.FromSeconds(30),
+                    null);
             });
     }
 
@@ -244,7 +217,7 @@ public static class ServiceCollectionExtensions
 
         /*
         var serverVersion = ServerVersion.Parse(dbConfig.MySqlServerVersion);
-        
+
         options.UseMySql(
             dbConfig.ConnectionString,
             serverVersion,
@@ -314,13 +287,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IApiAccessLogRepository, ApiAccessLogRepository>();
 
         // 注册媒体分类仓储
-        services.AddScoped<IMediaCategoryRepository, GodApi.Infrastructure.Data.Repositories.MediaCategoryRepository>();
+        services.AddScoped<IMediaCategoryRepository, MediaCategoryRepository>();
 
         // 注册用户第三方账号仓储
         services.AddScoped<IUserOAuthRepository, UserOAuthRepository>();
 
         services.AddScoped<IAuthProviderRepository, AuthProviderRepository>();
-        
+
         services.AddScoped<ICustomRouteRepository, CustomRouteRepository>();
 
         return services;
@@ -359,11 +332,8 @@ public static class ServiceCollectionExtensions
                 .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDomainEventHandler<>));
 
             foreach (var handlerInterface in handlerInterfaces)
-            {
                 // 为每个处理的事件类型注册处理程序
                 services.AddScoped(handlerInterface, handlerType);
-            }
         }
     }
-
 }

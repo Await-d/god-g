@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       GodApiDbContext.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-20 15:39
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-03-24 21:03 Await
+// // ******************************************************************
+
 using System;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -22,9 +31,25 @@ public class GodApiDbContext : DbContext
     private readonly ILoggerFactory _loggerFactory;
 
     /// <summary>
+    /// 初始化数据库上下文
+    /// </summary>
+    /// <param name="options">数据库上下文选项</param>
+    /// <param name="loggerFactory">日志工厂</param>
+    public GodApiDbContext(DbContextOptions<GodApiDbContext> options, ILoggerFactory loggerFactory)
+        : base(options)
+    {
+        _loggerFactory = loggerFactory;
+    }
+
+    /// <summary>
     /// 用户
     /// </summary>
     public DbSet<User> Users { get; set; }
+
+    /// <summary>
+    /// 用户活动
+    /// </summary>
+    public DbSet<UserActivity> UserActivities { get; set; }
 
     /// <summary>
     /// 角色
@@ -92,17 +117,6 @@ public class GodApiDbContext : DbContext
     public DbSet<CustomRouteResponseStrategy> CustomRouteResponseStrategies { get; set; }
 
     /// <summary>
-    /// 初始化数据库上下文
-    /// </summary>
-    /// <param name="options">数据库上下文选项</param>
-    /// <param name="loggerFactory">日志工厂</param>
-    public GodApiDbContext(DbContextOptions<GodApiDbContext> options, ILoggerFactory loggerFactory)
-        : base(options)
-    {
-        _loggerFactory = loggerFactory;
-    }
-
-    /// <summary>
     /// 配置模型
     /// </summary>
     /// <param name="modelBuilder">模型构建器</param>
@@ -116,15 +130,11 @@ public class GodApiDbContext : DbContext
         // 应用所有实体配置，但可能需要手动定义一些实体配置
         // 因为SQLite不支持SQL Server的一些特定类型
         if (!isSqlServer)
-        {
             // 对于可能使用SQL Server特有类型的实体，我们在这里手动配置
             ConfigureEntitiesForSQLite(modelBuilder);
-        }
         else
-        {
             // 应用所有实体配置
             modelBuilder.ApplyConfigurationsFromAssembly(typeof(GodApiDbContext).Assembly);
-        }
 
         // 应用软删除过滤器
         ApplySoftDeleteQueryFilter(modelBuilder);
@@ -134,12 +144,14 @@ public class GodApiDbContext : DbContext
         {
             entity.ToTable("ApiAccessLogs");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.RoutePath).IsRequired().HasMaxLength(255);
-            entity.Property(e => e.HttpMethod).IsRequired().HasMaxLength(10);
+            entity.Property(e => e.Path).IsRequired().HasMaxLength(255);
+            entity.Property(e => e.Method).IsRequired().HasMaxLength(10);
             entity.Property(e => e.IpAddress).IsRequired().HasMaxLength(50);
             entity.Property(e => e.UserAgent).HasMaxLength(500);
-            entity.Property(e => e.Country).HasMaxLength(50);
-            entity.Property(e => e.City).HasMaxLength(50);
+            entity.Property(e => e.RequestId).HasMaxLength(100);
+            entity.Property(e => e.SessionId).HasMaxLength(100);
+            entity.Property(e => e.RequestParams).HasMaxLength(4000);
+            entity.Property(e => e.ErrorMessage).HasMaxLength(500);
         });
 
         modelBuilder.Entity<SystemMetric>(entity =>
@@ -163,9 +175,8 @@ public class GodApiDbContext : DbContext
     /// <param name="modelBuilder">模型构建器</param>
     private void ConfigureEntitiesForSQLite(ModelBuilder modelBuilder)
     {
-
         // 配置第三方认证提供商实体
-        modelBuilder.Entity<GodApi.Domain.Models.Auth.AuthProvider>(entity =>
+        modelBuilder.Entity<AuthProvider>(entity =>
         {
             entity.ToTable("auth_providers");
             entity.HasKey(e => e.Id);
@@ -234,24 +245,16 @@ public class GodApiDbContext : DbContext
         var now = DateTime.UtcNow;
 
         foreach (var entry in ChangeTracker.Entries<Entity>())
-        {
             if (entry.State == EntityState.Added)
             {
                 // 设置创建时间
-                if (entry.Entity is IAuditableEntity auditableEntity)
-                {
-                    auditableEntity.CreatedAt = now;
-                }
+                if (entry.Entity is IAuditableEntity auditableEntity) auditableEntity.CreatedAt = now;
             }
             else if (entry.State == EntityState.Modified)
             {
                 // 设置更新时间
-                if (entry.Entity is IAuditableEntity auditableEntity)
-                {
-                    auditableEntity.UpdatedAt = now;
-                }
+                if (entry.Entity is IAuditableEntity auditableEntity) auditableEntity.UpdatedAt = now;
             }
-        }
     }
 
     /// <summary>
@@ -262,7 +265,6 @@ public class GodApiDbContext : DbContext
     {
         // 应用软删除过滤器到所有实现ISoftDeleteEntity的实体
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
             if (typeof(ISoftDeleteEntity).IsAssignableFrom(entityType.ClrType))
             {
                 var parameter = Expression.Parameter(entityType.ClrType, "p");
@@ -272,6 +274,5 @@ public class GodApiDbContext : DbContext
 
                 modelBuilder.Entity(entityType.ClrType).HasQueryFilter(lambda);
             }
-        }
     }
 }

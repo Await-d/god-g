@@ -16,9 +16,9 @@ public interface IAnalyticsService
     /// </summary>
     /// <param name="startDate">开始日期</param>
     /// <param name="endDate">结束日期</param>
-    /// <param name="routePath">路由路径(可选)</param>
+    /// <param name="routePath">路由路径</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>访问日志列表</returns>
+    /// <returns>API访问日志列表</returns>
     Task<List<ApiAccessLogDto>> GetApiAccessLogsAsync(
         DateTime startDate,
         DateTime endDate,
@@ -26,13 +26,13 @@ public interface IAnalyticsService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取指定API令牌的访问日志
+    /// 获取API令牌访问日志
     /// </summary>
     /// <param name="apiTokenId">API令牌ID</param>
-    /// <param name="startDate">开始日期(可选)</param>
-    /// <param name="endDate">结束日期(可选)</param>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>访问日志列表</returns>
+    /// <returns>API访问日志列表</returns>
     Task<List<ApiAccessLogDto>> GetApiTokenAccessLogsAsync(
         Guid apiTokenId,
         DateTime? startDate = null,
@@ -40,14 +40,14 @@ public interface IAnalyticsService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取API访问统计
+    /// 获取API访问统计数据
     /// </summary>
     /// <param name="startDate">开始日期</param>
     /// <param name="endDate">结束日期</param>
-    /// <param name="groupBy">分组方式(day/hour)</param>
-    /// <param name="routePath">路由路径(可选)</param>
+    /// <param name="groupBy">分组方式（day, hour, month）</param>
+    /// <param name="routePath">路由路径</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>访问统计DTO</returns>
+    /// <returns>访问统计数据</returns>
     Task<AccessStatisticsDto> GetApiAccessStatisticsAsync(
         DateTime startDate,
         DateTime endDate,
@@ -56,7 +56,7 @@ public interface IAnalyticsService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 记录API访问日志
+    /// 记录API访问
     /// </summary>
     /// <param name="apiTokenId">API令牌ID</param>
     /// <param name="routePath">路由路径</param>
@@ -68,7 +68,7 @@ public interface IAnalyticsService
     /// <param name="statusCode">状态码</param>
     /// <param name="responseTime">响应时间</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>创建的访问日志ID</returns>
+    /// <returns>访问日志ID</returns>
     Task<Guid> LogApiAccessAsync(
         Guid? apiTokenId,
         string routePath,
@@ -86,7 +86,7 @@ public interface IAnalyticsService
     /// </summary>
     /// <param name="startDate">开始日期</param>
     /// <param name="endDate">结束日期</param>
-    /// <param name="category">指标类别(可选)</param>
+    /// <param name="category">指标类别</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>系统指标列表</returns>
     Task<List<SystemMetricDto>> GetSystemMetricsAsync(
@@ -96,33 +96,33 @@ public interface IAnalyticsService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取指定名称的最新系统指标
+    /// 获取最新系统指标
     /// </summary>
     /// <param name="name">指标名称</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>最新系统指标</returns>
+    /// <returns>系统指标</returns>
     Task<SystemMetricDto> GetLatestSystemMetricAsync(
         string name,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取指定类别的所有最新系统指标
+    /// 获取某类别下的最新系统指标
     /// </summary>
     /// <param name="category">指标类别</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>最新系统指标列表</returns>
+    /// <returns>系统指标列表</returns>
     Task<List<SystemMetricDto>> GetLatestSystemMetricsByCategoryAsync(
         string category,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取系统指标统计
+    /// 获取系统指标统计数据
     /// </summary>
     /// <param name="name">指标名称</param>
     /// <param name="startDate">开始日期</param>
     /// <param name="endDate">结束日期</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>系统指标统计DTO</returns>
+    /// <returns>系统指标统计数据</returns>
     Task<SystemMetricStatisticsDto> GetSystemMetricStatisticsAsync(
         string name,
         DateTime startDate,
@@ -134,10 +134,10 @@ public interface IAnalyticsService
     /// </summary>
     /// <param name="name">指标名称</param>
     /// <param name="value">指标值</param>
-    /// <param name="unit">单位</param>
-    /// <param name="category">类别</param>
+    /// <param name="unit">指标单位</param>
+    /// <param name="category">指标类别</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>创建的系统指标ID</returns>
+    /// <returns>系统指标ID</returns>
     Task<Guid> LogSystemMetricAsync(
         string name,
         string value,
@@ -156,7 +156,7 @@ public interface IAnalyticsService
     /// <summary>
     /// 获取所有系统指标名称
     /// </summary>
-    /// <param name="category">指标类别(可选)</param>
+    /// <param name="category">指标类别</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>系统指标名称列表</returns>
     Task<List<string>> GetAllSystemMetricNamesAsync(
