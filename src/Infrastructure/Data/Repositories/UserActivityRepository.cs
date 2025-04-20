@@ -314,11 +314,12 @@ public class UserActivityRepository : IUserActivityRepository
     public async Task<double> GetAverageResponseTimeAsync(DateTime startDate, DateTime endDate)
     {
         // 获取API调用类型活动的平均响应时间
+        // 假设Duration字段记录了响应时间（单位：秒），转换为毫秒
         var avgResponseTime = await _dbContext.UserActivities
             .Where(a => a.ActivityType == "ApiCall" &&
                         a.Timestamp >= startDate && a.Timestamp <= endDate &&
-                        a.ResponseTime.HasValue)
-            .AverageAsync(a => a.ResponseTime.Value);
+                        a.Duration.HasValue)
+            .AverageAsync(a => a.Duration.Value * 1000.0); // 转换为毫秒
 
         return avgResponseTime;
     }
@@ -371,100 +372,154 @@ public class UserActivityRepository : IUserActivityRepository
     /// <summary>
     /// 统计总API调用次数
     /// </summary>
-    public async Task<long> CountTotalApiCallsAsync()
+    public async Task<int> CountTotalApiCallsAsync()
     {
         // 统计所有API调用类型的活动
         return await _dbContext.UserActivities
             .Where(a => a.ActivityType == "ApiCall")
-            .LongCountAsync();
+            .CountAsync();
     }
 
     /// <summary>
     /// 获取系统启动时间
     /// </summary>
-    public Task<DateTime> GetSystemStartTimeAsync()
+    public Task<DateTime?> GetSystemStartTimeAsync()
     {
         // 返回系统启动时间（静态变量记录）
-        return Task.FromResult(_systemStartTime ?? DateTime.UtcNow);
+        return Task.FromResult(_systemStartTime);
     }
 
     /// <summary>
     /// 获取每日访问数据
     /// </summary>
-    public async Task<Dictionary<DateTime, int>> GetDailyAccessDataAsync(DateTime startDate, DateTime endDate)
+    public async Task<List<DailyAccessData>> GetDailyAccessDataAsync(DateTime startDate, DateTime endDate)
     {
-        // 查询指定日期范围内的活动，按日期分组并统计
-        var dailyData = await _dbContext.UserActivities
+        var result = new List<DailyAccessData>();
+        
+        // 按日期分组获取访问统计数据
+        var dailyStats = await _dbContext.UserActivities
             .Where(a => a.Timestamp >= startDate && a.Timestamp <= endDate)
             .GroupBy(a => new DateTime(a.Timestamp.Year, a.Timestamp.Month, a.Timestamp.Day))
-            .Select(g => new { Date = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Date, x => x.Count);
-
-        return dailyData;
+            .Select(g => new 
+            {
+                Date = g.Key,
+                VisitCount = g.Count(a => a.ActivityType == "PageView" || a.ActivityType == "Visit"),
+                ApiCallCount = g.Count(a => a.ActivityType == "ApiCall"),
+                TotalCount = g.Count(),
+                UniqueVisitors = g.Select(a => a.UserId).Where(id => id != null).Distinct().Count()
+            })
+            .ToListAsync();
+            
+        foreach (var stat in dailyStats)
+        {
+            var dailyData = new DailyAccessData
+            {
+                Date = stat.Date,
+                VisitCount = stat.VisitCount,
+                Count = stat.TotalCount,
+                UniqueVisitors = stat.UniqueVisitors,
+                ApiCallCount = stat.ApiCallCount,
+                // 以下字段在实际项目中应从相关统计中获取
+                AverageResponseTime = 0,
+                ErrorRate = 0
+            };
+            
+            result.Add(dailyData);
+        }
+        
+        return result;
     }
 
     /// <summary>
-    /// 获取最受欢迎的路由
+    /// 获取热门路由数据
     /// </summary>
-    public async Task<List<(string Route, int Count)>> GetPopularRoutesAsync(DateTime startDate, DateTime endDate, int top = 10)
+    public async Task<List<PopularRoute>> GetPopularRoutesAsync(DateTime startDate, DateTime endDate, int limit)
     {
-        // 查询页面访问类型活动，按路由分组并统计访问次数，取前N个
-        var popularRoutes = await _dbContext.UserActivities
-            .Where(a => (a.ActivityType == "PageView" || a.ActivityType == "ApiCall") &&
-                        a.Timestamp >= startDate && a.Timestamp <= endDate &&
-                        !string.IsNullOrEmpty(a.Route))
-            .GroupBy(a => a.Route)
-            .Select(g => new { Route = g.Key, Count = g.Count() })
-            .OrderByDescending(x => x.Count)
-            .Take(top)
+        // 由于UserActivity可能不包含Route属性，我们使用PageUrl作为路由路径
+        var routes = await _dbContext.UserActivities
+            .Where(a => a.Timestamp >= startDate && a.Timestamp <= endDate && !string.IsNullOrEmpty(a.PageUrl))
+            .GroupBy(a => a.PageUrl)
+            .Select(g => new
+            {
+                Route = g.Key,
+                Count = g.Count(),
+                UniqueVisitors = g.Select(a => a.UserId).Where(id => id != null).Distinct().Count(),
+                // 以下统计数据在实际项目中应该根据业务需求计算
+                ErrorRate = g.Count(a => a.IsSuccessful == false) * 100.0 / g.Count(),
+                // 假设我们使用Duration字段计算平均响应时间
+                AverageResponseTime = g.Average(a => a.Duration ?? 0) * 1000 // 转换为毫秒
+            })
+            .OrderByDescending(r => r.Count)
+            .Take(limit)
             .ToListAsync();
 
-        return popularRoutes.Select(x => (x.Route, x.Count)).ToList();
+        return routes.Select(r => new PopularRoute
+        {
+            Route = r.Route,
+            Count = r.Count,
+            UniqueVisitors = r.UniqueVisitors,
+            ErrorRate = r.ErrorRate,
+            AverageResponseTime = r.AverageResponseTime
+        }).ToList();
     }
 
     /// <summary>
     /// 获取系统CPU使用率
     /// </summary>
-    public Task<double> GetSystemCpuUsageAsync()
+    public Task<int> GetSystemCpuUsageAsync()
     {
         // 在实际实现中，应从系统监控服务或性能计数器获取CPU使用率
         // 这里仅返回一个模拟值，实际应用中应替换为真实实现
         var random = new Random();
-        return Task.FromResult(random.NextDouble() * 100);
+        return Task.FromResult(random.Next(0, 100));
     }
 
     /// <summary>
     /// 获取系统内存使用率
     /// </summary>
-    public Task<double> GetSystemMemoryUsageAsync()
+    public Task<int> GetSystemMemoryUsageAsync()
     {
         // 在实际实现中，应从系统监控服务或性能计数器获取内存使用率
         // 这里仅返回一个模拟值，实际应用中应替换为真实实现
         var random = new Random();
-        return Task.FromResult(random.NextDouble() * 100);
+        return Task.FromResult(random.Next(0, 100));
     }
 
     /// <summary>
     /// 获取系统磁盘使用率
     /// </summary>
-    public Task<double> GetSystemDiskUsageAsync()
+    public Task<int> GetSystemDiskUsageAsync()
     {
         // 在实际实现中，应从系统监控服务或性能计数器获取磁盘使用率
         // 这里仅返回一个模拟值，实际应用中应替换为真实实现
         var random = new Random();
-        return Task.FromResult(random.NextDouble() * 100);
+        return Task.FromResult(random.Next(0, 100));
     }
 
     /// <summary>
-    /// 获取最近的错误
+    /// 获取最近错误记录
     /// </summary>
-    public async Task<List<UserActivity>> GetRecentErrorsAsync(int count = 10)
+    public async Task<List<SystemError>> GetRecentErrorsAsync(int count)
     {
-        // 获取最近的错误活动记录
-        return await _dbContext.UserActivities
+        // 获取最近的错误活动记录并转换为SystemError
+        var errorActivities = await _dbContext.UserActivities
             .Where(a => a.ActivityType == "Error")
             .OrderByDescending(a => a.Timestamp)
             .Take(count)
             .ToListAsync();
+            
+        return errorActivities.Select(a => new SystemError
+        {
+            Id = a.Id,
+            ErrorType = "ApplicationError", // 假设默认错误类型
+            Message = a.ErrorMessage ?? "未知错误",
+            Timestamp = a.Timestamp,
+            Source = a.Description ?? "未知来源",
+            StackTrace = a.EventData, // 假设堆栈跟踪存储在EventData中
+            UserId = a.UserId,
+            SessionId = a.SessionId,
+            RequestUrl = a.PageUrl ?? "",
+            StatusCode = null // UserActivity可能没有状态码
+        }).ToList();
     }
 }

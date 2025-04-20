@@ -18,6 +18,7 @@ using GodApi.Application.Analytics.Interfaces;
 using GodApi.Domain.Models.Analytics;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Repositories.Analytics;
+using Microsoft.Extensions.Logging;
 
 namespace GodApi.Application.Analytics.Services;
 
@@ -29,6 +30,7 @@ public class AnalyticsService : IAnalyticsService
     private readonly IApiAccessLogRepository _apiAccessLogRepository;
     private readonly IMapper _mapper;
     private readonly ISystemMetricRepository _systemMetricRepository;
+    private readonly ILogger<AnalyticsService> _logger;
 
     /// <summary>
     /// 构造函数
@@ -36,14 +38,17 @@ public class AnalyticsService : IAnalyticsService
     /// <param name="apiAccessLogRepository">API访问日志仓储</param>
     /// <param name="systemMetricRepository">系统指标仓储</param>
     /// <param name="mapper">AutoMapper映射器</param>
+    /// <param name="logger">Logger</param>
     public AnalyticsService(
         IApiAccessLogRepository apiAccessLogRepository,
         ISystemMetricRepository systemMetricRepository,
-        IMapper mapper)
+        IMapper mapper,
+        ILogger<AnalyticsService> logger)
     {
         _apiAccessLogRepository = apiAccessLogRepository ?? throw new ArgumentNullException(nameof(apiAccessLogRepository));
         _systemMetricRepository = systemMetricRepository ?? throw new ArgumentNullException(nameof(systemMetricRepository));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <inheritdoc />
@@ -217,19 +222,29 @@ public class AnalyticsService : IAnalyticsService
         var metricStats = await _systemMetricRepository.GetMetricStatisticsAsync(
             name, startDate, endDate, cancellationToken);
 
+        // 创建时间序列数据
+        var timeSeriesList = new List<SystemMetricTimeSeriesDto>();
+        foreach (var metric in metrics)
+        {
+            var timeSeriesDto = new SystemMetricTimeSeriesDto
+            {
+                Timestamp = metric.Timestamp,
+                Value = metric.Value
+            };
+            timeSeriesList.Add(timeSeriesDto);
+        }
+
         var statistics = new SystemMetricStatisticsDto
         {
             MetricName = name,
-            Category = metrics.First().Category,
-            Unit = metrics.First().Unit,
+            Category = metrics.FirstOrDefault()?.Category,
+            Unit = metrics.FirstOrDefault()?.Unit,
             AverageValue = Convert.ToDouble(metricStats.Average),
             MaxValue = Convert.ToDouble(metricStats.Max),
             MinValue = Convert.ToDouble(metricStats.Min),
-            TimeSeries = metrics.Select(m => new SystemMetricTimeSeriesDto
-            {
-                Timestamp = m.Timestamp,
-                Value = m.Value
-            }).ToList()
+            StartDate = startDate,
+            EndDate = endDate,
+            TimeSeries = timeSeriesList
         };
 
         return statistics;
@@ -261,5 +276,69 @@ public class AnalyticsService : IAnalyticsService
         CancellationToken cancellationToken = default)
     {
         return await _systemMetricRepository.GetAllMetricNamesAsync(category, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<SystemMetricStatisticsDto> GetSystemMetricHistoryAsync(string metricName, DateTime startDate, DateTime endDate)
+    {
+        _logger.LogInformation($"Getting metric history for {metricName} from {startDate} to {endDate}");
+
+        var metrics = await _systemMetricRepository.GetHistoryByNameAsync(metricName, startDate, endDate);
+        if (metrics == null || !metrics.Any())
+        {
+            _logger.LogWarning($"No metrics found for {metricName} between {startDate} and {endDate}");
+            return new SystemMetricStatisticsDto
+            {
+                MetricName = metricName,
+                StartDate = startDate,
+                EndDate = endDate,
+                MinValue = 0,
+                MaxValue = 0,
+                AverageValue = 0,
+                TimeSeries = new List<SystemMetricTimeSeriesDto>()
+            };
+        }
+
+        // 计算统计数据
+        double minValue = 0, maxValue = 0, avgValue = 0;
+
+        try
+        {
+            // 尝试解析数值类型指标
+            var numericMetrics = metrics.Where(m => double.TryParse(m.Value, out _)).ToList();
+            if (numericMetrics.Any())
+            {
+                var numericValues = numericMetrics.Select(m => double.Parse(m.Value)).ToList();
+                minValue = numericValues.Min();
+                maxValue = numericValues.Max();
+                avgValue = numericValues.Average();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Error calculating statistics for metric {metricName}");
+        }
+
+        // 创建时间序列数据
+        var timeSeriesList = new List<SystemMetricTimeSeriesDto>();
+        foreach (var metric in metrics.OrderBy(m => m.Timestamp))
+        {
+            timeSeriesList.Add(new SystemMetricTimeSeriesDto
+            {
+                Timestamp = metric.Timestamp,
+                Value = metric.Value
+            });
+        }
+
+        return new SystemMetricStatisticsDto
+        {
+            MetricName = metricName,
+            StartDate = startDate,
+            EndDate = endDate,
+            MinValue = minValue,
+            MaxValue = maxValue,
+            AverageValue = avgValue,
+            TimeSeries = timeSeriesList
+        };
     }
 }
