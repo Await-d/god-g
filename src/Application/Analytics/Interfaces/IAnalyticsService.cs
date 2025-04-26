@@ -22,7 +22,7 @@ public interface IAnalyticsService
     Task<List<ApiAccessLogDto>> GetApiAccessLogsAsync(
         DateTime startDate,
         DateTime endDate,
-        string routePath = null,
+        string? routePath = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -51,8 +51,8 @@ public interface IAnalyticsService
     Task<AccessStatisticsDto> GetApiAccessStatisticsAsync(
         DateTime startDate,
         DateTime endDate,
-        string groupBy = "day",
-        string routePath = null,
+        string? groupBy = "day",
+        string? routePath = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -92,7 +92,7 @@ public interface IAnalyticsService
     Task<List<SystemMetricDto>> GetSystemMetricsAsync(
         DateTime startDate,
         DateTime endDate,
-        string category = null,
+        string? category = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -160,6 +160,18 @@ public interface IAnalyticsService
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>系统指标名称列表</returns>
     Task<List<string>> GetAllSystemMetricNamesAsync(
-        string category = null,
+        string? category = null,
         CancellationToken cancellationToken = default);
+        
+    /// <summary>
+    /// 获取系统指标历史
+    /// </summary>
+    /// <param name="metricName">指标名称</param>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <returns>系统指标历史数据</returns>
+    Task<SystemMetricStatisticsDto> GetSystemMetricHistoryAsync(
+        string metricName, 
+        DateTime startDate, 
+        DateTime endDate);
 }

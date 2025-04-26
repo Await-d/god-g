@@ -229,7 +229,7 @@ public class AnalyticsService : IAnalyticsService
             var timeSeriesDto = new SystemMetricTimeSeriesDto
             {
                 Timestamp = metric.Timestamp,
-                Value = metric.Value
+                Value = double.TryParse(metric.Value, out double val) ? val : 0
             };
             timeSeriesList.Add(timeSeriesDto);
         }
@@ -326,7 +326,7 @@ public class AnalyticsService : IAnalyticsService
             timeSeriesList.Add(new SystemMetricTimeSeriesDto
             {
                 Timestamp = metric.Timestamp,
-                Value = metric.Value
+                Value = double.TryParse(metric.Value, out double val) ? val : 0
             });
         }
 

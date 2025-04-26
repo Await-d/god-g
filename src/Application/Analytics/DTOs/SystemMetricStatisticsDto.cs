@@ -1,3 +1,12 @@
+// // ******************************************************************
+// //       /\ /|       @file       SystemMetricStatisticsDto.cs
+// //       \ V/        @brief      await29
+// //       | "")       @author     Await, 285283010@qq.com
+// //       /  |
+// //      /  \\        @Modified   2025-04-23 18:34
+// //    *(__\_\        @Copyright  Copyright (c) , 2025-03-29 12:03 Await
+// // ******************************************************************
+
 using System;
 using System.Collections.Generic;
 
@@ -41,7 +50,7 @@ public class SystemMetricStatisticsDto
     /// <summary>
     /// 时间序列数据
     /// </summary>
-    public List<SystemMetricTimeSeriesDto> TimeSeries { get; set; } = new List<SystemMetricTimeSeriesDto>();
+    public List<SystemMetricTimeSeriesDto> TimeSeries { get; set; } = new();
 
     /// <summary>
     /// 统计开始日期
@@ -52,20 +61,4 @@ public class SystemMetricStatisticsDto
     /// 统计结束日期
     /// </summary>
     public DateTime EndDate { get; set; }
-}
-
-/// <summary>
-/// 系统指标时间序列DTO
-/// </summary>
-public class SystemMetricTimeSeriesDto
-{
-    /// <summary>
-    /// 时间戳
-    /// </summary>
-    public DateTime Timestamp { get; set; }
-
-    /// <summary>
-    /// 指标值
-    /// </summary>
-    public string Value { get; set; }
 }

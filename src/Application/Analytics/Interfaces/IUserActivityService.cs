@@ -19,6 +19,17 @@ namespace GodApi.Application.Analytics.Interfaces;
 /// </summary>
 public interface IUserActivityService
 {
+    /// <summary>
+    /// 记录用户活动
+    /// </summary>
+    /// <param name="activityDto">活动数据</param>
+    Task LogActivityAsync(UserActivityDto activityDto);
+
+    /// <summary>
+    /// 批量记录用户活动
+    /// </summary>
+    /// <param name="activityDtos">活动数据集合</param>
+    Task LogActivitiesBatchAsync(IEnumerable<UserActivityDto> activityDtos);
 
     /// <summary>
     /// 获取仪表盘统计数据
@@ -58,7 +69,7 @@ public interface IUserActivityService
     /// <returns>用户活动历史数据</returns>
     Task<UserActivityHistoryDto> GetUserActivityHistoryAsync(
         Guid userId,
-        string activityType = null,
+        string? activityType = null,
         DateTime? startDate = null,
         DateTime? endDate = null,
         int page = 1,
@@ -76,7 +87,7 @@ public interface IUserActivityService
     /// <returns>会话活动历史数据</returns>
     Task<SessionActivityHistoryDto> GetSessionActivityHistoryAsync(
         string sessionId,
-        string activityType = null,
+        string? activityType = null,
         DateTime? startDate = null,
         DateTime? endDate = null,
         int page = 1,
@@ -94,7 +105,7 @@ public interface IUserActivityService
     /// <returns>资源活动历史数据</returns>
     Task<ResourceActivityHistoryDto> GetResourceActivityHistoryAsync(
         Guid resourceId,
-        string resourceType = null,
+        string? resourceType = null,
         DateTime? startDate = null,
         DateTime? endDate = null,
         int page = 1,
@@ -107,7 +118,6 @@ public interface IUserActivityService
     /// <param name="endDate">结束日期</param>
     /// <returns>活动统计数据</returns>
     Task<ActivityStatisticsDto> GetActivityStatisticsAsync(DateTime startDate, DateTime endDate);
-
 
     /// <summary>
     /// 清理过期活动数据
