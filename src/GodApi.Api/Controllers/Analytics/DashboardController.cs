@@ -47,7 +47,7 @@ namespace GodApi.Api.Controllers.Analytics
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [AuthorizeRoles("Admin")]
+        [AuthorizeRoles("admin")]
         public async Task<IActionResult> GetStatistics(
             [FromQuery] string timespan = "day",
             CancellationToken cancellationToken = default)
@@ -112,7 +112,7 @@ namespace GodApi.Api.Controllers.Analytics
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [AuthorizeRoles("Admin")]
+        [AuthorizeRoles("admin")]
         public async Task<IActionResult> GetPopularRoutes(
             [FromQuery] string timespan = "day",
             [FromQuery] int limit = 10,
@@ -168,7 +168,7 @@ namespace GodApi.Api.Controllers.Analytics
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [AuthorizeRoles("Admin")]
+        [AuthorizeRoles("admin")]
         public async Task<IActionResult> GetSystemStatus(CancellationToken cancellationToken = default)
         {
             // 获取系统指标
@@ -220,7 +220,7 @@ namespace GodApi.Api.Controllers.Analytics
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        [AuthorizeRoles("Admin")]
+        [AuthorizeRoles("admin")]
         public async Task<IActionResult> GetAccessTrend(
             [FromQuery] string timespan = "day",
             [FromQuery] string interval = null,

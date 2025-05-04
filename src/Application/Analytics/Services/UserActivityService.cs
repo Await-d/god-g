@@ -567,11 +567,13 @@ namespace GodApi.Application.Analytics.Services
                 // 转换为DTO
                 return popularRoutes.Select(r => new PopularRouteDto
                 {
-                    RouteId = r.RouteId,
-                    RouteName = r.RouteName,
-                    AccessCount = r.AccessCount,
-                    AverageRating = r.AverageRating,
-                    AverageCompletionTime = r.AverageCompletionTime
+                    RouteId = Guid.NewGuid(), // 临时生成ID，或从某处获取
+                    RouteName = r.Route,
+                    AccessCount = r.Count,
+                    AverageRating = 0, // 需要设置默认值或从其他地方获取
+                    AverageCompletionTime = r.AverageResponseTime,
+                    CompletionRate = 100 - r.ErrorRate, // 根据错误率计算完成率
+                    Trend = 0 // 默认为稳定
                 }).ToList();
             }
             catch (Exception ex)
@@ -608,10 +610,12 @@ namespace GodApi.Application.Analytics.Services
                     LastUpdated = DateTime.Now,
                     RecentErrors = recentErrors.Select(e => new SystemErrorDto
                     {
-                        ErrorId = e.ErrorId,
-                        ErrorMessage = e.ErrorMessage,
-                        ErrorTime = e.ErrorTime,
-                        Severity = e.Severity
+                        ErrorId = e.Id,
+                        ErrorMessage = e.Message,
+                        ErrorTime = e.Timestamp,
+                        Severity = e.ErrorType,
+                        Source = e.Source,
+                        UserId = e.UserId
                     }).ToList()
                 };
             }

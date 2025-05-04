@@ -53,6 +53,8 @@ public static class DependencyInjection
         services.AddScoped<IUserApplicationService, UserApplicationService>();
 
         services.AddScoped<IUserActivityService, UserActivityService>();
+        
+        services.AddScoped<IApiAccessAnalyticsService, ApiAccessAnalyticsService>();
 
         ServiceCollectionExtensions.AddAutoMapper(services);
         return services;
