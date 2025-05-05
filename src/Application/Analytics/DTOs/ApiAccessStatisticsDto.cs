@@ -65,43 +65,12 @@ namespace GodApi.Application.Analytics.DTOs
         /// <summary>
         /// 端点统计信息列表
         /// </summary>
-        public List<EndpointStat> EndpointStatistics { get; set; } = new List<EndpointStat>();
+        public List<EndpointStatisticsDto> EndpointStatistics { get; set; } = new List<EndpointStatisticsDto>();
 
         /// <summary>
         /// 源IP统计信息列表
         /// </summary>
         public List<SourceStat> SourceStatistics { get; set; } = new List<SourceStat>();
-    }
-
-    /// <summary>
-    /// 端点统计信息
-    /// </summary>
-    public class EndpointStat
-    {
-        /// <summary>
-        /// 路径
-        /// </summary>
-        public string Path { get; set; }
-
-        /// <summary>
-        /// HTTP方法
-        /// </summary>
-        public string Method { get; set; }
-
-        /// <summary>
-        /// 请求数
-        /// </summary>
-        public int RequestCount { get; set; }
-
-        /// <summary>
-        /// 平均响应时间（毫秒）
-        /// </summary>
-        public double AverageResponseTime { get; set; }
-
-        /// <summary>
-        /// 成功率（百分比）
-        /// </summary>
-        public double SuccessRate { get; set; }
     }
 
     /// <summary>

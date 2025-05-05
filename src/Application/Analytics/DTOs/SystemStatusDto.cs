@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GodApi.Domain.Models.Analytics;
 
 namespace GodApi.Application.Analytics.DTOs
 {
@@ -24,19 +25,19 @@ namespace GodApi.Application.Analytics.DTOs
         public double ErrorRate { get; set; }
 
         /// <summary>
-        /// CPU使用率(%)
+        /// CPU使用率
         /// </summary>
-        public int CpuUsage { get; set; }
+        public double CpuUsage { get; set; }
 
         /// <summary>
-        /// 内存使用率(%)
+        /// 内存使用率
         /// </summary>
-        public int MemoryUsage { get; set; }
+        public double MemoryUsage { get; set; }
 
         /// <summary>
-        /// 磁盘使用率(%)
+        /// 磁盘使用率
         /// </summary>
-        public int DiskUsage { get; set; }
+        public double DiskUsage { get; set; }
 
         /// <summary>
         /// 活跃连接数
@@ -54,34 +55,13 @@ namespace GodApi.Application.Analytics.DTOs
         public DateTime LastUpdated { get; set; }
 
         /// <summary>
-        /// 最近错误记录
+        /// 最近错误列表
         /// </summary>
-        public List<SystemErrorDto> RecentErrors { get; set; } = new List<SystemErrorDto>();
+        public List<SystemError> RecentErrors { get; set; } = new List<SystemError>();
 
         /// <summary>
         /// 服务组件状态
         /// </summary>
         public List<ServiceStatusDto> Services { get; set; } = new List<ServiceStatusDto>();
-    }
-
-    /// <summary>
-    /// 服务状态DTO
-    /// </summary>
-    public class ServiceStatusDto
-    {
-        /// <summary>
-        /// 服务名称
-        /// </summary>
-        public string Name { get; set; }
-
-        /// <summary>
-        /// 服务状态: running, warning, stopped
-        /// </summary>
-        public string Status { get; set; }
-
-        /// <summary>
-        /// 运行时间(秒)
-        /// </summary>
-        public long Uptime { get; set; }
     }
 }

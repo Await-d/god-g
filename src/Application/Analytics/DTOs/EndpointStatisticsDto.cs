@@ -4,12 +4,12 @@ using System.Collections.Generic;
 namespace GodApi.Application.Analytics.DTOs
 {
     /// <summary>
-    /// API端点统计数据传输对象
+    /// 端点统计信息DTO
     /// </summary>
     public class EndpointStatisticsDto
     {
         /// <summary>
-        /// API端点路径
+        /// 路径
         /// </summary>
         public string Path { get; set; }
 
@@ -17,6 +17,21 @@ namespace GodApi.Application.Analytics.DTOs
         /// HTTP方法
         /// </summary>
         public string Method { get; set; }
+
+        /// <summary>
+        /// 请求数
+        /// </summary>
+        public int RequestCount { get; set; }
+
+        /// <summary>
+        /// 平均响应时间（毫秒）
+        /// </summary>
+        public double AverageResponseTime { get; set; }
+
+        /// <summary>
+        /// 成功率（百分比）
+        /// </summary>
+        public double SuccessRate { get; set; }
 
         /// <summary>
         /// 统计开始时间
@@ -42,11 +57,6 @@ namespace GodApi.Application.Analytics.DTOs
         /// 失败请求数
         /// </summary>
         public int FailedRequests { get; set; }
-
-        /// <summary>
-        /// 平均响应时间（毫秒）
-        /// </summary>
-        public double AverageResponseTime { get; set; }
 
         /// <summary>
         /// 最大响应时间（毫秒）

@@ -91,11 +91,36 @@ public class AnalyticsService : IAnalyticsService
         string routePath = null,
         CancellationToken cancellationToken = default)
     {
-        // 获取按时间分组的访问计数
-        var accessCounts = await _apiAccessLogRepository.GetAccessCountsByTimeAsync(
+        _logger.LogInformation($"Getting API access statistics from {startDate} to {endDate} grouped by {groupBy}");
+
+        // 获取分组访问计数
+        var accessCountsByDate = await _apiAccessLogRepository.GetAccessCountsByTimeAsync(
             startDate,
             endDate,
             groupBy,
+            routePath,
+            cancellationToken);
+
+        // 转换为字符串键的字典
+        var accessCounts = new Dictionary<string, int>();
+        foreach (var kvp in accessCountsByDate)
+        {
+            string key = kvp.Key.ToString("yyyy-MM-dd");
+            if (groupBy.Equals("hour", StringComparison.OrdinalIgnoreCase))
+            {
+                key = kvp.Key.ToString("yyyy-MM-dd HH:00");
+            }
+            else if (groupBy.Equals("month", StringComparison.OrdinalIgnoreCase))
+            {
+                key = kvp.Key.ToString("yyyy-MM");
+            }
+            accessCounts[key] = kvp.Value;
+        }
+
+        // 获取独立访问用户数
+        var uniqueUsers = await _apiAccessLogRepository.GetUniqueUserCountAsync(
+            startDate,
+            endDate,
             routePath,
             cancellationToken);
 
@@ -125,13 +150,18 @@ public class AnalyticsService : IAnalyticsService
 
         return new AccessStatisticsDto
         {
+            StartTime = startDate,
+            EndTime = endDate,
             StartDate = startDate,
             EndDate = endDate,
             AccessCounts = accessCounts,
             AverageResponseTime = responseTimeStats.average,
             MaxResponseTime = responseTimeStats.max,
             MinResponseTime = responseTimeStats.min,
+            TotalRequests = accessStats.totalAccess,
             TotalAccess = accessStats.totalAccess,
+            UniqueUsers = uniqueUsers,
+            ErrorCount = accessStats.failedRequests,
             SuccessfulRequests = accessStats.successfulRequests,
             FailedRequests = accessStats.failedRequests,
             ErrorRate = errorRate,

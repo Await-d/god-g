@@ -815,4 +815,45 @@ public class UserActivityRepository : IUserActivityRepository
             StatusCode = null // UserActivity可能没有状态码
         }).ToList();
     }
+
+    /// <summary>
+    /// 获取指定时间范围内的不同活跃用户数
+    /// </summary>
+    /// <param name="startTime">开始时间</param>
+    /// <param name="endTime">结束时间</param>
+    /// <returns>不同活跃用户数</returns>
+    public async Task<int> GetUniqueActiveUsersCountAsync(DateTime startTime, DateTime endTime)
+    {
+        return await _dbContext.UserActivities
+            .Where(a => a.Timestamp >= startTime && a.Timestamp <= endTime && a.UserId.HasValue)
+            .Select(a => a.UserId)
+            .Distinct()
+            .CountAsync();
+    }
+
+    /// <summary>
+    /// 获取指定时间范围内的活动数量
+    /// </summary>
+    /// <param name="startTime">开始时间</param>
+    /// <param name="endTime">结束时间</param>
+    /// <returns>活动数量</returns>
+    public async Task<int> GetActivityCountAsync(DateTime startTime, DateTime endTime)
+    {
+        return await _dbContext.UserActivities
+            .Where(a => a.Timestamp >= startTime && a.Timestamp <= endTime)
+            .CountAsync();
+    }
+
+    /// <summary>
+    /// 获取指定时间范围内的错误数量
+    /// </summary>
+    /// <param name="startTime">开始时间</param>
+    /// <param name="endTime">结束时间</param>
+    /// <returns>错误数量</returns>
+    public async Task<int> GetErrorCountAsync(DateTime startTime, DateTime endTime)
+    {
+        return await _dbContext.UserActivities
+            .Where(a => a.Timestamp >= startTime && a.Timestamp <= endTime && a.IsSuccessful.HasValue && !a.IsSuccessful.Value)
+            .CountAsync();
+    }
 }

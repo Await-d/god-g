@@ -137,6 +137,20 @@ namespace GodApi.Domain.Repositories.Analytics
             string groupBy = "day",
             string routePath = null,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 获取指定日期范围内独立用户数
+        /// </summary>
+        /// <param name="startDate">开始日期</param>
+        /// <param name="endDate">结束日期</param>
+        /// <param name="routePath">路由路径</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>独立用户数</returns>
+        Task<int> GetUniqueUserCountAsync(
+            DateTime startDate,
+            DateTime endDate,
+            string routePath = null,
+            CancellationToken cancellationToken = default);
     }
 
     /// <summary>

@@ -362,7 +362,7 @@ namespace GodApi.Api.Controllers.Analytics
                     "day",
                     "/api/auth/register");
 
-                return newUserActivities.TotalAccess;
+                return newUserActivities.TotalRequests;
             }
             catch (Exception)
             {
@@ -453,7 +453,7 @@ namespace GodApi.Api.Controllers.Analytics
         /// <summary>
         /// 计算路由成功率
         /// </summary>
-        private double CalculateSuccessRate(string path, ApiAccessStatisticsDto apiStats)
+        private double CalculateSuccessRate(string path, AccessStatisticsDto apiStats)
         {
             try
             {
@@ -486,7 +486,7 @@ namespace GodApi.Api.Controllers.Analytics
         /// <summary>
         /// 计算路由错误次数
         /// </summary>
-        private int CalculateErrorCount(string path, ApiAccessStatisticsDto apiStats)
+        private int CalculateErrorCount(string path, AccessStatisticsDto apiStats)
         {
             try
             {

@@ -56,5 +56,15 @@ namespace GodApi.Domain.Models.Analytics
         /// HTTP状态码
         /// </summary>
         public int? StatusCode { get; set; }
+
+        /// <summary>
+        /// 请求路径
+        /// </summary>
+        public string RequestPath { get; set; }
+
+        /// <summary>
+        /// 请求方法
+        /// </summary>
+        public string RequestMethod { get; set; }
     }
 }

@@ -255,5 +255,29 @@ namespace GodApi.Domain.Repositories.Analytics
         /// <param name="count">数量</param>
         /// <returns>错误记录列表</returns>
         Task<List<SystemError>> GetRecentErrorsAsync(int count);
+
+        /// <summary>
+        /// 获取指定时间范围内的不同活跃用户数
+        /// </summary>
+        /// <param name="startTime">开始时间</param>
+        /// <param name="endTime">结束时间</param>
+        /// <returns>不同活跃用户数</returns>
+        Task<int> GetUniqueActiveUsersCountAsync(DateTime startTime, DateTime endTime);
+
+        /// <summary>
+        /// 获取指定时间范围内的活动数量
+        /// </summary>
+        /// <param name="startTime">开始时间</param>
+        /// <param name="endTime">结束时间</param>
+        /// <returns>活动数量</returns>
+        Task<int> GetActivityCountAsync(DateTime startTime, DateTime endTime);
+
+        /// <summary>
+        /// 获取指定时间范围内的错误数量
+        /// </summary>
+        /// <param name="startTime">开始时间</param>
+        /// <param name="endTime">结束时间</param>
+        /// <returns>错误数量</returns>
+        Task<int> GetErrorCountAsync(DateTime startTime, DateTime endTime);
     }
 }

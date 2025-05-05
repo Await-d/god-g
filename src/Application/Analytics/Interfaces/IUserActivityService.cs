@@ -125,4 +125,12 @@ public interface IUserActivityService
     /// <param name="retentionDays">保留天数</param>
     /// <returns>清理的记录数</returns>
     Task<int> CleanupOldActivitiesAsync(int retentionDays);
+
+    /// <summary>
+    /// 获取平均响应时间
+    /// </summary>
+    /// <param name="startTime">开始时间</param>
+    /// <param name="endTime">结束时间</param>
+    /// <returns>平均响应时间(毫秒)</returns>
+    Task<double> GetAverageResponseTimeAsync(DateTime startTime, DateTime endTime);
 }

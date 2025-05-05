@@ -184,67 +184,46 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
         if (!string.IsNullOrEmpty(routePath))
             query = query.Where(log => log.Path == routePath);
 
-        var result = new Dictionary<DateTime, int>();
-
-        if (groupBy.ToLower() == "hour")
+        if (groupBy.Equals("hour", StringComparison.OrdinalIgnoreCase))
         {
-            var hourlyData = await query
-                .GroupBy(log => new
-                {
-                    Year = log.Timestamp.Year,
-                    Month = log.Timestamp.Month,
-                    Day = log.Timestamp.Day,
-                    Hour = log.Timestamp.Hour
-                })
-                .Select(g => new
-                {
-                    Date = new DateTime(g.Key.Year, g.Key.Month, g.Key.Day, g.Key.Hour, 0, 0),
-                    Count = g.Count()
-                })
-                .ToListAsync(cancellationToken);
-
-            foreach (var data in hourlyData)
-                result.Add(data.Date, data.Count);
+            return await query
+                .GroupBy(log => new DateTime(log.Timestamp.Year, log.Timestamp.Month, log.Timestamp.Day, log.Timestamp.Hour, 0, 0))
+                .Select(g => new { Date = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Date, x => x.Count, cancellationToken);
         }
-        else if (groupBy.ToLower() == "month")
+        else if (groupBy.Equals("month", StringComparison.OrdinalIgnoreCase))
         {
-            var monthlyData = await query
-                .GroupBy(log => new
-                {
-                    Year = log.Timestamp.Year,
-                    Month = log.Timestamp.Month
-                })
-                .Select(g => new
-                {
-                    Date = new DateTime(g.Key.Year, g.Key.Month, 1),
-                    Count = g.Count()
-                })
-                .ToListAsync(cancellationToken);
-
-            foreach (var data in monthlyData)
-                result.Add(data.Date, data.Count);
+            return await query
+                .GroupBy(log => new DateTime(log.Timestamp.Year, log.Timestamp.Month, 1))
+                .Select(g => new { Date = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Date, x => x.Count, cancellationToken);
         }
         else // default: day
         {
-            var dailyData = await query
-                .GroupBy(log => new
-                {
-                    Year = log.Timestamp.Year,
-                    Month = log.Timestamp.Month,
-                    Day = log.Timestamp.Day
-                })
-                .Select(g => new
-                {
-                    Date = new DateTime(g.Key.Year, g.Key.Month, g.Key.Day),
-                    Count = g.Count()
-                })
-                .ToListAsync(cancellationToken);
-
-            foreach (var data in dailyData)
-                result.Add(data.Date, data.Count);
+            return await query
+                .GroupBy(log => new DateTime(log.Timestamp.Year, log.Timestamp.Month, log.Timestamp.Day))
+                .Select(g => new { Date = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Date, x => x.Count, cancellationToken);
         }
+    }
 
-        return result;
+    /// <inheritdoc />
+    public async Task<int> GetUniqueUserCountAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string routePath = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate && log.UserId.HasValue);
+
+        if (!string.IsNullOrEmpty(routePath))
+            query = query.Where(log => log.Path == routePath);
+
+        return await query
+            .Select(log => log.UserId)
+            .Distinct()
+            .CountAsync(cancellationToken);
     }
 
     public async Task<Dictionary<string, int>> GetHttpMethodStatsAsync(
