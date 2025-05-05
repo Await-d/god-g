@@ -46,6 +46,14 @@ export interface AccessTrend {
     errorRate: number;
 }
 
+// 添加匹配后端实际返回的访问趋势数据结构
+export interface AccessTrendData {
+    timestamps: string[];
+    accessCounts: number[];
+    responseTimes: number[];
+    errorRates: number[];
+}
+
 export interface SystemOverview {
     totalRoutes: number;
     activeRoutes: number;
@@ -97,9 +105,9 @@ const dashboardService = {
         return response?.data ?? null;
     },
 
-    // 获取访问趋势数据
-    getAccessTrend: async (timespan: string = 'day', interval?: string): Promise<AccessTrend[] | null> => {
-        const response = await get<{ code: number, message: string, data: AccessTrend[] }>('/api/dashboard/access/trend', { timespan, interval });
+    // 获取访问趋势数据 - 修改为匹配后端实际返回结构
+    getAccessTrend: async (timespan: string = 'day', interval?: string): Promise<AccessTrendData | null> => {
+        const response = await get<{ code: number, message: string, data: AccessTrendData }>('/api/dashboard/access/trend', { timespan, interval });
         return response?.data ?? null;
     },
 
@@ -129,15 +137,15 @@ const dashboardService = {
         }
     },
 
-    // 获取请求趋势数据（映射到getAccessTrend）
+    // 获取请求趋势数据（映射到getAccessTrend）- 修改实现以适配实际数据结构
     getRequestTrends: async (timeRange: string = 'week'): Promise<RequestTrend[] | null> => {
         try {
             // 映射时间范围
             const timeRangeMap: Record<string, string> = {
-                'day': 'day',
-                'week': 'week',
-                'month': 'month',
-                'year': 'month',
+                '今日': 'day',
+                '本周': 'week',
+                '本月': 'month',
+                '全年': 'month',
             };
 
             const timespanValue = timeRangeMap[timeRange] || 'day';
@@ -145,24 +153,31 @@ const dashboardService = {
 
             if (!trendData) return null;
 
-            // 转换数据格式
-            return trendData.flatMap(item => [
-                {
-                    date: item.timestamp,
-                    value: item.accessCount,
+            // 转换为OverviewChart组件所需的数据格式
+            const result: RequestTrend[] = [];
+
+            // 遍历时间戳，组装数据
+            for (let i = 0; i < trendData.timestamps.length; i++) {
+                result.push({
+                    date: trendData.timestamps[i],
+                    value: trendData.accessCounts[i],
                     category: '访问量'
-                },
-                {
-                    date: item.timestamp,
-                    value: item.responseTime,
+                });
+
+                result.push({
+                    date: trendData.timestamps[i],
+                    value: trendData.responseTimes[i],
                     category: '响应时间(ms)'
-                },
-                {
-                    date: item.timestamp,
-                    value: item.errorRate,
+                });
+
+                result.push({
+                    date: trendData.timestamps[i],
+                    value: trendData.errorRates[i],
                     category: '错误率(%)'
-                }
-            ]);
+                });
+            }
+
+            return result;
         } catch (error) {
             console.error('获取请求趋势数据失败', error);
             return null;
