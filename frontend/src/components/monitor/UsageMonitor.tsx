@@ -4,8 +4,9 @@ import { ReloadOutlined, WarningOutlined, QuestionCircleOutlined } from '@ant-de
 import { Line, Pie } from '@ant-design/charts';
 import type { LineConfig, PieConfig } from '@ant-design/charts';
 import dayjs from 'dayjs';
+import monitorService from '@/services/monitorService';
 
-// 定义实时使用数据接口
+// 使用数据接口
 interface UsageData {
     current: {
         activeRequests: number;
@@ -37,45 +38,6 @@ interface UsageMonitorProps {
     onRefresh?: () => void; // 刷新回调
 }
 
-// 模拟数据获取函数
-const fetchUsageData = async (routeId?: string, timeRange: string = '1h'): Promise<UsageData> => {
-    // 实际项目中，这里应该是API调用
-    // 模拟网络延迟
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    // 生成一些随机数据
-    const now = new Date();
-    const history = Array.from({ length: 24 }, (_, i) => {
-        const timestamp = new Date(now.getTime() - (23 - i) * 1000 * 60 * 5); // 每5分钟一个点
-        return {
-            timestamp: timestamp.toISOString(),
-            requests: Math.floor(Math.random() * 1000),
-            responseTime: Math.random() * 500,
-            successRate: 90 + Math.random() * 10,
-            errorRate: Math.random() * 10,
-        };
-    });
-
-    return {
-        current: {
-            activeRequests: Math.floor(Math.random() * 200),
-            totalRequests: Math.floor(Math.random() * 10000),
-            successRate: 95 + Math.random() * 5,
-            errorRate: Math.random() * 5,
-            avgResponseTime: Math.random() * 300,
-            quotaUsed: Math.floor(Math.random() * 8000),
-            quotaTotal: 10000,
-        },
-        history,
-        distribution: [
-            { type: '成功请求', value: Math.floor(Math.random() * 8000) },
-            { type: '失败请求', value: Math.floor(Math.random() * 1000) },
-            { type: '超时请求', value: Math.floor(Math.random() * 500) },
-            { type: '被拒绝请求', value: Math.floor(Math.random() * 500) },
-        ],
-    };
-};
-
 /**
  * 实时使用情况监控组件
  * 
@@ -97,12 +59,103 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
         try {
             setLoading(true);
             setError(null);
-            const data = await fetchUsageData(routeId, selectedTimeRange);
-            setUsageData(data);
+            
+            // 转换时间范围
+            const apiTimespan = monitorService.convertTimeRange(selectedTimeRange as any);
+            
+            // 获取API使用概览
+            const overview = await monitorService.getApiUsageOverview(apiTimespan);
+            
+            // 获取API调用趋势-请求数
+            const requestsTrend = await monitorService.getApiUsageTrend('requests', apiTimespan);
+            
+            // 获取API调用趋势-响应时间
+            const responseTimeTrend = await monitorService.getApiUsageTrend('responseTime', apiTimespan);
+            
+            // 获取API调用趋势-错误率
+            const errorRateTrend = await monitorService.getApiUsageTrend('errorRate', apiTimespan);
+            
+            // 获取配额使用情况
+            const quotaData = await monitorService.getQuotaUsage('requests');
+            
+            // 如果所有请求都成功，构建UsageData对象
+            if (overview && requestsTrend && responseTimeTrend && errorRateTrend) {
+                // 构建历史数据点
+                const historyData = [];
+                for (let i = 0; i < requestsTrend.timestamps.length; i++) {
+                    historyData.push({
+                        timestamp: requestsTrend.timestamps[i],
+                        requests: requestsTrend.values[i],
+                        responseTime: responseTimeTrend.values[i],
+                        successRate: 100 - errorRateTrend.values[i],
+                        errorRate: errorRateTrend.values[i]
+                    });
+                }
+                
+                // 构建请求分布数据
+                const statusCodeTotal = Object.values(overview.statusCodes).reduce((sum, val) => sum + val, 0);
+                const distribution = [];
+                
+                // 成功请求 (2xx)
+                const successCodes = Object.entries(overview.statusCodes)
+                    .filter(([code]) => code.startsWith('2'))
+                    .reduce((sum, [, count]) => sum + count, 0);
+                distribution.push({
+                    type: '成功请求',
+                    value: successCodes
+                });
+                
+                // 客户端错误 (4xx)
+                const clientErrors = Object.entries(overview.statusCodes)
+                    .filter(([code]) => code.startsWith('4'))
+                    .reduce((sum, [, count]) => sum + count, 0);
+                distribution.push({
+                    type: '客户端错误',
+                    value: clientErrors
+                });
+                
+                // 服务器错误 (5xx)
+                const serverErrors = Object.entries(overview.statusCodes)
+                    .filter(([code]) => code.startsWith('5'))
+                    .reduce((sum, [, count]) => sum + count, 0);
+                distribution.push({
+                    type: '服务器错误',
+                    value: serverErrors
+                });
+                
+                // 重定向 (3xx)
+                const redirects = Object.entries(overview.statusCodes)
+                    .filter(([code]) => code.startsWith('3'))
+                    .reduce((sum, [, count]) => sum + count, 0);
+                distribution.push({
+                    type: '重定向',
+                    value: redirects
+                });
+                
+                // 构建完整的使用数据对象
+                const data: UsageData = {
+                    current: {
+                        activeRequests: overview.peakRequests || 0,
+                        totalRequests: overview.totalRequests || 0,
+                        successRate: overview.successRate || 0,
+                        errorRate: overview.errorRate || 0,
+                        avgResponseTime: overview.averageResponseTime || 0,
+                        quotaUsed: quotaData?.summary.used || 0,
+                        quotaTotal: quotaData?.summary.allocated || 10000
+                    },
+                    history: historyData,
+                    distribution
+                };
+                
+                setUsageData(data);
+            } else {
+                throw new Error('获取数据失败');
+            }
+            
             onRefresh?.();
         } catch (err) {
-            setError('获取使用数据失败，请稍后重试');
             console.error('获取使用数据失败:', err);
+            setError('获取使用数据失败，请稍后重试');
         } finally {
             setLoading(false);
         }
@@ -254,6 +307,7 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
                         ]}
                     />
                     <Button
+                        type="primary"
                         icon={<ReloadOutlined />}
                         onClick={fetchData}
                         loading={loading}
@@ -263,18 +317,20 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
                 </Space>
             </div>
 
-            {/* 当前使用情况统计数据 */}
             <Row gutter={[16, 16]}>
                 <Col xs={24} sm={12} md={6}>
                     <Card>
                         <Statistic
-                            title="活跃请求数"
-                            value={usageData?.current.activeRequests || 0}
-                            suffix={
-                                <Tooltip title="当前正在处理的请求数量">
-                                    <QuestionCircleOutlined style={{ marginLeft: 8 }} />
-                                </Tooltip>
+                            title={
+                                <span>
+                                    当前活跃请求
+                                    <Tooltip title="每分钟最高请求数">
+                                        <QuestionCircleOutlined style={{ marginLeft: 8, color: '#999' }} />
+                                    </Tooltip>
+                                </span>
                             }
+                            value={usageData?.current.activeRequests}
+                            suffix="req/min"
                             valueStyle={{ color: '#1890ff' }}
                         />
                     </Card>
@@ -283,31 +339,8 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
                     <Card>
                         <Statistic
                             title="总请求数"
-                            value={usageData?.current.totalRequests || 0}
+                            value={usageData?.current.totalRequests}
                             valueStyle={{ color: '#52c41a' }}
-                            suffix={
-                                <Tooltip title="时间段内累计请求数量">
-                                    <QuestionCircleOutlined style={{ marginLeft: 8 }} />
-                                </Tooltip>
-                            }
-                        />
-                    </Card>
-                </Col>
-                <Col xs={24} sm={12} md={6}>
-                    <Card>
-                        <Statistic
-                            title="成功率"
-                            value={usageData?.current.successRate || 0}
-                            precision={2}
-                            valueStyle={{ color: usageData?.current.successRate && usageData.current.successRate > 95 ? '#52c41a' : '#faad14' }}
-                            suffix="%"
-                        />
-                        <Progress
-                            percent={usageData?.current.successRate || 0}
-                            strokeColor={usageData?.current.successRate && usageData.current.successRate > 95 ? '#52c41a' : '#faad14'}
-                            showInfo={false}
-                            size="small"
-                            style={{ marginTop: 8 }}
                         />
                     </Card>
                 </Col>
@@ -315,96 +348,91 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
                     <Card>
                         <Statistic
                             title="平均响应时间"
-                            value={usageData?.current.avgResponseTime || 0}
-                            precision={2}
-                            valueStyle={{ color: usageData?.current.avgResponseTime && usageData.current.avgResponseTime < 200 ? '#52c41a' : '#faad14' }}
+                            value={usageData?.current.avgResponseTime}
                             suffix="ms"
-                        />
-                    </Card>
-                </Col>
-            </Row>
-
-            {/* 配额使用情况 */}
-            <Card title="配额使用情况" style={{ marginTop: 16 }}>
-                <Row gutter={16} align="middle">
-                    <Col span={18}>
-                        <Progress
-                            percent={(usageData?.current.quotaUsed || 0) / (usageData?.current.quotaTotal || 1) * 100}
-                            strokeColor={{
-                                '0%': '#108ee9',
-                                '100%': usageData?.current.quotaUsed && usageData.current.quotaTotal &&
-                                    usageData.current.quotaUsed / usageData.current.quotaTotal > 0.9 ? '#f5222d' : '#52c41a',
+                            precision={1}
+                            valueStyle={{
+                                color: usageData?.current.avgResponseTime && usageData.current.avgResponseTime > 300
+                                    ? '#f5222d'
+                                    : usageData?.current.avgResponseTime && usageData.current.avgResponseTime > 100
+                                        ? '#faad14'
+                                        : '#52c41a'
                             }}
-                            format={percent => `${percent?.toFixed(2)}%`}
-                            style={{ marginBottom: 8 }}
                         />
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>已使用: {usageData?.current.quotaUsed || 0}</span>
-                            <span>总配额: {usageData?.current.quotaTotal || 0}</span>
-                        </div>
-                    </Col>
-                    <Col span={6} style={{ textAlign: 'center' }}>
-                        {usageData?.current.quotaUsed && usageData.current.quotaTotal &&
-                            usageData.current.quotaUsed / usageData.current.quotaTotal > 0.9 && (
-                                <Alert
-                                    message="配额即将用尽"
-                                    type="warning"
-                                    showIcon
-                                    icon={<WarningOutlined />}
-                                    style={{ padding: '4px 8px' }}
-                                />
-                            )}
-                    </Col>
-                </Row>
-            </Card>
-
-            {/* 图表区域 */}
-            <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-                <Col xs={24} lg={12}>
-                    <Card title="请求历史">
-                        <div style={{ height: 300 }}>
-                            <Line {...requestHistoryConfig} />
-                        </div>
                     </Card>
                 </Col>
-                <Col xs={24} lg={12}>
-                    <Card title="响应时间">
-                        <div style={{ height: 300 }}>
-                            <Line {...responseTimeConfig} />
-                        </div>
+                <Col xs={24} sm={12} md={6}>
+                    <Card>
+                        <Statistic
+                            title={
+                                <span>
+                                    成功率
+                                    {usageData?.current.successRate && usageData.current.successRate < 99 && (
+                                        <Tooltip title="成功率低于99%">
+                                            <WarningOutlined style={{ marginLeft: 8, color: '#faad14' }} />
+                                        </Tooltip>
+                                    )}
+                                </span>
+                            }
+                            value={usageData?.current.successRate}
+                            suffix="%"
+                            precision={2}
+                            valueStyle={{
+                                color: usageData?.current.successRate && usageData.current.successRate < 95
+                                    ? '#f5222d'
+                                    : usageData?.current.successRate && usageData.current.successRate < 99
+                                        ? '#faad14'
+                                        : '#52c41a'
+                            }}
+                        />
                     </Card>
                 </Col>
             </Row>
 
             <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-                <Col xs={24} lg={12}>
-                    <Card title="请求分布">
-                        <div style={{ height: 300 }}>
-                            <Pie {...requestDistributionConfig} />
-                        </div>
+                <Col xs={24} md={18}>
+                    <Card title="请求历史">
+                        <Line {...requestHistoryConfig} loading={loading} />
                     </Card>
                 </Col>
-                <Col xs={24} lg={12}>
-                    <Card title="错误率趋势">
-                        <div style={{ height: 300 }}>
-                            <Line
-                                {...{
-                                    ...requestHistoryConfig,
-                                    yField: 'errorRate',
-                                    tooltip: {
-                                        formatter: (datum) => {
-                                            return { name: '错误率', value: `${datum.errorRate.toFixed(2)}%` };
-                                        },
-                                    },
-                                    yAxis: {
-                                        title: {
-                                            text: '错误率 (%)',
-                                        },
-                                    },
-                                    color: '#ff4d4f',
-                                } as LineConfig}
+                <Col xs={24} md={6}>
+                    <Card title="请求配额使用" style={{ height: '100%' }}>
+                        <div style={{ marginBottom: 16 }}>
+                            <Progress
+                                type="dashboard"
+                                percent={Math.round((usageData?.current.quotaUsed || 0) / (usageData?.current.quotaTotal || 1) * 100)}
+                                width={160}
+                                format={(percent) => `${percent}%`}
+                                status={
+                                    (usageData?.current.quotaUsed || 0) / (usageData?.current.quotaTotal || 1) > 0.9
+                                        ? 'exception'
+                                        : (usageData?.current.quotaUsed || 0) / (usageData?.current.quotaTotal || 1) > 0.7
+                                            ? 'normal'
+                                            : 'success'
+                                }
                             />
                         </div>
+                        <div>
+                            <Statistic
+                                title="已用 / 总配额"
+                                value={usageData?.current.quotaUsed || 0}
+                                suffix={` / ${usageData?.current.quotaTotal || 0}`}
+                                precision={0}
+                            />
+                        </div>
+                    </Card>
+                </Col>
+            </Row>
+
+            <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+                <Col xs={24} md={12}>
+                    <Card title="响应时间趋势">
+                        <Line {...responseTimeConfig} loading={loading} />
+                    </Card>
+                </Col>
+                <Col xs={24} md={12}>
+                    <Card title="请求类型分布">
+                        <Pie {...requestDistributionConfig} loading={loading} />
                     </Card>
                 </Col>
             </Row>
@@ -412,4 +440,4 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
     );
 };
 
-export default UsageMonitor; 
+export default UsageMonitor;

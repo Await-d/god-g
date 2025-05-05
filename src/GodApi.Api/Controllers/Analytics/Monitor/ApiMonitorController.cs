@@ -26,7 +26,7 @@ namespace GodApi.Api.Controllers.Analytics.Monitor
     /// </summary>
     [ApiController]
     [Route("api/monitor/api-usage")]
-    [Authorize(Policy = "MonitorPolicy")]
+    [Authorize(Policy = "admin")]
     public class ApiMonitorController : ControllerBase
     {
         private readonly ILogger<ApiMonitorController> _logger;
