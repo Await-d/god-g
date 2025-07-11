@@ -27,7 +27,7 @@ import {
     StopOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import accessControlService, { ApiToken, CreateTokenData, TokenPermission, UpdateTokenData } from '../services/accessControlService';
+import accessControlService from '../../services/accessControlService';
 
 const { Title } = Typography;
 const { Option } = Select;

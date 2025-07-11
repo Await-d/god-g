@@ -51,7 +51,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
         if (!user) return false;
         if (!route.meta.permissions) return true;
         return route.meta.permissions.some((permission) =>
-            user.permissions.includes(permission)
+            user.permissions?.includes(permission as any) || false
         );
     },
 })); 

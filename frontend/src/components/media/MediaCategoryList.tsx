@@ -366,7 +366,7 @@ const MediaCategoryList: React.FC = () => {
                     treeData={treeData}
                     expandedKeys={expandedKeys}
                     onExpand={handleExpand}
-                    onSelect={handleSelectCategory}
+                    onSelect={handleSelectCategory as any}
                     defaultExpandAll={false} // 初始不展开，由useEffect控制
                     selectable={true}
                     blockNode

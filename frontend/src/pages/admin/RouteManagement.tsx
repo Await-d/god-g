@@ -32,7 +32,7 @@ import {
     LinkOutlined,
     ExclamationCircleOutlined
 } from '@ant-design/icons';
-import routeService, { Route, RouteCreateData, RouteUpdateData, RouteVersion, CustomRoute, RouteParams } from '../services/routeService';
+import routeService from '../../services/routeService';
 import dayjs from 'dayjs';
 
 const { Title } = Typography;

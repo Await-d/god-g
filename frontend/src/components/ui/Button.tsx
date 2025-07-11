@@ -17,7 +17,7 @@ export interface ButtonProps extends AntButtonProps {
     /**
      * 按钮类型
      */
-    type?: 'primary' | 'ghost' | 'dashed' | 'link' | 'text' | 'default';
+    type?: 'primary' | 'dashed' | 'link' | 'text' | 'default';
     /**
      * 是否为危险按钮
      */

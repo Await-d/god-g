@@ -23,13 +23,13 @@ export const getSelectedMenuKeys = (pathname: string, routes: RouteConfig[]): st
                 });
 
                 if (childHasPath) {
-                    return route.path;
+                    return route.path || null;
                 }
 
                 // 递归查找更深层级的匹配
                 const foundInChildren = findParent(route.children, path);
                 if (foundInChildren) {
-                    return route.path;
+                    return route.path || null;
                 }
             }
         }
@@ -65,7 +65,7 @@ export const getOpenSubMenuKeys = (pathname: string, routes: RouteConfig[]): str
                     return child.path === path || path.startsWith(`${child.path}/`);
                 });
 
-                if (childHasPath) {
+                if (childHasPath && route.path) {
                     openKeys.push(route.path);
                 }
 
