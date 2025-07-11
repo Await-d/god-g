@@ -20,6 +20,7 @@ using GodApi.Domain.Models.Analytics;
 using GodApi.Domain.Models.Auth;
 using GodApi.Domain.Models.Content;
 using GodApi.Domain.Models.Technical;
+using GodApi.Domain.Models.Security;
 
 namespace GodApi.Infrastructure.Data;
 
@@ -115,6 +116,26 @@ public class GodApiDbContext : DbContext
     /// 自定义路由响应策略
     /// </summary>
     public DbSet<CustomRouteResponseStrategy> CustomRouteResponseStrategies { get; set; }
+
+    /// <summary>
+    /// IP访问控制
+    /// </summary>
+    public DbSet<IpAccessControl> IpAccessControls { get; set; }
+
+    /// <summary>
+    /// IP CIDR范围访问控制
+    /// </summary>
+    public DbSet<IpCidrRange> IpCidrRanges { get; set; }
+
+    /// <summary>
+    /// 频率限制规则
+    /// </summary>
+    public DbSet<RateLimitRule> RateLimitRules { get; set; }
+
+    /// <summary>
+    /// 频率限制违规记录
+    /// </summary>
+    public DbSet<RateLimitViolation> RateLimitViolations { get; set; }
 
     /// <summary>
     /// 配置模型

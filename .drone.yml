@@ -11,7 +11,17 @@ steps:
       - name: host-root
         path: /host
     commands:
+      # 清理Docker构建缓存和未标签镜像
+      - echo "🧹 清理Docker环境..."
+      - docker system prune -f --volumes
+      - docker image prune -f
+      - docker builder prune -f
+      - docker volume prune -f
+      # 清理悬空镜像（未标签的镜像）
+      - docker rmi $(docker images -f "dangling=true" -q) 2>/dev/null || echo "没有悬空镜像需要清理"
+      
       # 在宿主机上检查并创建目录结构
+      - echo "📁 创建应用目录..."
       - mkdir -p /host/volume1/docker/1panel/apps/local/godapi/config
       - mkdir -p /host/volume1/docker/1panel/apps/local/godapi/uploads
       - mkdir -p /host/volume1/docker/1panel/apps/local/godapi/data
@@ -19,10 +29,14 @@ steps:
       - chmod 755 /host/volume1/docker/1panel/apps/local/godapi/config
       - chmod 755 /host/volume1/docker/1panel/apps/local/godapi/uploads
       - chmod 755 /host/volume1/docker/1panel/apps/local/godapi/data
+      
       # 构建并部署容器
-      - docker build -t godapi:latest .
+      - echo "🔨 构建Docker镜像..."
+      - docker build -t godapi:latest . --no-cache
+      - echo "🛑 停止并移除旧容器..."
       - docker stop godapi-container || true
       - docker rm godapi-container || true
+      - echo "🚀 启动新容器..."
       - >
         docker run -d --name godapi-container 
         -p 5101:80
@@ -31,6 +45,11 @@ steps:
         -v /volume1/docker/1panel/apps/local/godapi/data:/app/data
         --restart always
         godapi:latest
+      
+      # 部署后清理
+      - echo "🧹 部署后清理..."
+      - docker image prune -f
+      - echo "✅ 部署完成！"
 
 volumes:
   - name: docker-socket

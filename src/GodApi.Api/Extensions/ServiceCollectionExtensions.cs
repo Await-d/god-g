@@ -100,5 +100,19 @@ namespace GodApi.Api.Extensions
 
             return services;
         }
+
+        /// <summary>
+        /// 添加频率限制中间件配置
+        /// </summary>
+        /// <param name="services">服务集合</param>
+        /// <param name="configuration">配置</param>
+        /// <returns>服务集合</returns>
+        public static IServiceCollection AddRateLimit(this IServiceCollection services, IConfiguration configuration)
+        {
+            // 绑定频率限制配置
+            services.Configure<GodApi.Api.Middleware.RateLimitOptions>(configuration.GetSection("RateLimit"));
+            
+            return services;
+        }
     }
 }

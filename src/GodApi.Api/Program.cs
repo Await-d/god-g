@@ -92,6 +92,12 @@ builder.Services.AddCacheServices();
 // 添加文件存储服务
 builder.Services.AddFileStorage(builder.Configuration);
 
+// 添加IP访问控制中间件配置
+builder.Services.AddIpAccessControl(builder.Configuration);
+
+// 添加频率限制中间件配置
+builder.Services.AddRateLimit(builder.Configuration);
+
 // 添加CQRS服务
 builder.Services.AddCqrs(
     typeof(GodApi.Domain.Class1).Assembly,  // 领域层程序集
@@ -146,6 +152,12 @@ app.InitializeDatabase();
 // 添加认证和授权中间件
 app.UseAuthentication();
 app.UseAuthorization();
+
+// 添加IP访问控制中间件
+app.UseIpAccessControl();
+
+// 添加频率限制中间件
+app.UseRateLimit();
 
 // 映射控制器路由
 app.MapControllers();

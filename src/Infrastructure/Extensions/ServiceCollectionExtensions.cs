@@ -11,11 +11,13 @@ using System.Reflection;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Repositories.Analytics;
 using GodApi.Domain.Repositories.Auth;
+using GodApi.Domain.Repositories.Security;
 using GodApi.Domain.Services;
 using GodApi.Domain.Services.Access;
 using GodApi.Domain.Services.Analytics;
 using GodApi.Domain.Services.Creative;
 using GodApi.Domain.Services.Route;
+using GodApi.Domain.Services.Security;
 using GodApi.Infrastructure.Data;
 using GodApi.Infrastructure.Data.Repositories;
 using GodApi.Infrastructure.DomainEvents;
@@ -76,6 +78,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IResourceQuotaService, ResourceQuotaService>();
         // 添加密码哈希服务
         services.AddScoped<IPasswordHasher, PasswordHasher>();
+
+        // 注册IP访问控制服务
+        services.AddScoped<IIpAccessControlService, IpAccessControlService>();
+        
+        // 注册频率限制服务
+        services.AddScoped<IRateLimitService, RateLimitService>();
         return services;
     }
 
@@ -297,6 +305,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserActivityRepository, UserActivityRepository>();
 
         services.AddScoped<ICustomRouteRepository, CustomRouteRepository>();
+
+        // 注册IP访问控制仓储
+        services.AddScoped<IIpAccessControlRepository, IpAccessControlRepository>();
+        
+        // 注册频率限制仓储
+        services.AddScoped<IRateLimitRepository, RateLimitRepository>();
 
         return services;
     }
