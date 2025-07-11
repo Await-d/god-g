@@ -14,7 +14,7 @@ FROM node:18-alpine AS build-frontend
 WORKDIR /app
 COPY frontend/. ./frontend/
 WORKDIR /app/frontend
-RUN npm ci
+RUN npm ci --legacy-peer-deps
 RUN npm run build
 
 # 最终镜像
