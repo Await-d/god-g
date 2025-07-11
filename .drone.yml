@@ -39,7 +39,7 @@ steps:
       - echo "🚀 启动新容器..."
       - >
         docker run -d --name godapi-container 
-        -p 5101:80
+        -p 10201:80
         -v /volume1/docker/1panel/apps/local/godapi/config:/app/config
         -v /volume1/docker/1panel/apps/local/godapi/uploads:/app/wwwroot/uploads
         -v /volume1/docker/1panel/apps/local/godapi/data:/app/data

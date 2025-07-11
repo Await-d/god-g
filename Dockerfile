@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-backend
+FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build-backend
 WORKDIR /app
 
 # 复制后端解决方案文件
@@ -18,7 +18,7 @@ RUN npm ci --legacy-peer-deps
 RUN npm run build
 
 # 最终镜像
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
 WORKDIR /app
 COPY --from=build-backend /app/out .
 COPY --from=build-frontend /app/frontend/dist ./wwwroot
