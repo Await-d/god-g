@@ -11,8 +11,6 @@ import {
     Tooltip,
     Divider,
     Alert,
-    Tabs,
-    List,
     Avatar,
     Tag,
     Collapse,
@@ -34,12 +32,9 @@ import {
     LinkedinOutlined,
     EditOutlined,
     DeleteOutlined,
-    LockOutlined,
-    UnlockOutlined,
     SettingOutlined,
     SaveOutlined,
     CloseOutlined,
-    CheckOutlined,
     ReloadOutlined
 } from '@ant-design/icons';
 import authService from '@/services/authService';
@@ -54,13 +49,11 @@ const GiteeIcon = () => (
 
 const { Option } = Select;
 const { Title, Text, Paragraph } = Typography;
-const { TabPane } = Tabs;
-const { Panel } = Collapse;
+
 
 export interface ThirdPartyAuthConfigProps {
     value?: AuthProvider[];
     onChange?: (providers: AuthProvider[]) => void;
-    readOnly?: boolean;
 }
 
 const createDefaultProvider = (type: string, name: string): AuthProvider => ({
@@ -110,8 +103,7 @@ const providerColors: Record<string, string> = {
 
 const ThirdPartyAuthConfig: React.FC<ThirdPartyAuthConfigProps> = ({
     value,
-    onChange,
-    readOnly = false
+    onChange
 }) => {
     const [authProviders, setAuthProviders] = useState<AuthProvider[]>(value || defaultProviders);
     const [activeKey, setActiveKey] = useState<string | null>(null);

@@ -70,7 +70,7 @@ const MediaCategorySelector: React.FC<MediaCategorySelectorProps> = ({
             style={{ width: '100%', ...style }}
             onChange={handleChange}
             filterOption={(input, option) =>
-                option?.children?.toString().toLowerCase().indexOf(input.toLowerCase()) >= 0 || false
+                (option?.children?.toString() || '').toLowerCase().indexOf(input.toLowerCase()) >= 0
             }
             notFoundContent={loading ? <Spin size="small" /> : null}
             disabled={disabled || loading}

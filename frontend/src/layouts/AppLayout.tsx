@@ -187,7 +187,7 @@ const AppLayout: React.FC = () => {
                                                 {route.children.map(child => (
                                                     <Route
                                                         key={child.path}
-                                                        path={child.path.replace(route.path + '/', '')}
+                                                        path={child.path?.replace((route.path || '') + '/', '') || ''}
                                                         element={
                                                             <AuthRoute
                                                                 permission={child.permission}
@@ -205,7 +205,7 @@ const AppLayout: React.FC = () => {
                                         return (
                                             <Route
                                                 key={route.path}
-                                                path={route.path.replace(/^\//, '')}
+                                                path={route.path?.replace(/^\//, '') || ''}
                                                 element={
                                                     <AuthRoute
                                                         permission={route.permission}

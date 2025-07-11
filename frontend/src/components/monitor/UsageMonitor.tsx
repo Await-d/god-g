@@ -183,7 +183,7 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
                 text: '时间',
             },
             label: {
-                formatter: (text) => dayjs(text).format('HH:mm'),
+                formatter: (text: string) => dayjs(text).format('HH:mm'),
             },
         },
         yAxis: {
@@ -192,7 +192,7 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
             },
         },
         tooltip: {
-            formatter: (datum) => {
+            formatter: (datum: any) => {
                 return { name: '请求数', value: datum.requests };
             },
         },
@@ -214,7 +214,7 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
                 text: '时间',
             },
             label: {
-                formatter: (text) => dayjs(text).format('HH:mm'),
+                formatter: (text: string) => dayjs(text).format('HH:mm'),
             },
         },
         yAxis: {
@@ -223,7 +223,7 @@ const UsageMonitor: React.FC<UsageMonitorProps> = ({
             },
         },
         tooltip: {
-            formatter: (datum) => {
+            formatter: (datum: any) => {
                 return { name: '响应时间', value: `${datum.responseTime.toFixed(2)} ms` };
             },
         },

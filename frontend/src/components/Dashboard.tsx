@@ -4,8 +4,7 @@ import {
     ApiOutlined,
     ClockCircleOutlined,
     UserOutlined,
-    RiseOutlined,
-    FallOutlined
+    RiseOutlined
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 

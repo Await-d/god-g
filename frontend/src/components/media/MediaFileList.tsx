@@ -19,7 +19,6 @@ import {
     Modal
 } from 'antd';
 import {
-    SearchOutlined,
     UploadOutlined,
     DeleteOutlined,
     EyeOutlined,
@@ -28,11 +27,9 @@ import {
     FileOutlined,
     FilePdfOutlined,
     FileZipOutlined,
-    FileUnknownOutlined,
     AppstoreOutlined,
     BarsOutlined,
     ReloadOutlined,
-    DownOutlined,
     FilterOutlined
 } from '@ant-design/icons';
 import {

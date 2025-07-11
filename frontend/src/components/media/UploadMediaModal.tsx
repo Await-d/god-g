@@ -22,7 +22,6 @@ import {
     InboxOutlined,
     FileOutlined,
     DeleteOutlined,
-    EditOutlined,
     DatabaseOutlined,
     EyeOutlined,
     UnorderedListOutlined,

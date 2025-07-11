@@ -167,7 +167,7 @@ export const getBreadcrumbItems = (pathname: string, routes: RouteConfig[]): { l
         if (route && route.label) {
             result.push({
                 label: route.label,
-                path: route.path
+                path: route.path || ''
             });
         }
     }

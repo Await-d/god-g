@@ -4,7 +4,6 @@ import {
     Button,
     Table,
     Space,
-    Tag,
     Modal,
     Form,
     Input,
@@ -27,7 +26,7 @@ import {
     StopOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import accessControlService from '../../services/accessControlService';
+import accessControlService, { ApiToken, CreateTokenData, TokenPermission, UpdateTokenData } from '../../services/accessControlService';
 
 const { Title } = Typography;
 const { Option } = Select;
@@ -147,7 +146,7 @@ const AccessControl: React.FC = () => {
         {
             title: '使用情况',
             key: 'usage',
-            render: (_, record: ApiToken) => (
+            render: (_: any, record: ApiToken) => (
                 <span>{record.currentRequestsToday} / {record.maxRequestsPerDay}</span>
             ),
         },

@@ -48,7 +48,7 @@ const MediaCategoryList: React.FC = () => {
     const [loading, setLoading] = useState<boolean>(false);
     const [treeData, setTreeData] = useState<CategoryDataNode[]>([]); // 使用扩展类型
     const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
-    const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
     const [modalVisible, setModalVisible] = useState<boolean>(false);
     const [modalType, setModalType] = useState<'create' | 'edit'>('create');
     const [parentId, setParentId] = useState<string | null>(null);
@@ -187,10 +187,7 @@ const MediaCategoryList: React.FC = () => {
         return categories.map(category => convertNode(category));
     };
 
-    // 处理选择分类
-    const handleSelectCategory = (selectedKeys: React.Key[], info: { node: EventDataNode<CategoryDataNode> }) => {
-        setSelectedKey(selectedKeys[0] as string);
-    };
+
 
     // 打开创建根分类弹窗
     const handleCreateRootCategory = () => {
@@ -366,7 +363,7 @@ const MediaCategoryList: React.FC = () => {
                     treeData={treeData}
                     expandedKeys={expandedKeys}
                     onExpand={handleExpand}
-                    onSelect={handleSelectCategory as any}
+
                     defaultExpandAll={false} // 初始不展开，由useEffect控制
                     selectable={true}
                     blockNode

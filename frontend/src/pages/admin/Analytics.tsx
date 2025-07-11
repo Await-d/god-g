@@ -150,7 +150,7 @@ const Analytics: React.FC = () => {
 
             <div style={{ marginBottom: 16 }}>
                 <Space size="large">
-                    <RangePicker onChange={(dates) => setDateRange(dates)} />
+                    <RangePicker onChange={(dates) => setDateRange(dates as any)} />
                     <Button type="primary" icon={<ReloadOutlined />}>刷新数据</Button>
                     <Button icon={<DownloadOutlined />}>导出报表</Button>
                 </Space>
