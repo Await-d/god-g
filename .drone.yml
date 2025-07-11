@@ -8,13 +8,17 @@ steps:
     volumes:
       - name: docker-socket
         path: /var/run/docker.sock
-      - name: app-config
-        path: /config
+      - name: host-root
+        path: /host
     commands:
-      # 检查并创建目录结构
-      - mkdir -p /volume1/docker/1panel/apps/local/godapi/config
-      - mkdir -p /volume1/docker/1panel/apps/local/godapi/uploads
-      - mkdir -p /volume1/docker/1panel/apps/local/godapi/data
+      # 在宿主机上检查并创建目录结构
+      - mkdir -p /host/volume1/docker/1panel/apps/local/godapi/config
+      - mkdir -p /host/volume1/docker/1panel/apps/local/godapi/uploads
+      - mkdir -p /host/volume1/docker/1panel/apps/local/godapi/data
+      # 设置目录权限
+      - chmod 755 /host/volume1/docker/1panel/apps/local/godapi/config
+      - chmod 755 /host/volume1/docker/1panel/apps/local/godapi/uploads
+      - chmod 755 /host/volume1/docker/1panel/apps/local/godapi/data
       # 构建并部署容器
       - docker build -t godapi:latest .
       - docker stop godapi-container || true
@@ -32,9 +36,9 @@ volumes:
   - name: docker-socket
     host:
       path: /var/run/docker.sock
-  - name: app-config
+  - name: host-root
     host:
-      path: /volume1/docker/1panel/apps/local/godapi/config
+      path: /
 
 trigger:
   branch:
