@@ -242,20 +242,20 @@ public class RateLimitRepository : IRateLimitRepository
         
         if (ruleId.HasValue)
         {
-            query = query.Where(v => v.RuleId == ruleId.Value);
+            query = query.Where(v => v.RateLimitRuleId == ruleId.Value);
         }
         
         if (startTime.HasValue)
         {
-            query = query.Where(v => v.Timestamp >= startTime.Value);
+            query = query.Where(v => v.ViolationTime >= startTime.Value);
         }
         
         if (endTime.HasValue)
         {
-            query = query.Where(v => v.Timestamp <= endTime.Value);
+            query = query.Where(v => v.ViolationTime <= endTime.Value);
         }
         
-        return await query.OrderByDescending(v => v.Timestamp).ToListAsync(cancellationToken);
+        return await query.OrderByDescending(v => v.ViolationTime).ToListAsync(cancellationToken);
     }
 
     /// <summary>
@@ -264,7 +264,7 @@ public class RateLimitRepository : IRateLimitRepository
     public async Task CleanupExpiredViolationsAsync(DateTime cutoffTime, CancellationToken cancellationToken = default)
     {
         var expiredViolations = await _context.RateLimitViolations
-            .Where(v => v.Timestamp < cutoffTime)
+            .Where(v => v.ViolationTime < cutoffTime)
             .ToListAsync(cancellationToken);
             
         if (expiredViolations.Any())
@@ -343,7 +343,7 @@ public class RateLimitRepository : IRateLimitRepository
     /// <summary>
     /// 固定窗口计数器递增
     /// </summary>
-    private async Task<int> IncrementFixedWindowCounter(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int expirySeconds)
+    private Task<int> IncrementFixedWindowCounter(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int expirySeconds)
     {
         var counterKey = GetCounterKey(ruleId, ipAddress, apiTokenId, requestPath);
         var resetTimeKey = $"{counterKey}_reset";
@@ -365,13 +365,13 @@ public class RateLimitRepository : IRateLimitRepository
             _cache.Set(resetTimeKey, DateTime.UtcNow.AddSeconds(expirySeconds), options);
         }
         
-        return currentCount;
+        return Task.FromResult(currentCount);
     }
 
     /// <summary>
     /// 滑动窗口计数器递增
     /// </summary>
-    private async Task<int> IncrementSlidingWindowCounter(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int windowSeconds)
+    private Task<int> IncrementSlidingWindowCounter(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int windowSeconds)
     {
         var timestampsKey = GetSlidingWindowKey(ruleId, ipAddress, apiTokenId, requestPath);
         var now = DateTime.UtcNow;
@@ -394,13 +394,13 @@ public class RateLimitRepository : IRateLimitRepository
         };
         
         _cache.Set(timestampsKey, timestamps, options);
-        return timestamps.Count;
+        return Task.FromResult(timestamps.Count);
     }
 
     /// <summary>
     /// 令牌桶计数器递增
     /// </summary>
-    private async Task<int> IncrementTokenBucketCounter(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int maxTokens, int refillIntervalSeconds)
+    private Task<int> IncrementTokenBucketCounter(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int maxTokens, int refillIntervalSeconds)
     {
         var bucketKey = GetTokenBucketKey(ruleId, ipAddress, apiTokenId, requestPath);
         var now = DateTime.UtcNow;
@@ -425,11 +425,9 @@ public class RateLimitRepository : IRateLimitRepository
         }
         
         // 尝试消费一个令牌
-        var consumedTokens = 0;
         if (bucketState.Tokens > 0)
         {
             bucketState.Tokens--;
-            consumedTokens = 1;
         }
         
         // 更新缓存
@@ -442,7 +440,7 @@ public class RateLimitRepository : IRateLimitRepository
         _cache.Set(bucketKey, bucketState, options);
         
         // 返回当前使用的令牌数（用于限流判断）
-        return maxTokens - bucketState.Tokens;
+        return Task.FromResult(maxTokens - bucketState.Tokens);
     }
 
     /// <summary>
