@@ -14,6 +14,9 @@ using GodApi.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 添加配置文件加载逻辑，支持Docker中的外部配置
+builder.Configuration.AddJsonFile("/app/config/appsettings.json", optional: true, reloadOnChange: true);
+
 // Add services to the container.
 // 使用自定义扩展方法添加OpenAPI服务
 GodApi.Api.Extensions.ServiceCollectionExtensions.AddOpenApi(builder.Services);

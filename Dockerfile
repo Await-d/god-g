@@ -26,15 +26,24 @@ COPY --from=build-frontend /app/frontend/dist ./wwwroot
 # 创建配置文件目录
 RUN mkdir -p /app/config
 
-# 创建软链接使配置文件可以从外部映射
-RUN mv /app/appsettings.json /app/config/appsettings.json && \
-    ln -s /app/config/appsettings.json /app/appsettings.json
+# 直接复制配置文件到config目录，保留原文件
+RUN cp /app/appsettings.json /app/config/appsettings.json
     
 RUN mkdir -p /app/wwwroot/config
-RUN mv /app/wwwroot/config.js /app/config/config.js && \
-    ln -s /app/config/config.js /app/wwwroot/config.js
+# 复制前端配置文件（如果存在）
+RUN if [ -f /app/wwwroot/config.js ]; then \
+        cp /app/wwwroot/config.js /app/config/config.js; \
+    else \
+        echo 'window.config = {};' > /app/config/config.js && \
+        echo 'window.config = {};' > /app/wwwroot/config.js; \
+    fi
 
 EXPOSE 80
 EXPOSE 443
 
-ENTRYPOINT ["dotnet", "GodApi.Api.dll"] 
+# 配置文件可以通过以下方式挂载：
+# docker run -v /host/config:/app/config godapi
+# /app/config/appsettings.json - 后端配置
+# /app/config/config.js - 前端配置
+
+ENTRYPOINT ["dotnet", "GodApi.Api.dll"]
