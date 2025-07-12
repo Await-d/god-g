@@ -38,8 +38,7 @@ RUN if [ -f /app/wwwroot/config.js ]; then \
         echo 'window.config = {};' > /app/wwwroot/config.js; \
     fi
 
-EXPOSE 80
-EXPOSE 443
+EXPOSE 8080
 
 # 配置文件可以通过以下方式挂载：
 # docker run -v /host/config:/app/config godapi
