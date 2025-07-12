@@ -33,7 +33,7 @@ public class IpAccessControlController : ControllerBase
             var clientIp = GetClientIpAddress();
             if (string.IsNullOrEmpty(clientIp))
             {
-                return BadRequest(ApiResult<object>.Fail("无法获取客户端IP地址"));
+                return BadRequest(ApiResult<object>.CreateFail("无法获取客户端IP地址"));
             }
 
             var isAllowed = await _ipAccessControlService.IsIpAllowedAsync(clientIp);
@@ -49,12 +49,12 @@ public class IpAccessControlController : ControllerBase
                 Message = isAllowed ? "IP被允许访问" : "IP被拒绝访问"
             };
 
-            return Ok(ApiResult<object>.Success(result));
+            return Ok(ApiResult<object>.CreateSuccess(result));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "测试IP访问控制时发生错误");
-            return StatusCode(500, ApiResult<object>.Fail("内部服务器错误"));
+            return StatusCode(500, ApiResult<object>.CreateFail("内部服务器错误"));
         }
     }
 
@@ -68,7 +68,7 @@ public class IpAccessControlController : ControllerBase
         {
             if (string.IsNullOrEmpty(request.IpAddress))
             {
-                return BadRequest(ApiResult<object>.Fail("IP地址不能为空"));
+                return BadRequest(ApiResult<object>.CreateFail("IP地址不能为空"));
             }
 
             var result = await _ipAccessControlService.AddToWhitelistAsync(
@@ -76,7 +76,7 @@ public class IpAccessControlController : ControllerBase
                 request.Reason,
                 request.ExpiresAt);
 
-            return Ok(ApiResult<object>.Success(new
+            return Ok(ApiResult<object>.CreateSuccess(new
             {
                 Id = result.Id,
                 IpAddress = result.IpAddress,
@@ -90,7 +90,7 @@ public class IpAccessControlController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "添加IP到白名单时发生错误: {IpAddress}", request.IpAddress);
-            return StatusCode(500, ApiResult<object>.Fail("内部服务器错误"));
+            return StatusCode(500, ApiResult<object>.CreateFail("内部服务器错误"));
         }
     }
 
@@ -104,7 +104,7 @@ public class IpAccessControlController : ControllerBase
         {
             if (string.IsNullOrEmpty(request.IpAddress))
             {
-                return BadRequest(ApiResult<object>.Fail("IP地址不能为空"));
+                return BadRequest(ApiResult<object>.CreateFail("IP地址不能为空"));
             }
 
             var result = await _ipAccessControlService.AddToBlacklistAsync(
@@ -112,7 +112,7 @@ public class IpAccessControlController : ControllerBase
                 request.Reason,
                 request.ExpiresAt);
 
-            return Ok(ApiResult<object>.Success(new
+            return Ok(ApiResult<object>.CreateSuccess(new
             {
                 Id = result.Id,
                 IpAddress = result.IpAddress,
@@ -126,7 +126,7 @@ public class IpAccessControlController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "添加IP到黑名单时发生错误: {IpAddress}", request.IpAddress);
-            return StatusCode(500, ApiResult<object>.Fail("内部服务器错误"));
+            return StatusCode(500, ApiResult<object>.CreateFail("内部服务器错误"));
         }
     }
 
@@ -140,7 +140,7 @@ public class IpAccessControlController : ControllerBase
         {
             var result = await _ipAccessControlService.RemoveFromWhitelistAsync(ipAddress);
             
-            return Ok(ApiResult<object>.Success(new
+            return Ok(ApiResult<object>.CreateSuccess(new
             {
                 IpAddress = ipAddress,
                 Removed = result,
@@ -150,7 +150,7 @@ public class IpAccessControlController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "从白名单移除IP时发生错误: {IpAddress}", ipAddress);
-            return StatusCode(500, ApiResult<object>.Fail("内部服务器错误"));
+            return StatusCode(500, ApiResult<object>.CreateFail("内部服务器错误"));
         }
     }
 
@@ -164,7 +164,7 @@ public class IpAccessControlController : ControllerBase
         {
             var result = await _ipAccessControlService.RemoveFromBlacklistAsync(ipAddress);
             
-            return Ok(ApiResult<object>.Success(new
+            return Ok(ApiResult<object>.CreateSuccess(new
             {
                 IpAddress = ipAddress,
                 Removed = result,
@@ -174,7 +174,7 @@ public class IpAccessControlController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "从黑名单移除IP时发生错误: {IpAddress}", ipAddress);
-            return StatusCode(500, ApiResult<object>.Fail("内部服务器错误"));
+            return StatusCode(500, ApiResult<object>.CreateFail("内部服务器错误"));
         }
     }
 

@@ -165,49 +165,49 @@ public class RateLimitRepository : IRateLimitRepository
     /// <summary>
     /// 检查IP地址是否在黑名单中
     /// </summary>
-    public async Task<bool> IsIpBlacklistedAsync(string ipAddress, CancellationToken cancellationToken = default)
+    public Task<bool> IsIpBlacklistedAsync(string ipAddress, CancellationToken cancellationToken = default)
     {
         _logger.LogWarning("IsIpBlacklistedAsync called on RateLimitRepository. " +
                           "This should be handled by IpAccessControlService instead for IP: {IpAddress}", ipAddress);
         
         // IP黑名单功能应该由IpAccessControlService处理，这里返回false
-        return false;
+        return Task.FromResult(false);
     }
 
     /// <summary>
     /// 将IP地址添加到黑名单
     /// </summary>
-    public async Task<bool> BlacklistIpAsync(string ipAddress, string reason = null, DateTime? expirationTime = null, CancellationToken cancellationToken = default)
+    public Task<bool> BlacklistIpAsync(string ipAddress, string reason = null, DateTime? expirationTime = null, CancellationToken cancellationToken = default)
     {
         _logger.LogWarning("BlacklistIpAsync called on RateLimitRepository. " +
                           "This should be handled by IpAccessControlService instead for IP: {IpAddress}", ipAddress);
         
         // IP黑名单功能应该由IpAccessControlService处理
-        return false;
+        return Task.FromResult(false);
     }
 
     /// <summary>
     /// 从黑名单中移除IP地址
     /// </summary>
-    public async Task<bool> RemoveIpFromBlacklistAsync(string ipAddress, CancellationToken cancellationToken = default)
+    public Task<bool> RemoveIpFromBlacklistAsync(string ipAddress, CancellationToken cancellationToken = default)
     {
         _logger.LogWarning("RemoveIpFromBlacklistAsync called on RateLimitRepository. " +
                           "This should be handled by IpAccessControlService instead for IP: {IpAddress}", ipAddress);
         
         // IP黑名单功能应该由IpAccessControlService处理
-        return false;
+        return Task.FromResult(false);
     }
 
     /// <summary>
     /// 获取活跃的频率限制规则
     /// </summary>
-    public async Task<List<RateLimitRule>> GetActiveRulesAsync(string? endpoint = null, string? method = null, CancellationToken cancellationToken = default)
+    public async Task<List<RateLimitRule>> GetActiveRulesAsync(string endpoint = null, string method = null, CancellationToken cancellationToken = default)
     {
         var query = _context.RateLimitRules.Where(r => r.IsEnabled);
         
         if (!string.IsNullOrEmpty(endpoint))
         {
-            query = query.Where(r => r.Endpoint == endpoint || r.Endpoint == "*");
+            query = query.Where(r => r.PathPattern == endpoint || r.PathPattern == "*");
         }
         
         if (!string.IsNullOrEmpty(method))
@@ -231,7 +231,7 @@ public class RateLimitRepository : IRateLimitRepository
     /// <summary>
     /// 获取违规记录
     /// </summary>
-    public async Task<List<RateLimitViolation>> GetViolationsAsync(string? ipAddress = null, Guid? ruleId = null, DateTime? startTime = null, DateTime? endTime = null, CancellationToken cancellationToken = default)
+    public async Task<List<RateLimitViolation>> GetViolationsAsync(string ipAddress = null, Guid? ruleId = null, DateTime? startTime = null, DateTime? endTime = null, CancellationToken cancellationToken = default)
     {
         var query = _context.RateLimitViolations.AsQueryable();
         
@@ -315,10 +315,11 @@ public class RateLimitRepository : IRateLimitRepository
     /// <summary>
     /// 重置请求计数器
     /// </summary>
-    public async Task ResetRequestCounterAsync(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, CancellationToken cancellationToken = default)
+    public Task ResetRequestCounterAsync(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, CancellationToken cancellationToken = default)
     {
         var counterKey = GetCounterKey(ruleId, ipAddress, apiTokenId, requestPath);
         _cache.Remove(counterKey);
+        return Task.CompletedTask;
     }
 
     /// <summary>

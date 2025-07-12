@@ -50,12 +50,12 @@ public class RateLimitController : ControllerBase
         try
         {
             var rules = await _rateLimitService.GetAllRulesAsync(includeDisabled, cancellationToken);
-            return ApiResult<List<RateLimitRule>>.Success(rules);
+            return ApiResult<List<RateLimitRule>>.CreateSuccess(rules);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting all rate limit rules");
-            return ApiResult<List<RateLimitRule>>.Error("获取频率限制规则失败");
+            return ApiResult<List<RateLimitRule>>.CreateFail("获取频率限制规则失败");
         }
     }
 
@@ -75,15 +75,15 @@ public class RateLimitController : ControllerBase
             var rule = await _rateLimitService.GetRuleAsync(ruleId, cancellationToken);
             if (rule == null)
             {
-                return ApiResult<RateLimitRule>.Error("频率限制规则不存在");
+                return ApiResult<RateLimitRule>.CreateFail("频率限制规则不存在");
             }
 
-            return ApiResult<RateLimitRule>.Success(rule);
+            return ApiResult<RateLimitRule>.CreateSuccess(rule);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting rate limit rule {RuleId}", ruleId);
-            return ApiResult<RateLimitRule>.Error("获取频率限制规则失败");
+            return ApiResult<RateLimitRule>.CreateFail("获取频率限制规则失败");
         }
     }
 
@@ -117,16 +117,16 @@ public class RateLimitController : ControllerBase
             _logger.LogInformation("Created rate limit rule: {RuleName} by user {UserId}", 
                 rule.Name, User.Identity?.Name);
 
-            return ApiResult<RateLimitRule>.Success(rule);
+            return ApiResult<RateLimitRule>.CreateSuccess(rule);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<RateLimitRule>.Error(ex.Message);
+            return ApiResult<RateLimitRule>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error creating rate limit rule");
-            return ApiResult<RateLimitRule>.Error("创建频率限制规则失败");
+            return ApiResult<RateLimitRule>.CreateFail("创建频率限制规则失败");
         }
     }
 
@@ -163,16 +163,16 @@ public class RateLimitController : ControllerBase
             _logger.LogInformation("Updated rate limit rule: {RuleId} by user {UserId}", 
                 ruleId, User.Identity?.Name);
 
-            return ApiResult<RateLimitRule>.Success(rule);
+            return ApiResult<RateLimitRule>.CreateSuccess(rule);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<RateLimitRule>.Error(ex.Message);
+            return ApiResult<RateLimitRule>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating rate limit rule {RuleId}", ruleId);
-            return ApiResult<RateLimitRule>.Error("更新频率限制规则失败");
+            return ApiResult<RateLimitRule>.CreateFail("更新频率限制规则失败");
         }
     }
 
@@ -194,12 +194,12 @@ public class RateLimitController : ControllerBase
             _logger.LogInformation("Deleted rate limit rule: {RuleId} by user {UserId}", 
                 ruleId, User.Identity?.Name);
 
-            return ApiResult<bool>.Success(success);
+            return ApiResult<bool>.CreateSuccess(success);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting rate limit rule {RuleId}", ruleId);
-            return ApiResult<bool>.Error("删除频率限制规则失败");
+            return ApiResult<bool>.CreateFail("删除频率限制规则失败");
         }
     }
 
@@ -221,16 +221,16 @@ public class RateLimitController : ControllerBase
             _logger.LogInformation("Enabled rate limit rule: {RuleId} by user {UserId}", 
                 ruleId, User.Identity?.Name);
 
-            return ApiResult<bool>.Success(success);
+            return ApiResult<bool>.CreateSuccess(success);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<bool>.Error(ex.Message);
+            return ApiResult<bool>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error enabling rate limit rule {RuleId}", ruleId);
-            return ApiResult<bool>.Error("启用频率限制规则失败");
+            return ApiResult<bool>.CreateFail("启用频率限制规则失败");
         }
     }
 
@@ -252,16 +252,16 @@ public class RateLimitController : ControllerBase
             _logger.LogInformation("Disabled rate limit rule: {RuleId} by user {UserId}", 
                 ruleId, User.Identity?.Name);
 
-            return ApiResult<bool>.Success(success);
+            return ApiResult<bool>.CreateSuccess(success);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<bool>.Error(ex.Message);
+            return ApiResult<bool>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error disabling rate limit rule {RuleId}", ruleId);
-            return ApiResult<bool>.Error("禁用频率限制规则失败");
+            return ApiResult<bool>.CreateFail("禁用频率限制规则失败");
         }
     }
 
@@ -295,16 +295,16 @@ public class RateLimitController : ControllerBase
                 Method = request.Method
             };
 
-            return ApiResult<ClientRequestCountResponse>.Success(response);
+            return ApiResult<ClientRequestCountResponse>.CreateSuccess(response);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<ClientRequestCountResponse>.Error(ex.Message);
+            return ApiResult<ClientRequestCountResponse>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting client request count");
-            return ApiResult<ClientRequestCountResponse>.Error("获取客户端请求计数失败");
+            return ApiResult<ClientRequestCountResponse>.CreateFail("获取客户端请求计数失败");
         }
     }
 
@@ -329,16 +329,16 @@ public class RateLimitController : ControllerBase
             _logger.LogInformation("Reset rate limit counters for IP: {IpAddress}, TokenId: {TokenId} by user {UserId}", 
                 request.IpAddress, request.ApiTokenId, User.Identity?.Name);
 
-            return ApiResult<bool>.Success(success);
+            return ApiResult<bool>.CreateSuccess(success);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<bool>.Error(ex.Message);
+            return ApiResult<bool>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error resetting client counters");
-            return ApiResult<bool>.Error("重置客户端计数器失败");
+            return ApiResult<bool>.CreateFail("重置客户端计数器失败");
         }
     }
 
@@ -366,12 +366,12 @@ public class RateLimitController : ControllerBase
             var violations = await _rateLimitService.GetViolationsAsync(
                 startTime, endTime, ipAddress, apiTokenId, pathPattern, cancellationToken);
 
-            return ApiResult<List<RateLimitViolation>>.Success(violations);
+            return ApiResult<List<RateLimitViolation>>.CreateSuccess(violations);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting rate limit violations");
-            return ApiResult<List<RateLimitViolation>>.Error("获取频率限制违规记录失败");
+            return ApiResult<List<RateLimitViolation>>.CreateFail("获取频率限制违规记录失败");
         }
     }
 
@@ -411,16 +411,16 @@ public class RateLimitController : ControllerBase
                 TestRequest = request
             };
 
-            return ApiResult<RateLimitTestResponse>.Success(response);
+            return ApiResult<RateLimitTestResponse>.CreateSuccess(response);
         }
         catch (ArgumentException ex)
         {
-            return ApiResult<RateLimitTestResponse>.Error(ex.Message);
+            return ApiResult<RateLimitTestResponse>.CreateFail(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error testing rate limit");
-            return ApiResult<RateLimitTestResponse>.Error("测试频率限制失败");
+            return ApiResult<RateLimitTestResponse>.CreateFail("测试频率限制失败");
         }
     }
 }
