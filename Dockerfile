@@ -31,7 +31,7 @@ RUN mv /app/appsettings.json /app/config/appsettings.json && \
     ln -s /app/config/appsettings.json /app/appsettings.json
     
 RUN mkdir -p /app/wwwroot/config
-RUN cp /app/wwwroot/config.js /app/config/config.js && \
+RUN mv /app/wwwroot/config.js /app/config/config.js && \
     ln -s /app/config/config.js /app/wwwroot/config.js
 
 EXPOSE 80
