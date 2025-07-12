@@ -140,6 +140,9 @@ app.UseGlobalExceptionHandling();
 
 app.UseHttpsRedirection();
 
+// 配置默认文件（index.html） - 必须在UseStaticFiles之前
+app.UseDefaultFiles();
+
 // 添加静态文件支持
 app.UseStaticFiles();
 
@@ -167,5 +170,8 @@ app.MapControllers();
 
 // 添加动态路由中间件
 app.UseDynamicRoutes();
+
+// 配置SPA fallback，对于不匹配API路由的请求返回index.html
+app.MapFallbackToFile("index.html");
 
 app.Run();

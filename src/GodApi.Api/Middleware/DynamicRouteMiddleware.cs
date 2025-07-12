@@ -45,6 +45,13 @@ public class DynamicRouteMiddleware
     {
         // 获取请求路径
         var path = context.Request.Path.Value;
+        
+        // 过滤掉不需要检查的路径（提高性能）
+        if (ShouldSkipPath(path))
+        {
+            await _next(context);
+            return;
+        }
 
         // 尝试去掉前导斜杠
         if (path.StartsWith("/")) path = path.Substring(1);
@@ -217,5 +224,30 @@ public class DynamicRouteMiddleware
                 await context.Response.WriteAsync(result.Content ?? "");
                 break;
         }
+    }
+    
+    /// <summary>
+    /// 判断是否应该跳过路径检查（优化性能）
+    /// </summary>
+    /// <param name="path">请求路径</param>
+    /// <returns>是否跳过</returns>
+    private static bool ShouldSkipPath(string path)
+    {
+        if (string.IsNullOrEmpty(path) || path == "/")
+            return false;
+            
+        // 跳过API路由
+        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+            return true;
+            
+        // 跳过静态文件扩展名
+        var staticExtensions = new[] 
+        {
+            ".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".ico", 
+            ".svg", ".woff", ".woff2", ".ttf", ".eot", ".map", 
+            ".json", ".xml", ".txt", ".pdf", ".zip", ".mp4", ".mp3"
+        };
+        
+        return staticExtensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
     }
 }
