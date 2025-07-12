@@ -1,7 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using GodApi.Domain.Models.Security;
 using GodApi.Domain.Repositories.Security;
+using GodApi.Domain.Repositories;
 using GodApi.Infrastructure.Data;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace GodApi.Infrastructure.Data.Repositories;
 
@@ -120,32 +127,85 @@ public class IpAccessControlRepository : IIpAccessControlRepository
 
     #endregion
 
-    #region IpCidrRange 实现
+    #region IRepository<IpAccessControl> 实现
 
-    async Task<IpCidrRange> IRepository<IpCidrRange>.AddAsync(IpCidrRange entity, CancellationToken cancellationToken)
+    IQueryable<IpAccessControl> IRepository<IpAccessControl>.Query() => _context.Set<IpAccessControl>();
+
+    async Task<IpAccessControl> IRepository<IpAccessControl>.GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        => await GetByIdAsync(id, cancellationToken);
+
+    async Task<IpAccessControl> IRepository<IpAccessControl>.FirstOrDefaultAsync(Expression<Func<IpAccessControl, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpAccessControl>().FirstOrDefaultAsync(predicate, cancellationToken);
+
+    async Task<List<IpAccessControl>> IRepository<IpAccessControl>.GetAllAsync(CancellationToken cancellationToken)
+        => await _context.Set<IpAccessControl>().ToListAsync(cancellationToken);
+
+    async Task<List<IpAccessControl>> IRepository<IpAccessControl>.FindAsync(Expression<Func<IpAccessControl, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpAccessControl>().Where(predicate).ToListAsync(cancellationToken);
+
+    async Task IRepository<IpAccessControl>.AddAsync(IpAccessControl entity, CancellationToken cancellationToken)
     {
-        return await AddCidrRangeAsync(entity, cancellationToken);
+        await _context.Set<IpAccessControl>().AddAsync(entity, cancellationToken);
     }
 
-    async Task<IpCidrRange> IRepository<IpCidrRange>.UpdateAsync(IpCidrRange entity, CancellationToken cancellationToken)
-    {
-        return await UpdateCidrRangeAsync(entity, cancellationToken);
-    }
+    async Task IRepository<IpAccessControl>.AddRangeAsync(IEnumerable<IpAccessControl> entities, CancellationToken cancellationToken)
+        => await _context.Set<IpAccessControl>().AddRangeAsync(entities, cancellationToken);
 
-    async Task<bool> IRepository<IpCidrRange>.DeleteAsync(Guid id, CancellationToken cancellationToken)
-    {
-        return await DeleteCidrRangeAsync(id, cancellationToken);
-    }
+    void IRepository<IpAccessControl>.Update(IpAccessControl entity)
+        => _context.Set<IpAccessControl>().Update(entity);
+
+    void IRepository<IpAccessControl>.Remove(IpAccessControl entity)
+        => _context.Set<IpAccessControl>().Remove(entity);
+
+    void IRepository<IpAccessControl>.RemoveRange(IEnumerable<IpAccessControl> entities)
+        => _context.Set<IpAccessControl>().RemoveRange(entities);
+
+    async Task<bool> IRepository<IpAccessControl>.ExistsAsync(Expression<Func<IpAccessControl, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpAccessControl>().AnyAsync(predicate, cancellationToken);
+
+    async Task<int> IRepository<IpAccessControl>.CountAsync(Expression<Func<IpAccessControl, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpAccessControl>().CountAsync(predicate, cancellationToken);
+
+    #endregion
+
+    #region IRepository<IpCidrRange> 实现
+
+    IQueryable<IpCidrRange> IRepository<IpCidrRange>.Query() => _context.Set<IpCidrRange>();
 
     async Task<IpCidrRange> IRepository<IpCidrRange>.GetByIdAsync(Guid id, CancellationToken cancellationToken)
-    {
-        return await GetCidrRangeByIdAsync(id, cancellationToken);
-    }
+        => await GetCidrRangeByIdAsync(id, cancellationToken);
+
+    async Task<IpCidrRange> IRepository<IpCidrRange>.FirstOrDefaultAsync(Expression<Func<IpCidrRange, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpCidrRange>().FirstOrDefaultAsync(predicate, cancellationToken);
 
     async Task<List<IpCidrRange>> IRepository<IpCidrRange>.GetAllAsync(CancellationToken cancellationToken)
+        => await _context.Set<IpCidrRange>().ToListAsync(cancellationToken);
+
+    async Task<List<IpCidrRange>> IRepository<IpCidrRange>.FindAsync(Expression<Func<IpCidrRange, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpCidrRange>().Where(predicate).ToListAsync(cancellationToken);
+
+    async Task IRepository<IpCidrRange>.AddAsync(IpCidrRange entity, CancellationToken cancellationToken)
     {
-        return await GetAllCidrRangesAsync(cancellationToken: cancellationToken);
+        await _context.Set<IpCidrRange>().AddAsync(entity, cancellationToken);
     }
+
+    async Task IRepository<IpCidrRange>.AddRangeAsync(IEnumerable<IpCidrRange> entities, CancellationToken cancellationToken)
+        => await _context.Set<IpCidrRange>().AddRangeAsync(entities, cancellationToken);
+
+    void IRepository<IpCidrRange>.Update(IpCidrRange entity)
+        => _context.Set<IpCidrRange>().Update(entity);
+
+    void IRepository<IpCidrRange>.Remove(IpCidrRange entity)
+        => _context.Set<IpCidrRange>().Remove(entity);
+
+    void IRepository<IpCidrRange>.RemoveRange(IEnumerable<IpCidrRange> entities)
+        => _context.Set<IpCidrRange>().RemoveRange(entities);
+
+    async Task<bool> IRepository<IpCidrRange>.ExistsAsync(Expression<Func<IpCidrRange, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpCidrRange>().AnyAsync(predicate, cancellationToken);
+
+    async Task<int> IRepository<IpCidrRange>.CountAsync(Expression<Func<IpCidrRange, bool>> predicate, CancellationToken cancellationToken)
+        => await _context.Set<IpCidrRange>().CountAsync(predicate, cancellationToken);
 
     public async Task<IpCidrRange> AddCidrRangeAsync(IpCidrRange entity, CancellationToken cancellationToken = default)
     {
