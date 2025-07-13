@@ -38,19 +38,6 @@ export interface UserInfo {
     roles: string[];
 }
 
-/**
- * 登录请求
- */
-export interface LoginRequest {
-    /**
-     * 用户名
-     */
-    username: string;
-    /**
-     * 密码
-     */
-    password: string;
-}
 
 /**
  * 登录响应

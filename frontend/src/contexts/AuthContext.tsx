@@ -120,11 +120,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
             // 准备登录请求数据
             const loginData: LoginRequest = {
-                username,
-                password,
-                rememberMe,
-                captchaCode,
-                captchaId: captchaId || '',
+                Username: username,
+                Password: password,
+                RememberMe: rememberMe,
+                CaptchaCode: captchaCode,
+                CaptchaId: captchaId || '',
             };
 
             // 发送登录请求

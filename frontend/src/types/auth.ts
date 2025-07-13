@@ -95,11 +95,11 @@ export interface UserInfo {
 
 // 登录请求参数
 export interface LoginRequest {
-    username: string;
-    password: string;
-    rememberMe?: boolean;
-    captchaCode?: string;
-    captchaId?: string;
+    Username: string;
+    Password: string;
+    RememberMe?: boolean;
+    CaptchaCode?: string;
+    CaptchaId?: string;
 }
 
 // 注册请求参数
