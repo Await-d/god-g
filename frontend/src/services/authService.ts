@@ -83,13 +83,13 @@ const authService = {
 
     // 用户登录
     login: async (loginRequest: LoginRequest): Promise<LoginResult> => {
-        return post<LoginResult>('/api/auth/login', loginRequest);
+        return post<LoginResult>('/auth/login', loginRequest);
     },
 
     // 用户注册
     register: async (registerRequest: RegisterRequest): Promise<string> => {
         try {
-            return post<string>('/api/auth/register', registerRequest);
+            return post<string>('/auth/register', registerRequest);
         } catch (error) {
             // 确保完整传递错误
             console.error('注册请求失败:', error);
@@ -99,24 +99,24 @@ const authService = {
 
     // 用户注销
     logout: async (): Promise<boolean> => {
-        const result = await post<EmptyResponseData>('/api/auth/logout');
+        const result = await post<EmptyResponseData>('/auth/logout');
         return result ? result.success : false;
     },
 
     // 获取验证码
     getCaptcha: async (): Promise<CaptchaInfo | null> => {
-        return get<CaptchaInfo>('/api/auth/captcha');
+        return get<CaptchaInfo>('/auth/captcha');
     },
 
     // 刷新令牌
     refreshToken: async (refreshToken: string): Promise<LoginResult | null> => {
-        return post<LoginResult>('/api/auth/refresh-token', { refreshToken });
+        return post<LoginResult>('/auth/refresh-token', { refreshToken });
     },
 
     // 验证令牌
     validateToken: async (token: string): Promise<boolean> => {
         try {
-            const result = await post<boolean>('/api/auth/validate-token', { token });
+            const result = await post<boolean>('/auth/validate-token', { token });
             return result === true;
         } catch (error: any) {
             console.error('验证token失败:', error.message);
@@ -133,155 +133,155 @@ const authService = {
 
     // 验证邮箱
     verifyEmail: async (userId: string, token: string): Promise<boolean> => {
-        const result = await get<boolean>('/api/auth/verify-email', { userId, token });
+        const result = await get<boolean>('/auth/verify-email', { userId, token });
         return result === true;
     },
 
     // 重新发送验证邮件
     resendVerificationEmail: async (email: string): Promise<boolean> => {
-        const result = await post<boolean>('/api/auth/resend-verification', { email });
+        const result = await post<boolean>('/auth/resend-verification', { email });
         return result === true;
     },
 
     // 忘记密码
     forgotPassword: async (request: ForgotPasswordRequest): Promise<boolean> => {
-        const result = await post<boolean>('/api/auth/forgot-password', request);
+        const result = await post<boolean>('/auth/forgot-password', request);
         return result === true;
     },
 
     // 重置密码
     resetPassword: async (request: ResetPasswordRequest): Promise<boolean> => {
-        const result = await post<boolean>('/api/auth/reset-password', request);
+        const result = await post<boolean>('/auth/reset-password', request);
         return result === true;
     },
 
     // 修改密码
     changePassword: async (request: ChangePasswordRequest): Promise<boolean> => {
-        const result = await post<boolean>('/api/auth/change-password', request);
+        const result = await post<boolean>('/auth/change-password', request);
         return result === true;
     },
 
     // 获取第三方登录URL
     getOAuthUrl: async (request: OAuthUrlRequest): Promise<string | null> => {
-        return post<string>('/api/auth/oauth/url', request);
+        return post<string>('/auth/oauth/url', request);
     },
 
     // 第三方登录回调处理
     oauthCallback: async (request: OAuthCallbackRequest): Promise<LoginResult | null> => {
-        return post<LoginResult>('/api/auth/oauth/callback', request);
+        return post<LoginResult>('/auth/oauth/callback', request);
     },
 
     // 绑定第三方账号
     bindOAuthAccount: async (request: BindOAuthRequest): Promise<boolean> => {
-        const result = await post<boolean>('/api/auth/oauth/bind', request);
+        const result = await post<boolean>('/auth/oauth/bind', request);
         return result === true;
     },
 
     // 解绑第三方账号
     unbindOAuthAccount: async (request: UnbindOAuthRequest): Promise<boolean> => {
-        const result = await post<boolean>('/api/auth/oauth/unbind', request);
+        const result = await post<boolean>('/auth/oauth/unbind', request);
         return result === true;
     },
 
     // 获取已绑定的第三方账号
     getOAuthAccounts: async (): Promise<OAuthAccount[] | null> => {
-        return get<OAuthAccount[]>('/api/auth/oauth/accounts');
+        return get<OAuthAccount[]>('/auth/oauth/accounts');
     },
 
     // 获取API令牌列表
     getTokens: async (params?: TokenQueryParams): Promise<PaginatedData<TokenData> | null> => {
-        return get<PaginatedData<TokenData>>('/api/tokens', { params });
+        return get<PaginatedData<TokenData>>('/tokens', { params });
     },
 
     // 获取单个API令牌详情
     getToken: async (id: string): Promise<TokenData | null> => {
-        return get<TokenData>(`/api/tokens/${id}`);
+        return get<TokenData>(`/tokens/${id}`);
     },
 
     // 创建新API令牌
     createToken: async (tokenData: TokenCreateData): Promise<TokenCreateResponseData | null> => {
-        return post<TokenCreateResponseData>('/api/tokens', tokenData);
+        return post<TokenCreateResponseData>('/tokens', tokenData);
     },
 
     // 更新API令牌
     updateToken: async (id: string, tokenData: TokenUpdateData): Promise<TokenData | null> => {
-        return put<TokenData>(`/api/tokens/${id}`, tokenData);
+        return put<TokenData>(`/tokens/${id}`, tokenData);
     },
 
     // 删除API令牌
     deleteToken: async (id: string): Promise<EmptyResponseData | null> => {
-        return del<EmptyResponseData>(`/api/tokens/${id}`);
+        return del<EmptyResponseData>(`/tokens/${id}`);
     },
 
     // 激活API令牌
     activateToken: async (id: string): Promise<TokenData | null> => {
-        return patch<TokenData>(`/api/tokens/${id}/activate`);
+        return patch<TokenData>(`/tokens/${id}/activate`);
     },
 
     // 禁用API令牌
     deactivateToken: async (id: string): Promise<TokenData | null> => {
-        return patch<TokenData>(`/api/tokens/${id}/deactivate`);
+        return patch<TokenData>(`/tokens/${id}/deactivate`);
     },
 
     // 重置API令牌
     resetToken: async (id: string): Promise<TokenCreateResponseData | null> => {
-        return post<TokenCreateResponseData>(`/api/tokens/${id}/reset`);
+        return post<TokenCreateResponseData>(`/tokens/${id}/reset`);
     },
 
     // 添加路由权限
     addPermission: async (id: string, routePath: string, httpMethod: string): Promise<TokenPermission | null> => {
-        return post<TokenPermission>(`/api/tokens/${id}/permissions`, { routePath, httpMethod });
+        return post<TokenPermission>(`/tokens/${id}/permissions`, { routePath, httpMethod });
     },
 
     // 移除路由权限
     removePermission: async (id: string, permissionId: string): Promise<EmptyResponseData | null> => {
-        return del<EmptyResponseData>(`/api/tokens/${id}/permissions/${permissionId}`);
+        return del<EmptyResponseData>(`/tokens/${id}/permissions/${permissionId}`);
     },
 
     // 获取令牌使用记录
     getTokenUsage: async (id: string, startDate?: string, endDate?: string): Promise<TokenUsageData[] | null> => {
-        return get<TokenUsageData[]>(`/api/tokens/${id}/usage`, { params: { startDate, endDate } });
+        return get<TokenUsageData[]>(`/tokens/${id}/usage`, { params: { startDate, endDate } });
     },
 
     // 获取所有认证提供商
     getAuthProviders: async (): Promise<AuthProvider[]> => {
-        return get<AuthProvider[]>('/api/auth-providers');
+        return get<AuthProvider[]>('/auth-providers');
     },
 
     // 获取单个认证提供商
     getAuthProvider: async (id: string): Promise<AuthProvider | null> => {
-        return get<AuthProvider>(`/api/auth-providers/${id}`);
+        return get<AuthProvider>(`/auth-providers/${id}`);
     },
 
     // 创建认证提供商
     createAuthProvider: async (provider: Omit<AuthProvider, 'id'>): Promise<AuthProvider | null> => {
-        return post<AuthProvider>('/api/auth-providers', provider);
+        return post<AuthProvider>('/auth-providers', provider);
     },
 
     // 更新认证提供商
     updateAuthProvider: async (id: string, provider: Partial<AuthProvider>): Promise<AuthProvider | null> => {
-        return put<AuthProvider>(`/api/auth-providers/${id}`, provider);
+        return put<AuthProvider>(`/auth-providers/${id}`, provider);
     },
 
     // 启用认证提供商
     enableAuthProvider: async (id: string): Promise<AuthProvider | null> => {
-        return patch<AuthProvider>(`/api/auth-providers/${id}/enable`);
+        return patch<AuthProvider>(`/auth-providers/${id}/enable`);
     },
 
     // 禁用认证提供商
     disableAuthProvider: async (id: string): Promise<AuthProvider | null> => {
-        return patch<AuthProvider>(`/api/auth-providers/${id}/disable`);
+        return patch<AuthProvider>(`/auth-providers/${id}/disable`);
     },
 
     // 删除认证提供商
     deleteAuthProvider: async (id: string): Promise<boolean> => {
-        const result = await del<EmptyResponseData>(`/api/auth-providers/${id}`);
+        const result = await del<EmptyResponseData>(`/auth-providers/${id}`);
         return result ? result.success : false;
     },
 
     // 批量保存认证提供商配置
     saveAuthProviders: async (providers: AuthProvider[]): Promise<AuthProvider[]> => {
-        return post<AuthProvider[]>('/api/auth-providers/batch', providers);
+        return post<AuthProvider[]>('/auth-providers/batch', providers);
     }
 };
 

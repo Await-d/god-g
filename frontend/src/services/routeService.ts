@@ -10,7 +10,7 @@ import {
 } from '@/types/route';
 import mediaCategoryService from './mediaCategoryService';
 
-const baseUrl = '/api/routes';
+const baseUrl = '/routes';
 
 // 定义分页请求接口
 interface PageRequest {
@@ -124,7 +124,7 @@ const routeService = {
             };
 
             // 直接使用api调用，这种方式会被响应拦截器处理
-            const response = await post<any>('/api/routes/execute', requestData);
+            const response = await post<any>('/routes/execute', requestData);
 
             // 检查是否已经是标准API响应的data部分
             if (response &&

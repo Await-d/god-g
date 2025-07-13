@@ -89,25 +89,25 @@ export interface ResourceUsage {
 const dashboardService = {
     // 获取系统概览统计数据
     getStatistics: async (timespan: string = 'day'): Promise<DashboardStats | null> => {
-        const response = await get<{ code: number, message: string, data: DashboardStats }>('/api/dashboard/statistics', { timespan });
+        const response = await get<{ code: number, message: string, data: DashboardStats }>('/dashboard/statistics', { timespan });
         return response?.data ?? null;
     },
 
     // 获取热门路由访问统计
     getPopularRoutes: async (timespan: string = 'day', limit: number = 10): Promise<{ items: PopularRoute[], total: number } | null> => {
-        const response = await get<{ code: number, message: string, data: { items: PopularRoute[], total: number } }>('/api/dashboard/routes/popular', { timespan, limit });
+        const response = await get<{ code: number, message: string, data: { items: PopularRoute[], total: number } }>('/dashboard/routes/popular', { timespan, limit });
         return response?.data ?? null;
     },
 
     // 获取系统状态数据
     getSystemStatus: async (): Promise<SystemStatus | null> => {
-        const response = await get<{ code: number, message: string, data: SystemStatus }>('/api/dashboard/system/status');
+        const response = await get<{ code: number, message: string, data: SystemStatus }>('/dashboard/system/status');
         return response?.data ?? null;
     },
 
     // 获取访问趋势数据 - 修改为匹配后端实际返回结构
     getAccessTrend: async (timespan: string = 'day', interval?: string): Promise<AccessTrendData | null> => {
-        const response = await get<{ code: number, message: string, data: AccessTrendData }>('/api/dashboard/access/trend', { timespan, interval });
+        const response = await get<{ code: number, message: string, data: AccessTrendData }>('/dashboard/access/trend', { timespan, interval });
         return response?.data ?? null;
     },
 

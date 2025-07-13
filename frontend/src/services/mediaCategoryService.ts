@@ -58,74 +58,74 @@ export interface MediaItemCategoryRequest {
 const mediaCategoryService = {
     // 获取分类树
     getCategoryTree: async (): Promise<MediaCategoryDto[] | null> => {
-        return get<MediaCategoryDto[]>('/api/mediacategory/tree');
+        return get<MediaCategoryDto[]>('/mediacategory/tree');
     },
 
     // 获取根分类
     getRootCategories: async (): Promise<MediaCategoryDto[] | null> => {
-        return get<MediaCategoryDto[]>('/api/mediacategory/root');
+        return get<MediaCategoryDto[]>('/mediacategory/root');
     },
 
     // 获取子分类
     getChildCategories: async (parentId: string): Promise<MediaCategoryDto[] | null> => {
-        return get<MediaCategoryDto[]>(`/api/mediacategory/children/${parentId}`);
+        return get<MediaCategoryDto[]>(`/mediacategory/children/${parentId}`);
     },
 
     // 获取指定分类
     getCategory: async (id: string): Promise<MediaCategoryDto | null> => {
-        return get<MediaCategoryDto>(`/api/mediacategory/${id}`);
+        return get<MediaCategoryDto>(`/mediacategory/${id}`);
     },
 
     // 创建分类
     createCategory: async (data: MediaCategoryCreateRequest): Promise<MediaCategoryDto | null> => {
-        return post<MediaCategoryDto>('/api/mediacategory', data);
+        return post<MediaCategoryDto>('/mediacategory', data);
     },
 
     // 更新分类
     updateCategory: async (id: string, data: MediaCategoryUpdateRequest): Promise<MediaCategoryDto | null> => {
-        return put<MediaCategoryDto>(`/api/mediacategory/${id}`, data);
+        return put<MediaCategoryDto>(`/mediacategory/${id}`, data);
     },
 
     // 移动分类
     moveCategory: async (id: string, data: MediaCategoryMoveRequest): Promise<MediaCategoryDto | null> => {
-        return put<MediaCategoryDto>(`/api/mediacategory/${id}/move`, data);
+        return put<MediaCategoryDto>(`/mediacategory/${id}/move`, data);
     },
 
     // 删除分类
     deleteCategory: async (id: string): Promise<boolean> => {
-        const result = await del<ApiResponse>(`/api/mediacategory/${id}`);
+        const result = await del<ApiResponse>(`/mediacategory/${id}`);
         return result?.success || false;
     },
 
     // 激活分类
     activateCategory: async (id: string): Promise<MediaCategoryDto | null> => {
-        return put<MediaCategoryDto>(`/api/mediacategory/${id}/activate`, {});
+        return put<MediaCategoryDto>(`/mediacategory/${id}/activate`, {});
     },
 
     // 停用分类
     deactivateCategory: async (id: string): Promise<MediaCategoryDto | null> => {
-        return put<MediaCategoryDto>(`/api/mediacategory/${id}/deactivate`, {});
+        return put<MediaCategoryDto>(`/mediacategory/${id}/deactivate`, {});
     },
 
     // 获取媒体项所属的分类
     getCategoriesByMediaItem: async (mediaItemId: string): Promise<MediaCategoryDto[] | null> => {
-        return get<MediaCategoryDto[]>(`/api/mediacategory/bymediaitem/${mediaItemId}`);
+        return get<MediaCategoryDto[]>(`/mediacategory/bymediaitem/${mediaItemId}`);
     },
 
     // 获取分类下的媒体项
     getMediaItemsByCategory: async (categoryId: string, includeSubcategories: boolean = false): Promise<MediaItemDto[] | null> => {
-        return get<MediaItemDto[]>(`/api/mediacategory/${categoryId}/mediaitems`, { includeSubcategories });
+        return get<MediaItemDto[]>(`/mediacategory/${categoryId}/mediaitems`, { includeSubcategories });
     },
 
     // 将媒体项添加到分类
     addMediaItemToCategory: async (data: MediaItemCategoryRequest): Promise<boolean> => {
-        const result = await post<ApiResponse>('/api/mediacategory/addmediaitem', data);
+        const result = await post<ApiResponse>('/mediacategory/addmediaitem', data);
         return result?.success || false;
     },
 
     // 从分类中移除媒体项
     removeMediaItemFromCategory: async (data: MediaItemCategoryRequest): Promise<boolean> => {
-        const result = await post<ApiResponse>('/api/mediacategory/removemediaitem', data);
+        const result = await post<ApiResponse>('/mediacategory/removemediaitem', data);
         return result?.success || false;
     }
 };

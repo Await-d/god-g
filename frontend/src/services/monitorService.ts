@@ -314,13 +314,13 @@ export interface ReportResponse {
 const monitorService = {
   // 系统性能监控接口
   getPerformanceOverview: async (): Promise<PerformanceOverview | null> => {
-    const response = await get<{ code: number; message: string; data: PerformanceOverview }>('/api/monitor/performance/overview');
+    const response = await get<{ code: number; message: string; data: PerformanceOverview }>('/monitor/performance/overview');
     return response?.data ?? null;
   },
 
   getHistoricalPerformance: async (metric: string, timespan: string = 'day', interval?: string): Promise<HistoricalPerformanceData | null> => {
     const response = await get<{ code: number; message: string; data: HistoricalPerformanceData }>(
-      '/api/monitor/performance/history',
+      '/monitor/performance/history',
       { params: { metric, timespan, interval } }
     );
     return response?.data ?? null;
@@ -334,7 +334,7 @@ const monitorService = {
     pageSize?: number;
   }): Promise<AlertsResponse | null> => {
     const response = await get<{ code: number; message: string; data: AlertsResponse }>(
-      '/api/monitor/alerts',
+      '/monitor/alerts',
       { params }
     );
     return response?.data ?? null;
@@ -343,7 +343,7 @@ const monitorService = {
   // API调用统计接口
   getApiUsageOverview: async (timespan: string = 'day'): Promise<ApiUsageOverview | null> => {
     const response = await get<{ code: number; message: string; data: ApiUsageOverview }>(
-      '/api/monitor/api-usage/overview',
+      '/monitor/api-usage/overview',
       { params: { timespan } }
     );
     return response?.data ?? null;
@@ -351,7 +351,7 @@ const monitorService = {
 
   getApiUsageTrend: async (metric: string, timespan: string = 'day', interval?: string): Promise<ApiUsageTrend | null> => {
     const response = await get<{ code: number; message: string; data: ApiUsageTrend }>(
-      '/api/monitor/api-usage/trend',
+      '/monitor/api-usage/trend',
       { params: { metric, timespan, interval } }
     );
     return response?.data ?? null;
@@ -359,7 +359,7 @@ const monitorService = {
 
   getPopularApis: async (timespan: string = 'day', sortBy: string = 'requests', limit: number = 10): Promise<PopularApiResponse | null> => {
     const response = await get<{ code: number; message: string; data: PopularApiResponse }>(
-      '/api/monitor/api-usage/popular',
+      '/monitor/api-usage/popular',
       { params: { timespan, sortBy, limit } }
     );
     return response?.data ?? null;
@@ -375,7 +375,7 @@ const monitorService = {
     pageSize?: number;
   }): Promise<ApiLogsResponse | null> => {
     const response = await get<{ code: number; message: string; data: ApiLogsResponse }>(
-      '/api/monitor/api-usage/logs',
+      '/monitor/api-usage/logs',
       { params }
     );
     return response?.data ?? null;
@@ -384,7 +384,7 @@ const monitorService = {
   // 用户行为分析接口
   getUserActivityOverview: async (timespan: string = 'day'): Promise<UserActivityOverview | null> => {
     const response = await get<{ code: number; message: string; data: UserActivityOverview }>(
-      '/api/monitor/user-activity/overview',
+      '/monitor/user-activity/overview',
       { params: { timespan } }
     );
     return response?.data ?? null;
@@ -392,7 +392,7 @@ const monitorService = {
 
   getUserActivityTrend: async (metric: string, timespan: string = 'day', interval?: string): Promise<UserActivityTrend | null> => {
     const response = await get<{ code: number; message: string; data: UserActivityTrend }>(
-      '/api/monitor/user-activity/trend',
+      '/monitor/user-activity/trend',
       { params: { metric, timespan, interval } }
     );
     return response?.data ?? null;
@@ -400,7 +400,7 @@ const monitorService = {
 
   getGeoDistribution: async (timespan: string = 'day'): Promise<GeoDistributionResponse | null> => {
     const response = await get<{ code: number; message: string; data: GeoDistributionResponse }>(
-      '/api/monitor/user-activity/geo-distribution',
+      '/monitor/user-activity/geo-distribution',
       { params: { timespan } }
     );
     return response?.data ?? null;
@@ -409,14 +409,14 @@ const monitorService = {
   // 资源使用监控接口
   getStorageStats: async (): Promise<StorageStats | null> => {
     const response = await get<{ code: number; message: string; data: StorageStats }>(
-      '/api/monitor/resources/storage'
+      '/monitor/resources/storage'
     );
     return response?.data ?? null;
   },
 
   getStorageTrend: async (category: string = 'all', timespan: string = 'month', interval?: string): Promise<StorageTrend | null> => {
     const response = await get<{ code: number; message: string; data: StorageTrend }>(
-      '/api/monitor/resources/storage/trend',
+      '/monitor/resources/storage/trend',
       { params: { category, timespan, interval } }
     );
     return response?.data ?? null;
@@ -424,7 +424,7 @@ const monitorService = {
 
   getQuotaUsage: async (type: string, userId?: string): Promise<QuotaResponse | null> => {
     const response = await get<{ code: number; message: string; data: QuotaResponse }>(
-      '/api/monitor/resources/quota',
+      '/monitor/resources/quota',
       { params: { type, userId } }
     );
     return response?.data ?? null;
@@ -433,14 +433,14 @@ const monitorService = {
   // 监控设置接口
   getMonitorSettings: async (): Promise<MonitorSettings | null> => {
     const response = await get<{ code: number; message: string; data: MonitorSettings }>(
-      '/api/monitor/settings'
+      '/monitor/settings'
     );
     return response?.data ?? null;
   },
 
   updateMonitorSettings: async (settings: Partial<MonitorSettings>): Promise<MonitorSettings | null> => {
     const response = await post<{ code: number; message: string; data: MonitorSettings }>(
-      '/api/monitor/settings',
+      '/monitor/settings',
       settings
     );
     return response?.data ?? null;
@@ -448,7 +448,7 @@ const monitorService = {
 
   // 导出与报表接口
   exportMonitorData: async (type: string, format: 'csv' | 'excel' | 'pdf', startTime?: string, endTime?: string): Promise<Blob | null> => {
-    return get('/api/monitor/export', {
+    return get('/monitor/export', {
       params: { type, format, startTime, endTime },
       responseType: 'blob'
     }) as unknown as Promise<Blob | null>;
@@ -456,7 +456,7 @@ const monitorService = {
 
   generateReport: async (reportRequest: ReportRequest): Promise<ReportResponse | null> => {
     const response = await post<{ code: number; message: string; data: ReportResponse }>(
-      '/api/monitor/reports',
+      '/monitor/reports',
       reportRequest
     );
     return response?.data ?? null;
@@ -464,7 +464,7 @@ const monitorService = {
 
   getReportStatus: async (reportId: string): Promise<ReportResponse | null> => {
     const response = await get<{ code: number; message: string; data: ReportResponse }>(
-      `/api/monitor/reports/${reportId}`
+      `/monitor/reports/${reportId}`
     );
     return response?.data ?? null;
   },
