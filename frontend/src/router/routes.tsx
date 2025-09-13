@@ -12,7 +12,8 @@ import {
     SafetyCertificateOutlined,
     DatabaseOutlined,
     BellOutlined,
-    LockOutlined
+    LockOutlined,
+    ShieldOutlined
 } from '@ant-design/icons';
 import { Permission, UserRole } from '@/types/auth';
 import PermissionGuard from '@/components/PermissionGuard';
@@ -31,6 +32,7 @@ import OAuthCallback from '@/pages/auth/OAuthCallback'; // 导入回调页面
 import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
 import RoutePage from '@/pages/route'; // 导入路由管理页面
+import SecurityManagement from '@/pages/admin/SecurityManagement'; // 导入安全管理页面
 
 // 导入配置页面组件
 import ConfigLayout from '@/pages/config/ConfigLayout';
@@ -161,6 +163,18 @@ const routes: RouteConfig[] = [
             </PermissionGuard>
         ),
         permission: Permission.MEDIA_VIEW
+    },
+    {
+        path: '/security',
+        key: 'security',
+        label: '安全管理',
+        icon: <ShieldOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.SECURITY_VIEW}>
+                <SecurityManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.SECURITY_VIEW
     },
     {
         path: '/config',

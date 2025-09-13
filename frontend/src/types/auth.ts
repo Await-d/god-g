@@ -54,6 +54,11 @@ export enum Permission {
     MEDIA_EDIT = 'media:edit',               // 编辑媒体
     MEDIA_DELETE = 'media:delete',           // 删除媒体
 
+    // 安全管理
+    SECURITY_VIEW = 'security:view',         // 查看安全管理
+    SECURITY_MANAGE = 'security:manage',     // 管理安全设置
+    SECURITY_AUDIT = 'security:audit',       // 安全审计
+
 }
 
 /**
@@ -73,6 +78,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
         Permission.MEDIA_UPLOAD,
         Permission.MEDIA_EDIT,
         Permission.MEDIA_DELETE,
+        Permission.SECURITY_VIEW,
     ],
     [UserRole.GUEST]: [
         Permission.DASHBOARD_VIEW,
