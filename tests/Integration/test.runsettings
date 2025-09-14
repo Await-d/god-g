@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <!-- Data collection run settings -->
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <!-- XPlat code coverage data collector -->
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Exclude>
+            <ExcludeFromCodeCoverage>
+              [*]*.Program
+              [*]*.Startup
+              [*]*Tests*
+              [*]*Test*
+              [*]*.Migrations.*
+            </ExcludeFromCodeCoverage>
+          </Exclude>
+          <IncludeDirectory>
+            <Directory>src/</Directory>
+          </IncludeDirectory>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+  
+  <!-- Test run settings -->
+  <RunConfiguration>
+    <MaxCpuCount>0</MaxCpuCount>
+    <TestSessionTimeout>600000</TestSessionTimeout>
+    <TreatNoTestsAsError>false</TreatNoTestsAsError>
+  </RunConfiguration>
+  
+  <!-- MSTest settings -->
+  <MSTest>
+    <Parallelize>
+      <Workers>0</Workers>
+      <Scope>method</Scope>
+    </Parallelize>
+  </MSTest>
+  
+  <!-- xUnit settings -->
+  <xUnit>
+    <PreEnumerateTheories>false</PreEnumerateTheories>
+    <DiagnosticMessages>false</DiagnosticMessages>
+    <AppDomain>ifAvailable</AppDomain>
+  </xUnit>
+  
+  <!-- Test platform settings -->
+  <TestRunParameters>
+    <Parameter name="Environment" value="Test" />
+    <Parameter name="DatabaseProvider" value="InMemory" />
+    <Parameter name="EnableLogging" value="true" />
+    <Parameter name="LogLevel" value="Information" />
+  </TestRunParameters>
+</RunSettings>
