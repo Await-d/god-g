@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Row, Col, Card, Spin, Table, Badge, Typography, Space, Alert, Tag, Progress } from 'antd';
-import { ApiOutlined, FileOutlined, CloudOutlined, AlertOutlined, TeamOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { Row, Col, Card, Spin, Table, Badge, Typography, Space, Alert, Tag, Progress, Statistic } from 'antd';
+import { ApiOutlined, FileOutlined, CloudOutlined, AlertOutlined, TeamOutlined, ClockCircleOutlined, CrownOutlined, GiftOutlined, TrophyOutlined, DollarCircleOutlined, KeyOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import dashboardService, { SystemOverview, RequestTrend, TopRoute, ResourceUsage, SystemStatus } from '@/services/dashboardService';
 import StatCard from '@/components/Dashboard/StatCard';
 import OverviewChart from '@/components/Dashboard/OverviewChart';
 import { formatBytes } from '@/utils/format';
+import vipConfigService, { VipAnalytics } from '@/services/vipConfigService';
+import { GitAuthTest } from '@/components/admin';
+import GitCredentialService from '@/services/gitCredentialService';
+import type { GitCredentialStatistics } from '@/types/git';
 
 const { Title, Text } = Typography;
 
@@ -17,6 +21,14 @@ const Dashboard: React.FC = () => {
     const [resourceUsage, setResourceUsage] = useState<ResourceUsage[]>([]);
     const [selectedTimeRange, setSelectedTimeRange] = useState<string>('本周');
     const [error, setError] = useState<string | null>(null);
+    
+    // VIP相关状态
+    const [vipAnalytics, setVipAnalytics] = useState<VipAnalytics | null>(null);
+    const [vipLoading, setVipLoading] = useState<boolean>(false);
+
+    // Git凭据相关状态
+    const [gitStats, setGitStats] = useState<GitCredentialStatistics | null>(null);
+    const [gitLoading, setGitLoading] = useState<boolean>(false);
 
     const fetchDashboardData = async () => {
         setLoading(true);
@@ -66,8 +78,36 @@ const Dashboard: React.FC = () => {
         }
     };
 
+    // 获取VIP分析数据
+    const fetchVipAnalytics = async () => {
+        setVipLoading(true);
+        try {
+            const data = await vipConfigService.getVipAnalytics();
+            setVipAnalytics(data);
+        } catch (err) {
+            console.error('获取VIP分析数据失败', err);
+        } finally {
+            setVipLoading(false);
+        }
+    };
+
+    // 获取Git凭据统计数据
+    const fetchGitStatistics = async () => {
+        setGitLoading(true);
+        try {
+            const data = await GitCredentialService.getStatistics();
+            setGitStats(data);
+        } catch (err) {
+            console.error('获取Git凭据统计数据失败', err);
+        } finally {
+            setGitLoading(false);
+        }
+    };
+
     useEffect(() => {
         fetchDashboardData();
+        fetchVipAnalytics();
+        fetchGitStatistics();
     }, [selectedTimeRange]);
 
     const handleTimeRangeChange = (range: string) => {
@@ -209,6 +249,148 @@ const Dashboard: React.FC = () => {
                 </Col>
             </Row>
 
+            {/* VIP权益分析卡片 */}
+            <Row gutter={[16, 16]} style={{ marginTop: '16px' }}>
+                <Col span={24}>
+                    <Card
+                        title={
+                            <Space>
+                                <CrownOutlined style={{ color: '#faad14' }} />
+                                VIP权益分析概览
+                            </Space>
+                        }
+                        loading={vipLoading}
+                        style={{
+                            borderRadius: '8px',
+                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.09)'
+                        }}
+                    >
+                        {vipAnalytics ? (
+                            <Row gutter={[16, 16]}>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="VIP用户总数"
+                                        value={vipAnalytics.totalVipUsers}
+                                        prefix={<TeamOutlined />}
+                                        valueStyle={{ color: '#1890ff' }}
+                                    />
+                                </Col>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="活跃VIP用户"
+                                        value={vipAnalytics.activeVipUsers}
+                                        prefix={<CrownOutlined />}
+                                        valueStyle={{ color: '#52c41a' }}
+                                        suffix={
+                                            <span style={{ fontSize: '14px', color: 'rgba(0,0,0,0.45)' }}>
+                                                /{vipAnalytics.totalVipUsers}
+                                            </span>
+                                        }
+                                    />
+                                </Col>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="转化率"
+                                        value={vipAnalytics.conversionRate}
+                                        precision={2}
+                                        suffix="%"
+                                        prefix={<TrophyOutlined />}
+                                        valueStyle={{ 
+                                            color: vipAnalytics.conversionRate > 10 ? '#52c41a' : 
+                                                   vipAnalytics.conversionRate > 5 ? '#faad14' : '#ff4d4f' 
+                                        }}
+                                    />
+                                </Col>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="总收入"
+                                        value={vipAnalytics.totalRevenue}
+                                        precision={2}
+                                        prefix="¥"
+                                        valueStyle={{ color: '#cf1322' }}
+                                    />
+                                </Col>
+                            </Row>
+                        ) : (
+                            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                                <Spin />
+                                <div style={{ marginTop: 8 }}>加载VIP数据中...</div>
+                            </div>
+                        )}
+                    </Card>
+                </Col>
+            </Row>
+
+            {/* Git凭据统计卡片 */}
+            <Row gutter={[16, 16]} style={{ marginTop: '16px' }}>
+                <Col span={24}>
+                    <Card
+                        title={
+                            <Space>
+                                <KeyOutlined style={{ color: '#1890ff' }} />
+                                Git凭据管理概览
+                            </Space>
+                        }
+                        loading={gitLoading}
+                        style={{
+                            borderRadius: '8px',
+                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.09)'
+                        }}
+                    >
+                        {gitStats ? (
+                            <Row gutter={[16, 16]}>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="总凭据数"
+                                        value={gitStats.totalCount}
+                                        prefix={<KeyOutlined />}
+                                        valueStyle={{ color: '#1890ff' }}
+                                    />
+                                </Col>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="活跃凭据"
+                                        value={gitStats.activeCount}
+                                        prefix={<CheckCircleOutlined />}
+                                        valueStyle={{ color: '#52c41a' }}
+                                        suffix={
+                                            <span style={{ fontSize: '14px', color: 'rgba(0,0,0,0.45)' }}>
+                                                /{gitStats.totalCount}
+                                            </span>
+                                        }
+                                    />
+                                </Col>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="即将过期"
+                                        value={gitStats.expiringSoonCount}
+                                        prefix={<ClockCircleOutlined />}
+                                        valueStyle={{
+                                            color: gitStats.expiringSoonCount > 0 ? '#faad14' : '#52c41a'
+                                        }}
+                                    />
+                                </Col>
+                                <Col xs={12} sm={6}>
+                                    <Statistic
+                                        title="已过期"
+                                        value={gitStats.expiredCount}
+                                        prefix={<AlertOutlined />}
+                                        valueStyle={{
+                                            color: gitStats.expiredCount > 0 ? '#ff4d4f' : '#52c41a'
+                                        }}
+                                    />
+                                </Col>
+                            </Row>
+                        ) : (
+                            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                                <Spin />
+                                <div style={{ marginTop: 8 }}>加载Git凭据数据中...</div>
+                            </div>
+                        )}
+                    </Card>
+                </Col>
+            </Row>
+
             <Row gutter={[16, 16]} style={{ marginTop: '24px' }}>
                 <Col xs={24} lg={16}>
                     <OverviewChart
@@ -287,7 +469,7 @@ const Dashboard: React.FC = () => {
             </Row>
 
             <Row gutter={[16, 16]} style={{ marginTop: '16px' }}>
-                <Col xs={24} md={12}>
+                <Col xs={24} lg={8}>
                     <Card
                         title="热门路由"
                         loading={loading}
@@ -305,7 +487,83 @@ const Dashboard: React.FC = () => {
                         />
                     </Card>
                 </Col>
-                <Col xs={24} md={12}>
+                <Col xs={24} lg={8}>
+                    <Card
+                        title={
+                            <Space>
+                                <GiftOutlined />
+                                VIP权益使用排行
+                            </Space>
+                        }
+                        loading={vipLoading}
+                        style={{
+                            borderRadius: '8px',
+                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.09)'
+                        }}
+                    >
+                        {vipAnalytics?.benefitUsageStatistics ? (
+                            <div>
+                                {vipAnalytics.benefitUsageStatistics
+                                    .sort((a, b) => b.totalUsage - a.totalUsage)
+                                    .slice(0, 5)
+                                    .map((benefit, index) => (
+                                        <div key={benefit.benefitType} style={{ 
+                                            marginBottom: 12, 
+                                            padding: '8px 0',
+                                            borderBottom: index < 4 ? '1px solid #f0f0f0' : 'none'
+                                        }}>
+                                            <div style={{ 
+                                                display: 'flex', 
+                                                justifyContent: 'space-between', 
+                                                alignItems: 'center',
+                                                marginBottom: 4
+                                            }}>
+                                                <div>
+                                                    <Badge 
+                                                        count={benefit.popularityRank} 
+                                                        showZero 
+                                                        color={benefit.popularityRank <= 3 ? 'gold' : 'blue'} 
+                                                        size="small"
+                                                    />
+                                                    <Text style={{ marginLeft: 8, fontSize: '13px' }}>
+                                                        {vipConfigService.getBenefitTypeText(benefit.benefitType)}
+                                                    </Text>
+                                                </div>
+                                                <Text strong style={{ fontSize: '13px' }}>
+                                                    {benefit.totalUsage.toLocaleString()}
+                                                </Text>
+                                            </div>
+                                            <Progress
+                                                percent={benefit.averageUsageRate}
+                                                size="small"
+                                                showInfo={false}
+                                                strokeColor={{
+                                                    '0%': '#108ee9',
+                                                    '100%': '#87d068',
+                                                }}
+                                            />
+                                            <div style={{ 
+                                                display: 'flex', 
+                                                justifyContent: 'space-between', 
+                                                alignItems: 'center',
+                                                fontSize: '12px',
+                                                color: 'rgba(0,0,0,0.45)'
+                                            }}>
+                                                <span>{benefit.usersCount} 用户使用</span>
+                                                <span>使用率 {benefit.averageUsageRate.toFixed(1)}%</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                            </div>
+                        ) : (
+                            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                                <Spin />
+                                <div style={{ marginTop: 8 }}>加载权益数据中...</div>
+                            </div>
+                        )}
+                    </Card>
+                </Col>
+                <Col xs={24} lg={8}>
                     <Card
                         title="资源使用趋势"
                         loading={loading}

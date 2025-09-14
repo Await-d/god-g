@@ -13,7 +13,9 @@ import {
     DatabaseOutlined,
     BellOutlined,
     LockOutlined,
-    ShieldOutlined
+    SafetyCertificateOutlined as ShieldOutlined,
+    CrownOutlined,
+    KeyOutlined
 } from '@ant-design/icons';
 import { Permission, UserRole } from '@/types/auth';
 import PermissionGuard from '@/components/PermissionGuard';
@@ -33,6 +35,8 @@ import Dashboard from '@/pages/admin/Dashboard'; // 导入仪表盘页面
 import UserProfile from '@/pages/admin/UserProfile'; // 导入个人中心页面
 import RoutePage from '@/pages/route'; // 导入路由管理页面
 import SecurityManagement from '@/pages/admin/SecurityManagement'; // 导入安全管理页面
+import VipBenefitManagement from '@/pages/admin/VipBenefitManagement'; // 导入VIP权益管理页面
+import GitCredentialManagement from '@/pages/admin/GitCredentialManagement'; // 导入Git凭据管理页面
 
 // 导入配置页面组件
 import ConfigLayout from '@/pages/config/ConfigLayout';
@@ -44,6 +48,7 @@ import SecuritySettingsPage from '@/pages/config/SecuritySettingsPage';
 import SystemSettingsPage from '@/pages/config/SystemSettingsPage';
 import NotificationSettingsPage from '@/pages/config/NotificationSettingsPage';
 import StorageManagementPage from '@/pages/config/StorageManagementPage';
+import GitCredentialManager from '@/components/git/GitCredentialManager';
 
 // 未实现页面的占位组件
 const UnderDevelopmentPage: React.FC<{ pageName: string }> = ({ pageName }) => (
@@ -177,6 +182,32 @@ const routes: RouteConfig[] = [
         permission: Permission.SECURITY_VIEW
     },
     {
+        path: '/vip-management',
+        key: 'vip-management',
+        label: 'VIP权益管理',
+        icon: <CrownOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.VIP_VIEW}>
+                <VipBenefitManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.VIP_VIEW,
+        role: UserRole.ADMIN // 只有管理员可以访问
+    },
+    {
+        path: '/git-credentials',
+        key: 'git-credentials',
+        label: 'Git凭据管理',
+        icon: <KeyOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.ADMIN_VIEW}>
+                <GitCredentialManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.ADMIN_VIEW,
+        role: UserRole.ADMIN // 只有管理员可以访问
+    },
+    {
         path: '/config',
         key: 'config',
         label: '系统配置',
@@ -238,6 +269,13 @@ const routes: RouteConfig[] = [
                 label: '存储管理',
                 icon: <DatabaseOutlined />,
                 element: <StorageManagementPage />
+            },
+            {
+                path: 'git-credentials',
+                key: 'git-credentials',
+                label: 'Git凭据管理',
+                icon: <KeyOutlined />,
+                element: <GitCredentialManager />
             }
         ]
     },

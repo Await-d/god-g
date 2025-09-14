@@ -18,17 +18,22 @@ using GodApi.Domain.Services.Analytics;
 using GodApi.Domain.Services.Creative;
 using GodApi.Domain.Services.Route;
 using GodApi.Domain.Services.Security;
+using GodApi.Domain.Services.Cache;
+using GodApi.Domain.Services.Content;
+using GodApi.Domain.Services.Git;
 using GodApi.Infrastructure.Data;
 using GodApi.Infrastructure.Data.Repositories;
 using GodApi.Infrastructure.DomainEvents;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Cache;
+using GodApi.Infrastructure.Services;
 using Microsoft.Extensions.Logging;
 using GodApi.Infrastructure.Repositories;
-using GodApi.Infrastructure.Services;
+using GodApi.Domain.Repositories.Access;
+using GodApi.Domain.Repositories.Git;
+using GodApi.Infrastructure.Services.Git;
 
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
@@ -84,6 +89,19 @@ public static class ServiceCollectionExtensions
         
         // 注册频率限制服务
         services.AddScoped<IRateLimitService, RateLimitService>();
+        
+        // 注册免费路由服务
+        services.AddScoped<IFreeRouteService, FreeRouteService>();
+
+        // 注册Git认证提供者
+        services.AddScoped<IGitAuthProvider, SshKeyProvider>();
+
+        // 注册Git认证服务
+        services.AddScoped<IGitAuthService, GitAuthService>();
+
+        // 注册Git认证应用服务 (简化版本，仅支持SSH)
+        services.AddScoped<GitAuthApplicationService>();
+
         return services;
     }
 
@@ -311,6 +329,18 @@ public static class ServiceCollectionExtensions
         
         // 注册频率限制仓储
         services.AddScoped<IRateLimitRepository, RateLimitRepository>();
+        
+        // 注册免费路由仓储
+        services.AddScoped<IFreeRouteRepository, FreeRouteRepository>();
+        
+        // 注册VIP权益配置仓储
+        services.AddScoped<IVipBenefitConfigRepository, VipBenefitConfigRepository>();
+
+        // 注册Git凭据仓储
+        services.AddScoped<IGitCredentialRepository, GitCredentialRepository>();
+
+        // 注册Git认证配置仓储
+        services.AddScoped<IGitAuthConfigurationRepository, GitAuthConfigurationRepository>();
 
         return services;
     }
@@ -325,6 +355,12 @@ public static class ServiceCollectionExtensions
         // 注册内存缓存服务
         services.AddMemoryCache();
         services.AddScoped<ICacheService, MemoryCacheService>();
+        
+        // 注册免费路由配额缓存服务
+        services.AddScoped<IFreeRouteQuotaCacheService, FreeRouteQuotaCacheService>();
+        
+        // 注册VIP权益缓存服务
+        services.AddScoped<VipBenefitCacheService>();
 
         return services;
     }
