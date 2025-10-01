@@ -1,8 +1,17 @@
+// ******************************************************************
+//       /\ /|       @file       IIpAccessControlService.cs
+//       \ V/        @brief      IP Access Control Service Interface
+//       | "")       @author     Claude, AI Assistant  
+//       /  |
+//      /  \\        @Modified   2025-09-28
+//    *(__\_\        @Copyright  Copyright (c) , 2025-09-28 Claude
+// ******************************************************************
+
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
-using GodApi.Domain.Models.Security;
 
 namespace GodApi.Domain.Services.Security;
 
@@ -11,293 +20,203 @@ namespace GodApi.Domain.Services.Security;
 /// </summary>
 public interface IIpAccessControlService : IDomainService
 {
-    #region IP单地址控制
-
     /// <summary>
-    /// 将IP地址添加到白名单
+    /// 验证IP地址是否在白名单中
     /// </summary>
     /// <param name="ipAddress">IP地址</param>
-    /// <param name="reason">原因（可选）</param>
-    /// <param name="expiresAt">过期时间（可选）</param>
-    /// <param name="createdById">创建者ID（可选）</param>
+    /// <param name="whitelist">白名单列表（支持CIDR格式）</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>添加的IP访问控制记录</returns>
-    Task<IpAccessControl> AddToWhitelistAsync(
-        string ipAddress,
-        string reason = null,
-        DateTime? expiresAt = null,
-        Guid? createdById = null,
-        CancellationToken cancellationToken = default);
+    /// <returns>验证结果</returns>
+    Task<IpValidationResult> ValidateIpAsync(string ipAddress, IEnumerable<string> whitelist, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 将IP地址添加到黑名单
+    /// 验证IP地址是否在指定路由的白名单中
     /// </summary>
     /// <param name="ipAddress">IP地址</param>
-    /// <param name="reason">原因（可选）</param>
-    /// <param name="expiresAt">过期时间（可选）</param>
-    /// <param name="createdById">创建者ID（可选）</param>
+    /// <param name="routeId">路由ID</param>
     /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>添加的IP访问控制记录</returns>
-    Task<IpAccessControl> AddToBlacklistAsync(
-        string ipAddress,
-        string reason = null,
-        DateTime? expiresAt = null,
-        Guid? createdById = null,
-        CancellationToken cancellationToken = default);
+    /// <returns>验证结果</returns>
+    Task<IpValidationResult> ValidateRouteIpAsync(string ipAddress, Guid routeId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 从白名单中移除IP地址
+    /// 解析CIDR格式的IP地址段
     /// </summary>
-    /// <param name="ipAddress">IP地址</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否成功移除</returns>
-    Task<bool> RemoveFromWhitelistAsync(
-        string ipAddress,
-        CancellationToken cancellationToken = default);
+    /// <param name="cidr">CIDR格式字符串（如：192.168.1.0/24）</param>
+    /// <returns>解析结果</returns>
+    CidrRange? ParseCidr(string cidr);
 
     /// <summary>
-    /// 从黑名单中移除IP地址
+    /// 检查IP地址是否在CIDR范围内
     /// </summary>
-    /// <param name="ipAddress">IP地址</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否成功移除</returns>
-    Task<bool> RemoveFromBlacklistAsync(
-        string ipAddress,
-        CancellationToken cancellationToken = default);
+    /// <param name="ipAddress">要检查的IP地址</param>
+    /// <param name="cidrRange">CIDR范围</param>
+    /// <returns>是否在范围内</returns>
+    bool IsIpInCidrRange(IPAddress ipAddress, CidrRange cidrRange);
 
     /// <summary>
-    /// 获取IP访问控制记录
+    /// 验证IP地址格式
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>IP访问控制记录</returns>
-    Task<IpAccessControl> GetIpAccessControlAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
+    /// <param name="ipAddress">IP地址字符串</param>
+    /// <returns>是否为有效格式</returns>
+    bool IsValidIpAddress(string ipAddress);
 
     /// <summary>
-    /// 根据IP地址获取访问控制记录
+    /// 标准化IP地址格式
     /// </summary>
-    /// <param name="ipAddress">IP地址</param>
-    /// <param name="controlType">访问控制类型（可选）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>IP访问控制记录</returns>
-    Task<IpAccessControl> GetByIpAddressAsync(
-        string ipAddress,
-        IpAccessControlType? controlType = null,
-        CancellationToken cancellationToken = default);
+    /// <param name="ipAddress">IP地址字符串</param>
+    /// <returns>标准化后的IP地址</returns>
+    string? NormalizeIpAddress(string ipAddress);
+}
+
+/// <summary>
+/// IP验证结果
+/// </summary>
+public class IpValidationResult
+{
+    /// <summary>
+    /// 验证是否通过
+    /// </summary>
+    public bool IsAllowed { get; set; }
 
     /// <summary>
-    /// 获取所有IP访问控制记录
+    /// 失败原因
     /// </summary>
-    /// <param name="controlType">访问控制类型（可选）</param>
-    /// <param name="includeExpired">是否包含已过期记录</param>
-    /// <param name="includeDisabled">是否包含已禁用记录</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>IP访问控制记录列表</returns>
-    Task<List<IpAccessControl>> GetAllIpAccessControlsAsync(
-        IpAccessControlType? controlType = null,
-        bool includeExpired = false,
-        bool includeDisabled = false,
-        CancellationToken cancellationToken = default);
+    public string? FailureReason { get; set; }
 
     /// <summary>
-    /// 更新IP访问控制记录
+    /// 匹配的白名单规则
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="reason">新的原因（可选）</param>
-    /// <param name="expiresAt">新的过期时间（可选）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>更新后的记录</returns>
-    Task<IpAccessControl> UpdateIpAccessControlAsync(
-        Guid id,
-        string reason = null,
-        DateTime? expiresAt = null,
-        CancellationToken cancellationToken = default);
+    public string? MatchedRule { get; set; }
 
     /// <summary>
-    /// 启用IP访问控制记录
+    /// 标准化后的IP地址
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>更新后的记录</returns>
-    Task<IpAccessControl> EnableIpAccessControlAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
+    public string? NormalizedIp { get; set; }
 
     /// <summary>
-    /// 禁用IP访问控制记录
+    /// IP地址类型（IPv4/IPv6）
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>更新后的记录</returns>
-    Task<IpAccessControl> DisableIpAccessControlAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
+    public string? IpType { get; set; }
 
     /// <summary>
-    /// 删除IP访问控制记录
+    /// 创建成功结果
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否成功删除</returns>
-    Task<bool> DeleteIpAccessControlAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
-
-    #endregion
-
-    #region IP段(CIDR)控制
+    public static IpValidationResult Success(string matchedRule, string normalizedIp, string ipType)
+    {
+        return new IpValidationResult
+        {
+            IsAllowed = true,
+            MatchedRule = matchedRule,
+            NormalizedIp = normalizedIp,
+            IpType = ipType
+        };
+    }
 
     /// <summary>
-    /// 将IP段添加到白名单
+    /// 创建失败结果
     /// </summary>
-    /// <param name="cidrNotation">CIDR表示法（如192.168.1.0/24）</param>
-    /// <param name="reason">原因（可选）</param>
-    /// <param name="expiresAt">过期时间（可选）</param>
-    /// <param name="createdById">创建者ID（可选）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>添加的IP CIDR范围访问控制记录</returns>
-    Task<IpCidrRange> AddCidrToWhitelistAsync(
-        string cidrNotation,
-        string reason = null,
-        DateTime? expiresAt = null,
-        Guid? createdById = null,
-        CancellationToken cancellationToken = default);
+    public static IpValidationResult Failure(string reason, string? normalizedIp = null)
+    {
+        return new IpValidationResult
+        {
+            IsAllowed = false,
+            FailureReason = reason,
+            NormalizedIp = normalizedIp
+        };
+    }
+}
+
+/// <summary>
+/// CIDR地址范围
+/// </summary>
+public class CidrRange
+{
+    /// <summary>
+    /// 网络地址
+    /// </summary>
+    public IPAddress NetworkAddress { get; set; } = null!;
 
     /// <summary>
-    /// 将IP段添加到黑名单
+    /// 子网掩码长度
     /// </summary>
-    /// <param name="cidrNotation">CIDR表示法（如192.168.1.0/24）</param>
-    /// <param name="reason">原因（可选）</param>
-    /// <param name="expiresAt">过期时间（可选）</param>
-    /// <param name="createdById">创建者ID（可选）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>添加的IP CIDR范围访问控制记录</returns>
-    Task<IpCidrRange> AddCidrToBlacklistAsync(
-        string cidrNotation,
-        string reason = null,
-        DateTime? expiresAt = null,
-        Guid? createdById = null,
-        CancellationToken cancellationToken = default);
+    public int PrefixLength { get; set; }
 
     /// <summary>
-    /// 获取IP CIDR范围访问控制记录
+    /// 子网掩码
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>IP CIDR范围访问控制记录</returns>
-    Task<IpCidrRange> GetIpCidrRangeAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
+    public IPAddress SubnetMask { get; set; } = null!;
 
     /// <summary>
-    /// 获取所有IP CIDR范围访问控制记录
+    /// 地址族（IPv4/IPv6）
     /// </summary>
-    /// <param name="controlType">访问控制类型（可选）</param>
-    /// <param name="includeExpired">是否包含已过期记录</param>
-    /// <param name="includeDisabled">是否包含已禁用记录</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>IP CIDR范围访问控制记录列表</returns>
-    Task<List<IpCidrRange>> GetAllIpCidrRangesAsync(
-        IpAccessControlType? controlType = null,
-        bool includeExpired = false,
-        bool includeDisabled = false,
-        CancellationToken cancellationToken = default);
+    public System.Net.Sockets.AddressFamily AddressFamily { get; set; }
 
     /// <summary>
-    /// 更新IP CIDR范围访问控制记录
+    /// 构造函数
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="reason">新的原因（可选）</param>
-    /// <param name="expiresAt">新的过期时间（可选）</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>更新后的记录</returns>
-    Task<IpCidrRange> UpdateIpCidrRangeAsync(
-        Guid id,
-        string reason = null,
-        DateTime? expiresAt = null,
-        CancellationToken cancellationToken = default);
+    public CidrRange(IPAddress networkAddress, int prefixLength)
+    {
+        NetworkAddress = networkAddress ?? throw new ArgumentNullException(nameof(networkAddress));
+        PrefixLength = prefixLength;
+        AddressFamily = networkAddress.AddressFamily;
+        SubnetMask = CreateSubnetMask(prefixLength, AddressFamily);
+    }
 
     /// <summary>
-    /// 启用IP CIDR范围访问控制记录
+    /// 创建子网掩码
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>更新后的记录</returns>
-    Task<IpCidrRange> EnableIpCidrRangeAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
+    private static IPAddress CreateSubnetMask(int prefixLength, System.Net.Sockets.AddressFamily addressFamily)
+    {
+        if (addressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            // IPv4
+            if (prefixLength < 0 || prefixLength > 32)
+                throw new ArgumentOutOfRangeException(nameof(prefixLength), "IPv4 prefix length must be between 0 and 32");
+
+            uint mask = prefixLength == 0 ? 0 : (0xFFFFFFFF << (32 - prefixLength));
+            return new IPAddress(new byte[]
+            {
+                (byte)(mask >> 24),
+                (byte)((mask >> 16) & 0xFF),
+                (byte)((mask >> 8) & 0xFF),
+                (byte)(mask & 0xFF)
+            });
+        }
+        else if (addressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            // IPv6
+            if (prefixLength < 0 || prefixLength > 128)
+                throw new ArgumentOutOfRangeException(nameof(prefixLength), "IPv6 prefix length must be between 0 and 128");
+
+            var maskBytes = new byte[16];
+            var fullBytes = prefixLength / 8;
+            var remainingBits = prefixLength % 8;
+
+            // 设置完整的字节
+            for (int i = 0; i < fullBytes; i++)
+            {
+                maskBytes[i] = 0xFF;
+            }
+
+            // 设置部分字节
+            if (remainingBits > 0 && fullBytes < 16)
+            {
+                maskBytes[fullBytes] = (byte)(0xFF << (8 - remainingBits));
+            }
+
+            return new IPAddress(maskBytes);
+        }
+        else
+        {
+            throw new ArgumentException("Unsupported address family", nameof(addressFamily));
+        }
+    }
 
     /// <summary>
-    /// 禁用IP CIDR范围访问控制记录
+    /// 转换为字符串
     /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>更新后的记录</returns>
-    Task<IpCidrRange> DisableIpCidrRangeAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 删除IP CIDR范围访问控制记录
-    /// </summary>
-    /// <param name="id">记录ID</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否成功删除</returns>
-    Task<bool> DeleteIpCidrRangeAsync(
-        Guid id,
-        CancellationToken cancellationToken = default);
-
-    #endregion
-
-    #region 访问检查
-
-    /// <summary>
-    /// 检查IP地址是否在白名单中
-    /// </summary>
-    /// <param name="ipAddress">IP地址</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否在白名单中</returns>
-    Task<bool> IsIpWhitelistedAsync(
-        string ipAddress,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 检查IP地址是否在黑名单中
-    /// </summary>
-    /// <param name="ipAddress">IP地址</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否在黑名单中</returns>
-    Task<bool> IsIpBlacklistedAsync(
-        string ipAddress,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// 检查IP地址是否允许访问
-    /// 如果IP在白名单中则允许访问，如果在黑名单中则禁止访问
-    /// 如果既不在白名单也不在黑名单中，则根据默认策略决定
-    /// </summary>
-    /// <param name="ipAddress">IP地址</param>
-    /// <param name="defaultAllow">默认是否允许访问</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>是否允许访问</returns>
-    Task<bool> IsIpAllowedAsync(
-        string ipAddress,
-        bool defaultAllow = true,
-        CancellationToken cancellationToken = default);
-
-    #endregion
-
-    #region 系统维护
-
-    /// <summary>
-    /// 清理过期的IP访问控制记录
-    /// </summary>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>清理的记录数</returns>
-    Task<int> CleanExpiredRecordsAsync(
-        CancellationToken cancellationToken = default);
-
-    #endregion
+    public override string ToString()
+    {
+        return $"{NetworkAddress}/{PrefixLength}";
+    }
 }

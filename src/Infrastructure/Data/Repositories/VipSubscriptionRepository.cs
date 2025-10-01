@@ -164,4 +164,34 @@ public class VipSubscriptionRepository : Repository<VipSubscription>,IVipSubscri
         
         return true;
     }
+
+    /// <summary>
+    /// 获取指定时间段内的订阅
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <returns>订阅列表</returns>
+    public async Task<List<VipSubscription>> GetSubscriptionsInPeriodAsync(DateTime startDate, DateTime endDate)
+    {
+        _logger.LogInformation("获取时间段内的VIP订阅: {StartDate} - {EndDate}", startDate, endDate);
+        
+        return await _dbContext.VipSubscriptions
+            .Where(s => s.CreatedAt >= startDate && s.CreatedAt <= endDate)
+            .OrderBy(s => s.CreatedAt)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 获取所有活跃订阅
+    /// </summary>
+    /// <returns>活跃订阅列表</returns>
+    public async Task<List<VipSubscription>> GetActiveSubscriptionsAsync()
+    {
+        _logger.LogInformation("获取所有活跃的VIP订阅");
+        
+        return await _dbContext.VipSubscriptions
+            .Where(s => s.IsActive && s.EndDate > DateTime.UtcNow)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync();
+    }
 } 

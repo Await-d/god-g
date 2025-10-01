@@ -1,0 +1,410 @@
+using System;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web;
+using GodApi.Domain.Services.Cache;
+
+namespace GodApi.Domain.Services.Git;
+
+/// <summary>
+/// Personal Access Token认证提供商
+/// </summary>
+/// <remarks>
+/// 实现基于GitHub Personal Access Token的Git认证，支持HTTPS协议的Git操作
+/// 包含令牌验证、权限检查和缓存机制
+/// </remarks>
+public class PersonalAccessTokenProvider : IGitAuthProvider
+{
+    private readonly ICacheService _cacheService;
+    private readonly HttpClient _httpClient;
+    private const string CacheKeyPrefix = "git_pat_";
+    private const string TokenValidationCacheExpiry = "00:30:00"; // 30分钟
+
+    /// <summary>
+    /// 认证类型
+    /// </summary>
+    public GitAuthType AuthType => GitAuthType.PersonalAccessToken;
+
+    /// <summary>
+    /// 构造函数
+    /// </summary>
+    /// <param name="cacheService">缓存服务</param>
+    /// <param name="httpClient">HTTP客户端</param>
+    public PersonalAccessTokenProvider(ICacheService cacheService, HttpClient httpClient)
+    {
+        _cacheService = cacheService ?? throw new ArgumentNullException(nameof(cacheService));
+        _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+
+        // 配置HTTP客户端
+        _httpClient.DefaultRequestHeaders.Add("User-Agent", "GodApi-GitAuth/1.0");
+        _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.v3+json"));
+    }
+
+    /// <summary>
+    /// 验证凭据有效性
+    /// </summary>
+    /// <param name="credentialData">凭据数据（加密后的PAT）</param>
+    /// <param name="repositoryUrl">仓库URL</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>验证结果</returns>
+    public async Task<GitAuthResult> ValidateCredentialsAsync(string credentialData, string repositoryUrl, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(credentialData))
+                return GitAuthResult.Failure("PAT凭据数据不能为空");
+
+            // 解密PAT（这里假设传入的是已解密的token，实际使用时需要先解密）
+            var decryptedToken = DecryptCredentialData(credentialData);
+            if (string.IsNullOrWhiteSpace(decryptedToken))
+                return GitAuthResult.Failure("PAT令牌解密失败或为空");
+
+            // 检查缓存的验证结果
+            var cacheKey = $"{CacheKeyPrefix}validation_{GetTokenHash(decryptedToken)}";
+            var cachedResult = await _cacheService.GetAsync<GitAuthResult>(cacheKey, cancellationToken);
+            if (cachedResult != null && cachedResult.IsSuccess)
+                return cachedResult;
+
+            // 验证token有效性
+            var validationResult = await ValidateTokenWithGitHubApi(decryptedToken, repositoryUrl, cancellationToken);
+
+            // 缓存成功的验证结果
+            if (validationResult.IsSuccess)
+            {
+                await _cacheService.SetAsync(cacheKey, validationResult,
+                    TimeSpan.Parse(TokenValidationCacheExpiry), cancellationToken);
+            }
+
+            return validationResult;
+        }
+        catch (HttpRequestException ex)
+        {
+            return GitAuthResult.Failure($"网络请求失败: {ex.Message}");
+        }
+        catch (TaskCanceledException)
+        {
+            return GitAuthResult.Failure("请求超时");
+        }
+        catch (Exception ex)
+        {
+            return GitAuthResult.Failure($"PAT验证失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 执行Git认证
+    /// </summary>
+    /// <param name="credentialData">凭据数据</param>
+    /// <param name="repositoryUrl">仓库URL</param>
+    /// <param name="operation">Git操作类型</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>认证结果</returns>
+    public async Task<GitAuthResult> AuthenticateAsync(string credentialData, string repositoryUrl, GitOperation operation, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            // 首先验证凭据
+            var validationResult = await ValidateCredentialsAsync(credentialData, repositoryUrl, cancellationToken);
+            if (!validationResult.IsSuccess)
+                return validationResult;
+
+            var decryptedToken = DecryptCredentialData(credentialData);
+
+            // 检查操作权限
+            var permissionCheck = await CheckOperationPermission(decryptedToken, repositoryUrl, operation, cancellationToken);
+            if (!permissionCheck.HasPermission)
+            {
+                return GitAuthResult.Failure($"权限不足: {permissionCheck.ErrorMessage}");
+            }
+
+            // 创建认证上下文
+            var authContext = new GitAuthContext
+            {
+                AuthType = GitAuthType.PersonalAccessToken,
+                AccessToken = decryptedToken,
+                UserIdentifier = await GetUserIdentifier(decryptedToken, cancellationToken),
+                Scope = "repo" // PAT的默认范围
+            };
+
+            return GitAuthResult.Success(authContext, DateTime.UtcNow.AddHours(24)); // PAT通常24小时内有效
+        }
+        catch (Exception ex)
+        {
+            return GitAuthResult.Failure($"PAT认证失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 刷新认证令牌
+    /// </summary>
+    /// <param name="credentialData">现有凭据数据</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>刷新后的凭据数据</returns>
+    public Task<string> RefreshTokenAsync(string credentialData, CancellationToken cancellationToken = default)
+    {
+        // PAT不需要刷新，直接返回原始数据
+        // 实际场景中，用户需要手动更新PAT
+        return Task.FromResult(credentialData);
+    }
+
+    /// <summary>
+    /// 测试仓库访问权限
+    /// </summary>
+    /// <param name="credentialData">凭据数据</param>
+    /// <param name="repositoryUrl">仓库URL</param>
+    /// <param name="requiredPermissions">所需权限</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>权限测试结果</returns>
+    public async Task<GitPermissionResult> TestRepositoryAccessAsync(string credentialData, string repositoryUrl, GitPermission requiredPermissions, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var decryptedToken = DecryptCredentialData(credentialData);
+            if (string.IsNullOrWhiteSpace(decryptedToken))
+                return GitPermissionResult.Failure("PAT令牌无效");
+
+            var repoInfo = ExtractRepositoryInfo(repositoryUrl);
+            if (repoInfo == null)
+                return GitPermissionResult.Failure("无效的仓库URL");
+
+            // 检查仓库访问权限
+            var actualPermissions = await GetRepositoryPermissions(decryptedToken, repoInfo.Value.Owner, repoInfo.Value.Repo, cancellationToken);
+
+            // 检查是否满足所需权限
+            var hasRequiredPermissions = (actualPermissions & requiredPermissions) == requiredPermissions;
+
+            return hasRequiredPermissions
+                ? GitPermissionResult.Success(actualPermissions)
+                : GitPermissionResult.Failure($"权限不足，需要: {requiredPermissions}, 实际拥有: {actualPermissions}");
+        }
+        catch (Exception ex)
+        {
+            return GitPermissionResult.Failure($"权限检查失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 使用GitHub API验证token
+    /// </summary>
+    private async Task<GitAuthResult> ValidateTokenWithGitHubApi(string token, string repositoryUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var httpClient = _httpClientFactory.CreateClient();
+
+            // 配置HTTP客户端
+            httpClient.DefaultRequestHeaders.Add("User-Agent", "GodApi-GitAuth/1.0");
+            httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.v3+json"));
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            // 获取用户信息以验证token
+            var response = await httpClient.GetAsync("https://api.github.com/user", cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var userInfo = await response.Content.ReadAsStringAsync();
+                var userData = JsonSerializer.Deserialize<JsonElement>(userInfo);
+
+                var authContext = new GitAuthContext
+                {
+                    AuthType = GitAuthType.PersonalAccessToken,
+                    AccessToken = token,
+                    UserIdentifier = GetJsonProperty(userData, "login"),
+                    Scope = "repo"
+                };
+
+                return GitAuthResult.Success(authContext);
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                return GitAuthResult.Failure("PAT令牌无效或已过期", requiresRefresh: true);
+            }
+            else
+            {
+                return GitAuthResult.Failure($"GitHub API响应错误: {response.StatusCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            return GitAuthResult.Failure($"GitHub API验证失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 检查操作权限
+    /// </summary>
+    private async Task<GitPermissionResult> CheckOperationPermission(string token, string repositoryUrl, GitOperation operation, CancellationToken cancellationToken)
+    {
+        var requiredPermissions = operation switch
+        {
+            GitOperation.Clone or GitOperation.Pull or GitOperation.Fetch or GitOperation.Read => GitPermission.Read,
+            GitOperation.Push or GitOperation.Write => GitPermission.Write,
+            _ => GitPermission.Read
+        };
+
+        return await TestRepositoryAccessAsync(EncryptCredentialData(token), repositoryUrl, requiredPermissions, cancellationToken);
+    }
+
+    /// <summary>
+    /// 获取仓库权限
+    /// </summary>
+    private async Task<GitPermission> GetRepositoryPermissions(string token, string owner, string repo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var httpClient = _httpClientFactory.CreateClient();
+
+            // 配置HTTP客户端
+            httpClient.DefaultRequestHeaders.Add("User-Agent", "GodApi-GitAuth/1.0");
+            httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.v3+json"));
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var url = $"https://api.github.com/repos/{owner}/{repo}";
+            var response = await httpClient.GetAsync(url, cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                var repoData = JsonSerializer.Deserialize<JsonElement>(content);
+
+                var permissions = GitPermission.None;
+
+                if (repoData.TryGetProperty("permissions", out var permissionsElement))
+                {
+                    if (GetJsonPropertyBool(permissionsElement, "pull"))
+                        permissions |= GitPermission.Read;
+                    if (GetJsonPropertyBool(permissionsElement, "push"))
+                        permissions |= GitPermission.Write;
+                    if (GetJsonPropertyBool(permissionsElement, "admin"))
+                        permissions |= GitPermission.Admin;
+                }
+
+                return permissions;
+            }
+
+            return GitPermission.None;
+        }
+        catch
+        {
+            return GitPermission.None;
+        }
+    }
+
+    /// <summary>
+    /// 获取用户标识
+    /// </summary>
+    private async Task<string> GetUserIdentifier(string token, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var httpClient = _httpClientFactory.CreateClient();
+
+            // 配置HTTP客户端
+            httpClient.DefaultRequestHeaders.Add("User-Agent", "GodApi-GitAuth/1.0");
+            httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.v3+json"));
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await httpClient.GetAsync("https://api.github.com/user", cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                var userData = JsonSerializer.Deserialize<JsonElement>(content);
+                return GetJsonProperty(userData, "login") ?? "unknown";
+            }
+        }
+        catch
+        {
+            // 忽略错误，返回默认值
+        }
+
+        return "unknown";
+    }
+
+    /// <summary>
+    /// 提取仓库信息
+    /// </summary>
+    private static (string Owner, string Repo)? ExtractRepositoryInfo(string repositoryUrl)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(repositoryUrl))
+                return null;
+
+            var uri = new Uri(repositoryUrl);
+            var pathParts = uri.AbsolutePath.Trim('/').Split('/');
+
+            if (pathParts.Length >= 2)
+            {
+                var repo = pathParts[1];
+                // 移除.git后缀
+                if (repo.EndsWith(".git"))
+                    repo = repo[..^4];
+
+                return (pathParts[0], repo);
+            }
+
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 解密凭据数据（占位符实现）
+    /// </summary>
+    private static string DecryptCredentialData(string encryptedData)
+    {
+        // TODO: 实现实际的解密逻辑
+        // 这里假设传入的就是明文token，实际使用时需要解密
+        return encryptedData;
+    }
+
+    /// <summary>
+    /// 加密凭据数据（占位符实现）
+    /// </summary>
+    private static string EncryptCredentialData(string plainData)
+    {
+        // TODO: 实现实际的加密逻辑
+        return plainData;
+    }
+
+    /// <summary>
+    /// 获取token哈希（用于缓存键）
+    /// </summary>
+    private static string GetTokenHash(string token)
+    {
+        using var sha256 = System.Security.Cryptography.SHA256.Create();
+        var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(token));
+        return Convert.ToBase64String(hash)[..16]; // 取前16位作为缓存键
+    }
+
+    /// <summary>
+    /// 获取JSON属性值
+    /// </summary>
+    private static string? GetJsonProperty(JsonElement element, string propertyName)
+    {
+        if (element.TryGetProperty(propertyName, out var property))
+        {
+            return property.ValueKind == JsonValueKind.String ? property.GetString() : property.ToString();
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 获取JSON布尔属性值
+    /// </summary>
+    private static bool GetJsonPropertyBool(JsonElement element, string propertyName)
+    {
+        if (element.TryGetProperty(propertyName, out var property))
+        {
+            return property.ValueKind == JsonValueKind.True;
+        }
+        return false;
+    }
+}

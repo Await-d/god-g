@@ -53,35 +53,4 @@ namespace GodApi.Application.Analytics.DTOs
         public DateTime? ResolvedAt { get; set; }
     }
 
-    /// <summary>
-    /// 分页结果
-    /// </summary>
-    /// <typeparam name="T">数据类型</typeparam>
-    public class PagedResult<T>
-    {
-        /// <summary>
-        /// 数据项
-        /// </summary>
-        public List<T> Items { get; set; } = new List<T>();
-
-        /// <summary>
-        /// 总记录数
-        /// </summary>
-        public int Total { get; set; }
-
-        /// <summary>
-        /// 当前页码
-        /// </summary>
-        public int Page { get; set; }
-
-        /// <summary>
-        /// 每页记录数
-        /// </summary>
-        public int PageSize { get; set; }
-
-        /// <summary>
-        /// 总页数
-        /// </summary>
-        public int TotalPages { get; set; }
-    }
 }

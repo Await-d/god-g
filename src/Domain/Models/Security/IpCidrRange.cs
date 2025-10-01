@@ -11,6 +11,16 @@ namespace GodApi.Domain.Models.Security;
 public class IpCidrRange : Entity
 {
     /// <summary>
+    /// 关联的IP访问控制ID（导航属性外键）
+    /// </summary>
+    public Guid? IpAccessControlId { get; private set; }
+
+    /// <summary>
+    /// 关联的IP访问控制（导航属性）
+    /// </summary>
+    public IpAccessControl IpAccessControl { get; private set; }
+
+    /// <summary>
     /// CIDR表示法（如192.168.1.0/24）
     /// </summary>
     public string CidrNotation { get; private set; }
@@ -24,6 +34,16 @@ public class IpCidrRange : Entity
     /// 子网掩码长度
     /// </summary>
     public int PrefixLength { get; private set; }
+
+    /// <summary>
+    /// 起始IP地址（用于计算范围）
+    /// </summary>
+    public string StartIp { get; private set; }
+
+    /// <summary>
+    /// 结束IP地址（用于计算范围）
+    /// </summary>
+    public string EndIp { get; private set; }
 
     /// <summary>
     /// 访问控制类型（白名单/黑名单）
@@ -61,6 +81,11 @@ public class IpCidrRange : Entity
     public DateTime LastUpdatedAt { get; private set; }
 
     /// <summary>
+    /// 更新时间（UpdatedAt是LastUpdatedAt的别名）
+    /// </summary>
+    public DateTime UpdatedAt => LastUpdatedAt;
+
+    /// <summary>
     /// 为ORM提供的保护构造函数
     /// </summary>
     protected IpCidrRange() { }
@@ -73,21 +98,27 @@ public class IpCidrRange : Entity
     /// <param name="description">描述/原因</param>
     /// <param name="expiresAt">过期时间（可选）</param>
     /// <param name="createdById">创建者ID（可选）</param>
+    /// <param name="ipAccessControlId">关联的IP访问控制ID（可选）</param>
     public IpCidrRange(
         string cidrNotation,
         IpAccessControlType controlType,
         string description = null,
         DateTime? expiresAt = null,
-        Guid? createdById = null)
+        Guid? createdById = null,
+        Guid? ipAccessControlId = null)
     {
         ValidateCidrNotation(cidrNotation);
 
         var (networkAddress, prefixLength) = ParseCidrNotation(cidrNotation);
+        var (startIp, endIp) = CalculateIpRange(networkAddress, prefixLength);
 
         Id = Guid.NewGuid();
+        IpAccessControlId = ipAccessControlId;
         CidrNotation = cidrNotation;
         NetworkAddress = networkAddress;
         PrefixLength = prefixLength;
+        StartIp = startIp;
+        EndIp = endIp;
         ControlType = controlType;
         Description = description ?? string.Empty;
         IsEnabled = true;
@@ -109,6 +140,37 @@ public class IpCidrRange : Entity
         int prefixLength = int.Parse(parts[1]);
 
         return (networkAddress, prefixLength);
+    }
+
+    /// <summary>
+    /// 计算IP范围的起始和结束地址
+    /// </summary>
+    /// <param name="networkAddress">网络地址</param>
+    /// <param name="prefixLength">前缀长度</param>
+    /// <returns>起始IP和结束IP</returns>
+    private (string, string) CalculateIpRange(string networkAddress, int prefixLength)
+    {
+        byte[] networkBytes = IPAddress.Parse(networkAddress).GetAddressBytes();
+        byte[] maskBytes = CreateMaskBytes(prefixLength);
+        
+        // 计算网络地址（起始地址）
+        byte[] startBytes = new byte[4];
+        for (int i = 0; i < 4; i++)
+        {
+            startBytes[i] = (byte)(networkBytes[i] & maskBytes[i]);
+        }
+        
+        // 计算广播地址（结束地址）
+        byte[] endBytes = new byte[4];
+        for (int i = 0; i < 4; i++)
+        {
+            endBytes[i] = (byte)(startBytes[i] | (~maskBytes[i] & 0xFF));
+        }
+        
+        string startIp = new IPAddress(startBytes).ToString();
+        string endIp = new IPAddress(endBytes).ToString();
+        
+        return (startIp, endIp);
     }
 
     /// <summary>
@@ -320,19 +382,22 @@ public class IpCidrRange : Entity
     /// <param name="reason">原因</param>
     /// <param name="expiresAt">过期时间（可选）</param>
     /// <param name="createdById">创建者ID（可选）</param>
+    /// <param name="ipAccessControlId">关联的IP访问控制ID（可选）</param>
     /// <returns>IP段黑名单记录</returns>
     public static IpCidrRange CreateBlacklist(
         string cidrNotation,
         string reason = null,
         DateTime? expiresAt = null,
-        Guid? createdById = null)
+        Guid? createdById = null,
+        Guid? ipAccessControlId = null)
     {
         return new IpCidrRange(
             cidrNotation,
             IpAccessControlType.Blacklist,
             reason,
             expiresAt,
-            createdById);
+            createdById,
+            ipAccessControlId);
     }
 
     /// <summary>
@@ -342,18 +407,21 @@ public class IpCidrRange : Entity
     /// <param name="reason">原因</param>
     /// <param name="expiresAt">过期时间（可选）</param>
     /// <param name="createdById">创建者ID（可选）</param>
+    /// <param name="ipAccessControlId">关联的IP访问控制ID（可选）</param>
     /// <returns>IP段白名单记录</returns>
     public static IpCidrRange CreateWhitelist(
         string cidrNotation,
         string reason = null,
         DateTime? expiresAt = null,
-        Guid? createdById = null)
+        Guid? createdById = null,
+        Guid? ipAccessControlId = null)
     {
         return new IpCidrRange(
             cidrNotation,
             IpAccessControlType.Whitelist,
             reason,
             expiresAt,
-            createdById);
+            createdById,
+            ipAccessControlId);
     }
 }

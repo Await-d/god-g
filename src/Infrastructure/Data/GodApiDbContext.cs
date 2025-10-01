@@ -21,6 +21,8 @@ using GodApi.Domain.Models.Auth;
 using GodApi.Domain.Models.Content;
 using GodApi.Domain.Models.Technical;
 using GodApi.Domain.Models.Security;
+using GodApi.Domain.Models.Git;
+using GodApi.Domain.Models.License;
 
 namespace GodApi.Infrastructure.Data;
 
@@ -88,6 +90,16 @@ public class GodApiDbContext : DbContext
     public DbSet<VipSubscription> VipSubscriptions { get; set; }
 
     /// <summary>
+    /// VIP权益模板
+    /// </summary>
+    public DbSet<VipBenefitTemplate> VipBenefitTemplates { get; set; }
+
+    /// <summary>
+    /// VIP权益
+    /// </summary>
+    public DbSet<VipBenefit> VipBenefits { get; set; }
+
+    /// <summary>
     /// API访问日志
     /// </summary>
     public DbSet<ApiAccessLog> ApiAccessLogs { get; set; }
@@ -118,6 +130,16 @@ public class GodApiDbContext : DbContext
     public DbSet<CustomRouteResponseStrategy> CustomRouteResponseStrategies { get; set; }
 
     /// <summary>
+    /// 免费路由配额
+    /// </summary>
+    public DbSet<FreeRouteQuota> FreeRouteQuotas { get; set; }
+
+    /// <summary>
+    /// 免费路由使用记录
+    /// </summary>
+    public DbSet<FreeRouteUsage> FreeRouteUsages { get; set; }
+
+    /// <summary>
     /// IP访问控制
     /// </summary>
     public DbSet<IpAccessControl> IpAccessControls { get; set; }
@@ -138,6 +160,26 @@ public class GodApiDbContext : DbContext
     public DbSet<RateLimitViolation> RateLimitViolations { get; set; }
 
     /// <summary>
+    /// Git凭据
+    /// </summary>
+    public DbSet<GitCredential> GitCredentials { get; set; }
+
+    /// <summary>
+    /// Git认证配置
+    /// </summary>
+    public DbSet<GitAuthConfiguration> GitAuthConfigurations { get; set; }
+
+    /// <summary>
+    /// 激活码
+    /// </summary>
+    public DbSet<ActivationCode> ActivationCodes { get; set; }
+
+    /// <summary>
+    /// 激活记录
+    /// </summary>
+    public DbSet<ActivationRecord> ActivationRecords { get; set; }
+
+    /// <summary>
     /// 配置模型
     /// </summary>
     /// <param name="modelBuilder">模型构建器</param>
@@ -145,17 +187,16 @@ public class GodApiDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // 应用所有实体配置
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(GodApiDbContext).Assembly);
+
         // 检测当前使用的数据库提供程序
         var isSqlServer = Database.IsSqlServer();
 
-        // 应用所有实体配置，但可能需要手动定义一些实体配置
-        // 因为SQLite不支持SQL Server的一些特定类型
+        // 对于SQLite，可能需要特殊配置来覆盖某些SQL Server特有的设置
         if (!isSqlServer)
             // 对于可能使用SQL Server特有类型的实体，我们在这里手动配置
             ConfigureEntitiesForSQLite(modelBuilder);
-        else
-            // 应用所有实体配置
-            modelBuilder.ApplyConfigurationsFromAssembly(typeof(GodApiDbContext).Assembly);
 
         // 应用软删除过滤器
         ApplySoftDeleteQueryFilter(modelBuilder);

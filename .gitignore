@@ -5,3 +5,6 @@
 /**/obj/
 /**/bin/
 /.idea
+node_modules/*
+publish-test-new/*
+publish-test/*

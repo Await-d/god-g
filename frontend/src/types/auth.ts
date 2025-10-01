@@ -59,6 +59,29 @@ export enum Permission {
     SECURITY_MANAGE = 'security:manage',     // 管理安全设置
     SECURITY_AUDIT = 'security:audit',       // 安全审计
 
+    // VIP权益管理
+    VIP_VIEW = 'vip:view',                   // 查看VIP权益
+    VIP_MANAGE = 'vip:manage',               // 管理VIP权益
+    VIP_CONFIG = 'vip:config',               // 配置VIP权益
+    VIP_ANALYTICS = 'vip:analytics',         // 查看VIP分析
+
+    // Git认证管理
+    GIT_VIEW = 'git:view',                   // 查看Git凭据
+    GIT_MANAGE = 'git:manage',               // 管理Git凭据
+    GIT_CREATE = 'git:create',               // 创建Git凭据
+    GIT_EDIT = 'git:edit',                   // 编辑Git凭据
+    GIT_DELETE = 'git:delete',               // 删除Git凭据
+    GIT_TEST = 'git:test',                   // 测试Git凭据
+
+    // 激活码管理
+    ACTIVATION_VIEW = 'activation:view',     // 查看激活码
+    ACTIVATION_MANAGE = 'activation:manage', // 管理激活码
+    ACTIVATION_CREATE = 'activation:create', // 创建激活码
+    ACTIVATION_DELETE = 'activation:delete', // 删除激活码
+    ACTIVATION_EXPORT = 'activation:export', // 导出激活码
+    ACTIVATION_ANALYTICS = 'activation:analytics', // 查看激活码分析
+    ADMIN_VIEW = 'admin:view',               // 管理员视图权限
+
 }
 
 /**
@@ -79,6 +102,12 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
         Permission.MEDIA_EDIT,
         Permission.MEDIA_DELETE,
         Permission.SECURITY_VIEW,
+        Permission.GIT_VIEW,
+        Permission.GIT_MANAGE,
+        Permission.GIT_CREATE,
+        Permission.GIT_EDIT,
+        Permission.GIT_DELETE,
+        Permission.GIT_TEST,
     ],
     [UserRole.GUEST]: [
         Permission.DASHBOARD_VIEW,

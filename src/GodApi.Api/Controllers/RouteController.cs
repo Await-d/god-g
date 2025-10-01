@@ -15,6 +15,7 @@ using GodApi.Api.Models.Responses;
 using GodApi.Api.Models.Responses.Routes;
 using GodApi.Application.Content.DTOs;
 using GodApi.Application.Content.Interfaces;
+using GodApi.Application.Content.Services;
 using GodApi.Application.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -37,17 +38,21 @@ public class RouteController : ControllerBase
 {
     private readonly ILogger<RouteController> _logger;
     private readonly IRouteService _routeService;
+    private readonly IFreeRouteApplicationService _freeRouteService;
 
     /// <summary>
     /// 构造函数
     /// </summary>
     /// <param name="routeService">路由服务</param>
+    /// <param name="freeRouteService">免费路由应用服务</param>
     /// <param name="logger">日志记录器</param>
     public RouteController(
         IRouteService routeService,
+        IFreeRouteApplicationService freeRouteService,
         ILogger<RouteController> logger)
     {
         _routeService = routeService;
+        _freeRouteService = freeRouteService;
         _logger = logger;
     }
 
@@ -673,6 +678,188 @@ public class RouteController : ControllerBase
             _logger.LogError(ex, "切换路由状态时发生错误: {RouteId}, {IsActive}", id, request.isActive);
             return StatusCode(StatusCodes.Status500InternalServerError,
                 ApiResult<CustomRouteDto>.CreateFail($"切换路由状态时发生内部错误: {ex.Message}", 500));
+        }
+    }
+
+    /// <summary>
+    /// 配置免费路由
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="request">配置请求</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>配置结果</returns>
+    [HttpPost("{routeId}/free-config")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<FreeRouteQuotaDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ConfigureFreeRoute(
+        Guid routeId,
+        [FromBody] CreateFreeRouteQuotaDto request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            // 设置路由ID
+            request.RouteId = routeId;
+
+            // 配置免费路由
+            var result = await _freeRouteService.ConfigureFreeRouteAsync(request, cancellationToken);
+
+            _logger.LogInformation("免费路由配置成功 - RouteId: {RouteId}", routeId);
+            return Ok(ApiResult<FreeRouteQuotaDto>.CreateSuccess(result, "免费路由配置成功"));
+        }
+        catch (ArgumentException ex)
+        {
+            _logger.LogWarning("配置免费路由参数错误 - RouteId: {RouteId}, Error: {Error}", routeId, ex.Message);
+            return BadRequest(ApiResult.CreateFail(ex.Message, 400));
+        }
+        catch (GodApi.Domain.Models.Technical.Exceptions.BusinessRuleViolationException ex)
+        {
+            _logger.LogWarning("配置免费路由业务规则违规 - RouteId: {RouteId}, Error: {Error}", routeId, ex.Message);
+            return BadRequest(ApiResult.CreateFail(ex.Message, 400));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "配置免费路由时发生错误 - RouteId: {RouteId}", routeId);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult.CreateFail($"配置免费路由时发生内部错误: {ex.Message}", 500));
+        }
+    }
+
+    /// <summary>
+    /// 获取免费路由配置
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>配置信息</returns>
+    [HttpGet("{routeId}/free-config")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<FreeRouteQuotaDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetFreeRouteConfig(
+        Guid routeId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var config = await _freeRouteService.GetFreeRouteConfigurationAsync(routeId, cancellationToken);
+            
+            if (config == null)
+            {
+                return NotFound(ApiResult.CreateFail("免费路由配置不存在", 404));
+            }
+
+            return Ok(ApiResult<FreeRouteQuotaDto>.CreateSuccess(config));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取免费路由配置时发生错误 - RouteId: {RouteId}", routeId);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult.CreateFail($"获取免费路由配置时发生内部错误: {ex.Message}", 500));
+        }
+    }
+
+    /// <summary>
+    /// 更新免费路由配置
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="request">更新请求</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新结果</returns>
+    [HttpPut("{routeId}/free-config")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<FreeRouteQuotaDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateFreeRouteConfig(
+        Guid routeId,
+        [FromBody] UpdateFreeRouteQuotaDto request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _freeRouteService.UpdateFreeRouteQuotaAsync(routeId, request, cancellationToken);
+
+            _logger.LogInformation("免费路由配置更新成功 - RouteId: {RouteId}", routeId);
+            return Ok(ApiResult<FreeRouteQuotaDto>.CreateSuccess(result, "免费路由配置更新成功"));
+        }
+        catch (ArgumentException ex)
+        {
+            _logger.LogWarning("更新免费路由配置参数错误 - RouteId: {RouteId}, Error: {Error}", routeId, ex.Message);
+            return BadRequest(ApiResult.CreateFail(ex.Message, 400));
+        }
+        catch (GodApi.Domain.Models.Technical.Exceptions.BusinessRuleViolationException ex)
+        {
+            _logger.LogWarning("更新免费路由配置业务规则违规 - RouteId: {RouteId}, Error: {Error}", routeId, ex.Message);
+            return BadRequest(ApiResult.CreateFail(ex.Message, 400));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "更新免费路由配置时发生错误 - RouteId: {RouteId}", routeId);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult.CreateFail($"更新免费路由配置时发生内部错误: {ex.Message}", 500));
+        }
+    }
+
+    /// <summary>
+    /// 删除免费路由配置
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>删除结果</returns>
+    [HttpDelete("{routeId}/free-config")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResult), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteFreeRouteConfig(
+        Guid routeId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _freeRouteService.RemoveFreeRouteConfigurationAsync(routeId, cancellationToken);
+
+            _logger.LogInformation("免费路由配置删除成功 - RouteId: {RouteId}", routeId);
+            return Ok(ApiResult.CreateSuccess("免费路由配置删除成功"));
+        }
+        catch (ArgumentException ex)
+        {
+            _logger.LogWarning("删除免费路由配置参数错误 - RouteId: {RouteId}, Error: {Error}", routeId, ex.Message);
+            return NotFound(ApiResult.CreateFail(ex.Message, 404));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "删除免费路由配置时发生错误 - RouteId: {RouteId}", routeId);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult.CreateFail($"删除免费路由配置时发生内部错误: {ex.Message}", 500));
+        }
+    }
+
+    /// <summary>
+    /// 获取免费路由使用统计
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>使用统计</returns>
+    [HttpGet("{routeId}/free-usage-stats")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResult<RouteUsageStatisticsDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetFreeRouteUsageStats(
+        Guid routeId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var stats = await _freeRouteService.GetUsageStatisticsAsync(routeId, cancellationToken);
+
+            return Ok(ApiResult<RouteUsageStatisticsDto>.CreateSuccess(stats));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取免费路由使用统计时发生错误 - RouteId: {RouteId}", routeId);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                ApiResult.CreateFail($"获取免费路由使用统计时发生内部错误: {ex.Message}", 500));
         }
     }
 

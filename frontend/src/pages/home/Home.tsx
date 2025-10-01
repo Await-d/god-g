@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Carousel, Card, Row, Col, Typography, Space, Divider, Avatar, Tag } from 'antd';
+import { Button, Carousel, Card, Row, Col, Typography, Space, Divider, Avatar, Tag, Spin } from 'antd';
 import {
     ApiOutlined,
     DashboardOutlined,
@@ -9,8 +9,12 @@ import {
     RocketOutlined,
     SafetyOutlined,
     ThunderboltOutlined,
-    CloudServerOutlined
+    CloudServerOutlined,
+    LoadingOutlined
 } from '@ant-design/icons';
+import portalService from '../../services/portalService';
+import type { PortalStatistics } from '../../types/portal';
+import { performanceMonitor } from '../../utils/performanceMonitor';
 import './Home.css';
 
 const { Title, Paragraph, Text } = Typography;
@@ -18,10 +22,19 @@ const { Title, Paragraph, Text } = Typography;
 const Home: React.FC = () => {
     const [showAnimation, setShowAnimation] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    const [portalData, setPortalData] = useState<PortalStatistics | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         // 页面加载后触发动画
         setShowAnimation(true);
+
+        // 生成页面性能报告
+        performanceMonitor.generateReport('Home');
+
+        // 加载门户数据
+        loadPortalData();
 
         // 页面滚动事件监听，用于滚动动画和头部导航样式变化
         const handleScroll = () => {
@@ -49,6 +62,27 @@ const Home: React.FC = () => {
 
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
+
+    const loadPortalData = async () => {
+        try {
+            setLoading(true);
+            setError(null);
+
+            performanceMonitor.startTimer('home_page_data_load');
+            const data = await portalService.getPortalStatistics();
+            setPortalData(data);
+
+            const loadTime = performanceMonitor.endTimer('home_page_data_load');
+            console.log(`Home page data loaded in ${loadTime?.toFixed(2)}ms`);
+
+        } catch (err) {
+            console.error('Failed to load portal data:', err);
+            setError('数据加载失败，显示默认数据');
+            performanceMonitor.endTimer('home_page_data_load');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     // 功能特点数据
     const features = [
@@ -157,32 +191,44 @@ const Home: React.FC = () => {
 
             {/* 统计数据 */}
             <section className="stats-section">
-                <Row gutter={[48, 24]} className="stats-row">
-                    <Col xs={12} md={6}>
-                        <div className="stat-item animate-on-scroll">
-                            <div className="stat-number">99.9%</div>
-                            <div className="stat-label">服务可用性</div>
-                        </div>
-                    </Col>
-                    <Col xs={12} md={6}>
-                        <div className="stat-item animate-on-scroll">
-                            <div className="stat-number">50+</div>
-                            <div className="stat-label">API模板</div>
-                        </div>
-                    </Col>
-                    <Col xs={12} md={6}>
-                        <div className="stat-item animate-on-scroll">
-                            <div className="stat-number">10ms</div>
-                            <div className="stat-label">平均响应时间</div>
-                        </div>
-                    </Col>
-                    <Col xs={12} md={6}>
-                        <div className="stat-item animate-on-scroll">
-                            <div className="stat-number">5000+</div>
-                            <div className="stat-label">活跃用户</div>
-                        </div>
-                    </Col>
-                </Row>
+                {loading ? (
+                    <div style={{ textAlign: 'center', padding: '60px 0' }}>
+                        <Spin size="large" indicator={<LoadingOutlined style={{ fontSize: 36 }} spin />} />
+                        <div style={{ marginTop: 16, color: '#666' }}>加载统计数据中...</div>
+                    </div>
+                ) : (
+                    <Row gutter={[48, 24]} className="stats-row">
+                        <Col xs={12} md={6}>
+                            <div className="stat-item animate-on-scroll">
+                                <div className="stat-number">{portalData?.serviceStats?.availability?.toFixed(1) || '99.9'}%</div>
+                                <div className="stat-label">服务可用性</div>
+                            </div>
+                        </Col>
+                        <Col xs={12} md={6}>
+                            <div className="stat-item animate-on-scroll">
+                                <div className="stat-number">{portalData?.apiStats?.totalAPIs || '50'}+</div>
+                                <div className="stat-label">可用API</div>
+                            </div>
+                        </Col>
+                        <Col xs={12} md={6}>
+                            <div className="stat-item animate-on-scroll">
+                                <div className="stat-number">{portalData?.systemHealth?.responseTime || '10'}ms</div>
+                                <div className="stat-label">平均响应时间</div>
+                            </div>
+                        </Col>
+                        <Col xs={12} md={6}>
+                            <div className="stat-item animate-on-scroll">
+                                <div className="stat-number">{portalData?.userStats?.activeUsers?.toLocaleString() || '5000'}+</div>
+                                <div className="stat-label">活跃用户</div>
+                            </div>
+                        </Col>
+                    </Row>
+                )}
+                {error && (
+                    <div style={{ textAlign: 'center', marginTop: '16px', color: '#ff6b6b', fontSize: '14px' }}>
+                        {error}
+                    </div>
+                )}
             </section>
 
             {/* 功能特点 */}

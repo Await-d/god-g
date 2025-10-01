@@ -35,6 +35,14 @@ public class Repository<TEntity> : IRepository<TEntity> where TEntity : Entity
     }
 
     /// <summary>
+    /// 获取实体查询接口（异步）
+    /// </summary>
+    public virtual async Task<IQueryable<TEntity>> GetQueryableAsync(CancellationToken cancellationToken = default)
+    {
+        return await Task.FromResult(_dbContext.Set<TEntity>());
+    }
+
+    /// <summary>
     /// 获取实体
     /// </summary>
     public virtual async Task<TEntity> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -88,6 +96,15 @@ public class Repository<TEntity> : IRepository<TEntity> where TEntity : Entity
     public virtual void Update(TEntity entity)
     {
         _dbContext.Entry(entity).State = EntityState.Modified;
+    }
+    
+    /// <summary>
+    /// 更新实体（异步）
+    /// </summary>
+    public virtual async Task UpdateAsync(TEntity entity, CancellationToken cancellationToken = default)
+    {
+        _dbContext.Entry(entity).State = EntityState.Modified;
+        await Task.CompletedTask;
     }
     
     /// <summary>

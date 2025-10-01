@@ -169,4 +169,99 @@ public interface IRateLimitRepository : IRepository<RateLimitRule>, IRepository<
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>是否成功移除</returns>
     Task<bool> RemoveIpFromBlacklistAsync(string ipAddress, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取违规统计
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>违规统计列表</returns>
+    Task<List<ViolationStatDto>> GetViolationStatsByTimeRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取违规计数
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <param name="ipAddress">IP地址（可选）</param>
+    /// <param name="ruleId">规则ID（可选）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>违规计数</returns>
+    Task<int> GetViolationCountAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string ipAddress = null,
+        Guid? ruleId = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 按时间范围获取违规记录
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <param name="ipAddress">IP地址（可选）</param>
+    /// <param name="ruleId">规则ID（可选）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>违规记录列表</returns>
+    Task<List<RateLimitViolation>> GetViolationsByTimeRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string ipAddress = null,
+        Guid? ruleId = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取最高违规IP列表
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <param name="count">返回数量</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>违规IP统计列表</returns>
+    Task<List<IpViolationStatDto>> GetTopViolationIpsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        int count,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 违规统计DTO
+/// </summary>
+public class ViolationStatDto
+{
+    /// <summary>
+    /// 违规类型
+    /// </summary>
+    public string ViolationType { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 违规计数
+    /// </summary>
+    public int ViolationCount { get; set; }
+}
+
+/// <summary>
+/// IP违规统计DTO
+/// </summary>
+public class IpViolationStatDto
+{
+    /// <summary>
+    /// IP地址
+    /// </summary>
+    public string IpAddress { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 违规次数
+    /// </summary>
+    public int ViolationCount { get; set; }
+
+    /// <summary>
+    /// 最后违规时间
+    /// </summary>
+    public DateTime LastViolation { get; set; }
 }

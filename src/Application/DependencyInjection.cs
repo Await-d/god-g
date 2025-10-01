@@ -18,6 +18,8 @@ using GodApi.Application.Content;
 using GodApi.Application.Content.Extensions;
 using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Content.Services;
+using GodApi.Application.Portal.Interfaces;
+using GodApi.Application.Portal.Services;
 using GodApi.Domain.Services.Access;
 using GodApi.Domain.Services.Analytics;
 using GodApi.Infrastructure.Common.Commands;
@@ -55,6 +57,21 @@ public static class DependencyInjection
         services.AddScoped<IUserActivityService, UserActivityService>();
         
         services.AddScoped<IApiAccessAnalyticsService, ApiAccessAnalyticsService>();
+        
+        // 注册VIP权益配置管理服务
+        services.AddScoped<VipBenefitConfigurationService>();
+        
+        // 注册VIP分析服务
+        services.AddScoped<VipAnalyticsService>();
+
+        // 注册门户服务
+        services.AddScoped<IPortalApplicationService, PortalApplicationService>();
+
+        // 注册Git认证应用服务
+        services.AddScoped<GodApi.Infrastructure.Services.Git.GitAuthApplicationService>();
+
+        // 注册激活码相关服务
+        services.AddApplicationServices();
 
         ServiceCollectionExtensions.AddAutoMapper(services);
         return services;

@@ -9,7 +9,14 @@
         "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
         "preview": "vite preview",
         "test": "vitest",
-        "coverage": "vitest run --coverage"
+        "coverage": "vitest run --coverage",
+        "docs:check": "../scripts/docs-check.sh",
+        "docs:check:external": "../scripts/docs-check.sh --external-links",
+        "docs:lint": "markdownlint-cli2 \"../**/*.md\" \"!**/node_modules/**\"",
+        "docs:lint:fix": "markdownlint-cli2-fix \"../**/*.md\" \"!**/node_modules/**\"",
+        "docs:links": "../scripts/check-links.sh",
+        "docs:structure": "../scripts/validate-docs-structure.sh",
+        "docs:install": "npm install -D markdownlint-cli2 markdown-link-check"
     },
     "dependencies": {
         "@ant-design/charts": "^2.2.7",
@@ -21,6 +28,7 @@
         "antd": "^5.24.6",
         "axios": "^1.8.4",
         "dayjs": "^1.11.13",
+        "qr-scanner": "^1.4.2",
         "qrcode.react": "^4.2.0",
         "react": "^19.1.0",
         "react-dom": "^19.1.0",
@@ -47,6 +55,8 @@
         "eslint-plugin-react-refresh": "^0.4.19",
         "jsdom": "^24.1.3",
         "less": "^4.2.2",
+        "markdown-link-check": "^3.12.2",
+        "markdownlint-cli2": "^0.15.0",
         "typescript": "^5.8.2",
         "vite": "^5.4.17",
         "vitest": "^1.6.1"

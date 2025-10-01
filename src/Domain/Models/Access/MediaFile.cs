@@ -1,4 +1,7 @@
 using System;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using GodApi.Domain.Models.Technical;
 using GodApi.Domain.Models.Technical.Validation;
 using GodApi.Domain.Models.Content;
@@ -256,6 +259,160 @@ public class MediaFile : ValidationEntity
     /// 验证实体
     /// </summary>
     /// <returns>验证结果</returns>
+    /// <summary>
+    /// 媒体文件标签关联集合
+    /// </summary>
+    public virtual ICollection<MediaFileTag> MediaFileTags { get; private set; } = new List<MediaFileTag>();
+
+    /// <summary>
+    /// 添加标签
+    /// </summary>
+    /// <param name="tag">标签实体</param>
+    /// <param name="userId">操作用户ID</param>
+    /// <param name="notes">备注信息</param>
+    /// <returns>标签关联实体</returns>
+    public MediaFileTag AddTag(Tag tag, Guid userId, string? notes = null)
+    {
+        if (tag == null)
+            throw new ArgumentNullException(nameof(tag));
+
+        if (userId == Guid.Empty)
+            throw new ArgumentException("用户ID不能为空", nameof(userId));
+
+        // 检查标签是否已存在
+        if (MediaFileTags.Any(mt => mt.TagId == tag.Id))
+        {
+            throw new InvalidOperationException($"标签 '{tag.Name}' 已经关联到此媒体文件");
+        }
+
+        // 创建标签关联
+        var mediaFileTag = new MediaFileTag(Id, tag.Id, userId, notes);
+        MediaFileTags.Add(mediaFileTag);
+
+        // 增加标签使用次数
+        tag.IncrementUsageCount();
+
+        UpdatedAt = DateTime.UtcNow;
+        return mediaFileTag;
+    }
+
+    /// <summary>
+    /// 移除标签
+    /// </summary>
+    /// <param name="tagId">标签ID</param>
+    /// <returns>是否移除成功</returns>
+    public bool RemoveTag(Guid tagId)
+    {
+        var mediaFileTag = MediaFileTags.FirstOrDefault(mt => mt.TagId == tagId);
+        if (mediaFileTag == null)
+            return false;
+
+        MediaFileTags.Remove(mediaFileTag);
+        UpdatedAt = DateTime.UtcNow;
+        return true;
+    }
+
+    /// <summary>
+    /// 移除所有标签
+    /// </summary>
+    public void RemoveAllTags()
+    {
+        MediaFileTags.Clear();
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// 检查是否包含指定标签
+    /// </summary>
+    /// <param name="tagId">标签ID</param>
+    /// <returns>是否包含</returns>
+    public bool HasTag(Guid tagId)
+    {
+        return MediaFileTags.Any(mt => mt.TagId == tagId);
+    }
+
+    /// <summary>
+    /// 检查是否包含指定标签名称
+    /// </summary>
+    /// <param name="tagName">标签名称</param>
+    /// <returns>是否包含</returns>
+    public bool HasTag(string tagName)
+    {
+        if (string.IsNullOrWhiteSpace(tagName))
+            return false;
+
+        return MediaFileTags.Any(mt => mt.Tag != null && 
+            string.Equals(mt.Tag.Name, tagName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// 获取所有标签名称
+    /// </summary>
+    /// <returns>标签名称列表</returns>
+    public IEnumerable<string> GetTagNames()
+    {
+        return MediaFileTags.Where(mt => mt.Tag != null).Select(mt => mt.Tag!.Name);
+    }
+
+    /// <summary>
+    /// 获取标签数量
+    /// </summary>
+    /// <returns>标签数量</returns>
+    public int GetTagCount()
+    {
+        return MediaFileTags.Count;
+    }
+
+    /// <summary>
+    /// 批量添加标签
+    /// </summary>
+    /// <param name="tags">标签列表</param>
+    /// <param name="userId">操作用户ID</param>
+    /// <returns>成功添加的标签关联列表</returns>
+    public IEnumerable<MediaFileTag> AddTags(IEnumerable<Tag> tags, Guid userId)
+    {
+        if (tags == null)
+            throw new ArgumentNullException(nameof(tags));
+
+        var addedTags = new List<MediaFileTag>();
+        
+        foreach (var tag in tags)
+        {
+            try
+            {
+                var mediaFileTag = AddTag(tag, userId);
+                addedTags.Add(mediaFileTag);
+            }
+            catch (InvalidOperationException)
+            {
+                // 标签已存在，跳过
+                continue;
+            }
+        }
+
+        return addedTags;
+    }
+
+    /// <summary>
+    /// 批量移除标签
+    /// </summary>
+    /// <param name="tagIds">标签ID列表</param>
+    /// <returns>成功移除的数量</returns>
+    public int RemoveTags(IEnumerable<Guid> tagIds)
+    {
+        if (tagIds == null)
+            return 0;
+
+        var removedCount = 0;
+        foreach (var tagId in tagIds)
+        {
+            if (RemoveTag(tagId))
+                removedCount++;
+        }
+
+        return removedCount;
+    }
+
     public override ValidationResult Validate()
     {
         var validationResult = new ValidationResult();

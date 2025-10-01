@@ -17,6 +17,7 @@ using GodApi.Api.Extensions;
 using GodApi.Api.Models.Requests;
 using GodApi.Api.Models.Responses;
 using GodApi.Application.Content.Interfaces;
+using GodApi.Application.Content.Services;
 using GodApi.Application.Media.Dtos;
 using GodApi.Application.Responses;
 using GodApi.Domain.Models.Access;
@@ -43,6 +44,7 @@ public class MediaFileController : ControllerBase
     private readonly IMediaCategoryRepository _mediaCategoryRepository;
     private readonly IMediaCategoryService _mediaCategoryService;
     private readonly IMediaFileRepository _mediaFileRepository;
+    private readonly ITagService _tagService;
 
     /// <summary>
     /// 构造函数
@@ -51,18 +53,21 @@ public class MediaFileController : ControllerBase
     /// <param name="fileStorageService">文件存储服务</param>
     /// <param name="mediaCategoryService">媒体分类服务</param>
     /// <param name="mediaCategoryRepository">媒体分类仓储</param>
+    /// <param name="tagService">标签服务</param>
     /// <param name="logger">日志记录器</param>
     public MediaFileController(
         IMediaFileRepository mediaFileRepository,
         IFileStorageService fileStorageService,
         IMediaCategoryService mediaCategoryService,
         IMediaCategoryRepository mediaCategoryRepository,
+        ITagService tagService,
         ILogger<MediaFileController> logger)
     {
         _mediaFileRepository = mediaFileRepository;
         _fileStorageService = fileStorageService;
         _mediaCategoryService = mediaCategoryService;
         _mediaCategoryRepository = mediaCategoryRepository;
+        _tagService = tagService;
         _logger = logger;
     }
 
@@ -123,7 +128,7 @@ public class MediaFileController : ControllerBase
                     CategoryPath = file.Category?.Path,
                     IsActive = file.IsActive,
                     Url = await _fileStorageService.GetFileUrlAsync(file.FilePath),
-                    Tags = "", // TODO: 添加标签支持
+                    Tags = await GetMediaFileTagsAsync(file.Id),
                     CreatedAt = file.CreatedAt,
                     UpdatedAt = file.UpdatedAt
                 });
@@ -181,7 +186,7 @@ public class MediaFileController : ControllerBase
                 CategoryPath = file.Category?.Path,
                 IsActive = file.IsActive,
                 Url = await _fileStorageService.GetFileUrlAsync(file.FilePath),
-                Tags = "", // TODO: 添加标签支持
+                Tags = await GetMediaFileTagsAsync(file.Id),
                 CreatedAt = file.CreatedAt,
                 UpdatedAt = file.UpdatedAt
             };
@@ -488,7 +493,7 @@ public class MediaFileController : ControllerBase
                     CategoryPath = file.Category?.Path,
                     IsActive = file.IsActive,
                     Url = await _fileStorageService.GetFileUrlAsync(file.FilePath),
-                    Tags = "", // TODO: 添加标签支持
+                    Tags = await GetMediaFileTagsAsync(file.Id),
                     CreatedAt = file.CreatedAt,
                     UpdatedAt = file.UpdatedAt
                 });
@@ -650,7 +655,7 @@ public class MediaFileController : ControllerBase
                     CategoryPath = existingFile.Category?.Path,
                     IsActive = existingFile.IsActive,
                     Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
-                    Tags = "", // TODO: 添加标签支持
+                    Tags = await GetMediaFileTagsAsync(file.Id),
                     CreatedAt = existingFile.CreatedAt,
                     UpdatedAt = existingFile.UpdatedAt
                 };
@@ -727,7 +732,7 @@ public class MediaFileController : ControllerBase
                 Description = savedFile.Description,
                 IsActive = savedFile.IsActive,
                 Url = await _fileStorageService.GetFileUrlAsync(savedFile.FilePath),
-                Tags = "", // TODO: 添加标签支持
+                Tags = await GetMediaFileTagsAsync(file.Id),
                 CreatedAt = savedFile.CreatedAt,
                 UpdatedAt = savedFile.UpdatedAt
             };
@@ -738,6 +743,25 @@ public class MediaFileController : ControllerBase
         {
             _logger.LogError(ex, "合并文件分片时发生错误: {FileName}", request.FileName);
             return ApiResult<MediaFileDto>.CreateFail("合并分片失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 获取媒体文件的标签字符串
+    /// </summary>
+    /// <param name="mediaFileId">媒体文件ID</param>
+    /// <returns>逗号分隔的标签字符串</returns>
+    private async Task<string> GetMediaFileTagsAsync(Guid mediaFileId)
+    {
+        try
+        {
+            var tags = await _tagService.GetTagsForMediaFileAsync(mediaFileId);
+            return string.Join(", ", tags.Select(t => t.Name));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to get tags for media file: {MediaFileId}", mediaFileId);
+            return string.Empty;
         }
     }
 
@@ -861,7 +885,7 @@ public class MediaFileController : ControllerBase
                     CategoryPath = existingFile.Category?.Path,
                     IsActive = existingFile.IsActive,
                     Url = await _fileStorageService.GetFileUrlAsync(existingFile.FilePath),
-                    Tags = "", // TODO: 添加标签支持
+                    Tags = await GetMediaFileTagsAsync(file.Id),
                     CreatedAt = existingFile.CreatedAt,
                     UpdatedAt = existingFile.UpdatedAt
                 });
@@ -928,7 +952,7 @@ public class MediaFileController : ControllerBase
                             CategoryPath = savedFile.Category?.Path,
                             IsActive = savedFile.IsActive,
                             Url = await _fileStorageService.GetFileUrlAsync(savedFile.FilePath),
-                            Tags = "", // TODO: 添加标签支持
+                            Tags = await GetMediaFileTagsAsync(file.Id),
                             CreatedAt = savedFile.CreatedAt,
                             UpdatedAt = savedFile.UpdatedAt
                         });

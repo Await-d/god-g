@@ -21,6 +21,13 @@ public interface IRepository<TEntity> where TEntity : Entity
     IQueryable<TEntity> Query();
 
     /// <summary>
+    /// 获取实体查询接口（异步）
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>实体查询接口</returns>
+    Task<IQueryable<TEntity>> GetQueryableAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 获取实体
     /// </summary>
     /// <param name="id">实体ID</param>
@@ -70,6 +77,14 @@ public interface IRepository<TEntity> where TEntity : Entity
     /// </summary>
     /// <param name="entity">实体</param>
     void Update(TEntity entity);
+
+    /// <summary>
+    /// 更新实体（异步）
+    /// </summary>
+    /// <param name="entity">实体</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新任务</returns>
+    Task UpdateAsync(TEntity entity, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 删除实体

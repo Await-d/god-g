@@ -151,6 +151,102 @@ namespace GodApi.Domain.Repositories.Analytics
             DateTime endDate,
             string routePath = null,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 获取IP访问统计
+        /// </summary>
+        /// <param name="startDate">开始日期</param>
+        /// <param name="endDate">结束日期</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>IP访问统计列表</returns>
+        Task<List<IpAccessStatDto>> GetIpAccessStatsAsync(
+            DateTime startDate,
+            DateTime endDate,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 获取按小时分组的访问统计
+        /// </summary>
+        /// <param name="startDate">开始日期</param>
+        /// <param name="endDate">结束日期</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>每小时访问统计列表</returns>
+        Task<List<HourlyAccessStatDto>> GetHourlyAccessStatsAsync(
+            DateTime startDate,
+            DateTime endDate,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 获取User-Agent统计
+        /// </summary>
+        /// <param name="startDate">开始日期</param>
+        /// <param name="endDate">结束日期</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>User-Agent统计列表</returns>
+        Task<List<UserAgentStatDto>> GetUserAgentStatsAsync(
+            DateTime startDate,
+            DateTime endDate,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 获取失败请求列表
+        /// </summary>
+        /// <param name="startDate">开始日期</param>
+        /// <param name="endDate">结束日期</param>
+        /// <param name="cancellationToken">取消令牌</param>
+        /// <returns>失败请求列表</returns>
+        Task<List<ApiAccessLog>> GetFailedRequestsAsync(
+            DateTime startDate,
+            DateTime endDate,
+            CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>
+    /// IP访问统计DTO
+    /// </summary>
+    public class IpAccessStatDto
+    {
+        /// <summary>
+        /// IP地址
+        /// </summary>
+        public string IpAddress { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 请求数量
+        /// </summary>
+        public int RequestCount { get; set; }
+    }
+
+    /// <summary>
+    /// 每小时访问统计DTO
+    /// </summary>
+    public class HourlyAccessStatDto
+    {
+        /// <summary>
+        /// 小时 (0-23)
+        /// </summary>
+        public int Hour { get; set; }
+
+        /// <summary>
+        /// 请求数量
+        /// </summary>
+        public int RequestCount { get; set; }
+    }
+
+    /// <summary>
+    /// User-Agent统计DTO
+    /// </summary>
+    public class UserAgentStatDto
+    {
+        /// <summary>
+        /// User-Agent字符串
+        /// </summary>
+        public string UserAgent { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 请求数量
+        /// </summary>
+        public int RequestCount { get; set; }
     }
 
     /// <summary>

@@ -1,0 +1,493 @@
+using System;
+using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Http;
+using GodApi.Domain.Services.Cache;
+using GodApi.Domain.Services.Access;
+
+namespace GodApi.Domain.Services.Git;
+
+/// <summary>
+/// GitHub App认证提供商
+/// </summary>
+/// <remarks>
+/// 实现基于GitHub App的Git认证，支持安装令牌管理和自动刷新
+/// 提供组织级别的访问控制和细粒度权限管理
+/// </remarks>
+public class GitHubAppProvider : IGitAuthProvider
+{
+    private readonly ICacheService _cacheService;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private const string CacheKeyPrefix = "git_githubapp_";
+    private const string InstallationTokenCacheExpiry = "00:50:00"; // 50分钟（GitHub App tokens有效期1小时）
+
+    /// <summary>
+    /// 认证类型
+    /// </summary>
+    public GitAuthType AuthType => GitAuthType.GitHubApp;
+
+    /// <summary>
+    /// 构造函数
+    /// </summary>
+    /// <param name="cacheService">缓存服务</param>
+    /// <param name="httpClientFactory">HTTP客户端工厂</param>
+    public GitHubAppProvider(ICacheService cacheService, IHttpClientFactory httpClientFactory)
+    {
+        _cacheService = cacheService ?? throw new ArgumentNullException(nameof(cacheService));
+        _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
+    }
+
+    /// <summary>
+    /// 验证凭据有效性
+    /// </summary>
+    /// <param name="credentialData">凭据数据（包含GitHub App配置）</param>
+    /// <param name="repositoryUrl">仓库URL</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>验证结果</returns>
+    public async Task<GitAuthResult> ValidateCredentialsAsync(string credentialData, string repositoryUrl, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(credentialData))
+                return GitAuthResult.Failure("GitHub App凭据数据不能为空");
+
+            var appConfig = ParseGitHubAppConfig(credentialData);
+            if (appConfig == null)
+                return GitAuthResult.Failure("GitHub App配置解析失败");
+
+            // 检查缓存的验证结果
+            var cacheKey = $"{CacheKeyPrefix}validation_{appConfig.AppId}_{appConfig.InstallationId}";
+            var cachedResult = await _cacheService.GetAsync<GitAuthResult>(cacheKey, cancellationToken);
+            if (cachedResult != null && cachedResult.IsSuccess && !cachedResult.RequiresRefresh)
+                return cachedResult;
+
+            // 验证GitHub App配置
+            var validationResult = await ValidateGitHubApp(appConfig, repositoryUrl, cancellationToken);
+
+            // 缓存成功的验证结果
+            if (validationResult.IsSuccess)
+            {
+                await _cacheService.SetAsync(cacheKey, validationResult,
+                    TimeSpan.Parse(InstallationTokenCacheExpiry), cancellationToken);
+            }
+
+            return validationResult;
+        }
+        catch (Exception ex)
+        {
+            return GitAuthResult.Failure($"GitHub App验证失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 执行Git认证
+    /// </summary>
+    /// <param name="credentialData">凭据数据</param>
+    /// <param name="repositoryUrl">仓库URL</param>
+    /// <param name="operation">Git操作类型</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>认证结果</returns>
+    public async Task<GitAuthResult> AuthenticateAsync(string credentialData, string repositoryUrl, GitOperation operation, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var appConfig = ParseGitHubAppConfig(credentialData);
+            if (appConfig == null)
+                return GitAuthResult.Failure("GitHub App配置解析失败");
+
+            // 获取安装令牌
+            var installationToken = await GetInstallationToken(appConfig, cancellationToken);
+            if (string.IsNullOrWhiteSpace(installationToken))
+                return GitAuthResult.Failure("获取GitHub App安装令牌失败");
+
+            // 检查操作权限
+            var permissionCheck = await CheckInstallationPermissions(appConfig, repositoryUrl, operation, cancellationToken);
+            if (!permissionCheck.HasPermission)
+            {
+                return GitAuthResult.Failure($"权限不足: {permissionCheck.ErrorMessage}");
+            }
+
+            // 创建认证上下文
+            var authContext = new GitAuthContext
+            {
+                AuthType = GitAuthType.GitHubApp,
+                AccessToken = installationToken,
+                UserIdentifier = $"github-app-{appConfig.AppId}",
+                AuthData = JsonSerializer.Serialize(new
+                {
+                    AppId = appConfig.AppId,
+                    InstallationId = appConfig.InstallationId
+                }),
+                Scope = "repo,metadata"
+            };
+
+            var expiresAt = DateTime.UtcNow.AddMinutes(50); // GitHub App tokens expire in 1 hour
+            return GitAuthResult.Success(authContext, expiresAt);
+        }
+        catch (Exception ex)
+        {
+            return GitAuthResult.Failure($"GitHub App认证失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 刷新认证令牌
+    /// </summary>
+    /// <param name="credentialData">现有凭据数据</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>刷新后的凭据数据</returns>
+    public async Task<string> RefreshTokenAsync(string credentialData, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var appConfig = ParseGitHubAppConfig(credentialData);
+            if (appConfig == null)
+                throw new InvalidOperationException("GitHub App配置无效");
+
+            // 清除缓存的令牌
+            var cacheKey = $"{CacheKeyPrefix}token_{appConfig.AppId}_{appConfig.InstallationId}";
+            await _cacheService.RemoveAsync(cacheKey, cancellationToken);
+
+            // 获取新的安装令牌
+            var newToken = await GetInstallationToken(appConfig, cancellationToken);
+            if (string.IsNullOrWhiteSpace(newToken))
+                throw new InvalidOperationException("刷新GitHub App安装令牌失败");
+
+            // 返回原始配置数据（令牌会在内部重新获取）
+            return credentialData;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"刷新GitHub App令牌失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 测试仓库访问权限
+    /// </summary>
+    /// <param name="credentialData">凭据数据</param>
+    /// <param name="repositoryUrl">仓库URL</param>
+    /// <param name="requiredPermissions">所需权限</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>权限测试结果</returns>
+    public async Task<GitPermissionResult> TestRepositoryAccessAsync(string credentialData, string repositoryUrl, GitPermission requiredPermissions, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var appConfig = ParseGitHubAppConfig(credentialData);
+            if (appConfig == null)
+                return GitPermissionResult.Failure("GitHub App配置无效");
+
+            var actualPermissions = await GetRepositoryPermissions(appConfig, repositoryUrl, cancellationToken);
+
+            var hasRequiredPermissions = (actualPermissions & requiredPermissions) == requiredPermissions;
+
+            return hasRequiredPermissions
+                ? GitPermissionResult.Success(actualPermissions)
+                : GitPermissionResult.Failure($"权限不足，需要: {requiredPermissions}, 实际拥有: {actualPermissions}");
+        }
+        catch (Exception ex)
+        {
+            return GitPermissionResult.Failure($"GitHub App权限检查失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// GitHub App配置
+    /// </summary>
+    private class GitHubAppConfig
+    {
+        public string AppId { get; set; } = "";
+        public string InstallationId { get; set; } = "";
+        public string PrivateKey { get; set; } = "";
+        public string ClientId { get; set; } = "";
+        public string ClientSecret { get; set; } = "";
+    }
+
+    /// <summary>
+    /// 解析GitHub App配置
+    /// </summary>
+    private static GitHubAppConfig? ParseGitHubAppConfig(string credentialData)
+    {
+        try
+        {
+            var decryptedData = DecryptCredentialData(credentialData);
+            if (string.IsNullOrWhiteSpace(decryptedData))
+                return null;
+
+            return JsonSerializer.Deserialize<GitHubAppConfig>(decryptedData);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 验证GitHub App配置
+    /// </summary>
+    private async Task<GitAuthResult> ValidateGitHubApp(GitHubAppConfig appConfig, string repositoryUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // 生成JWT令牌
+            var jwtToken = GenerateJwtToken(appConfig);
+            if (string.IsNullOrWhiteSpace(jwtToken))
+                return GitAuthResult.Failure("生成GitHub App JWT令牌失败");
+
+            // 验证App信息
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwtToken);
+
+            var appResponse = await _httpClient.GetAsync($"https://api.github.com/app", cancellationToken);
+            if (!appResponse.IsSuccessStatusCode)
+                return GitAuthResult.Failure($"验证GitHub App失败: {appResponse.StatusCode}");
+
+            // 验证安装信息
+            var installationResponse = await _httpClient.GetAsync(
+                $"https://api.github.com/app/installations/{appConfig.InstallationId}", cancellationToken);
+            if (!installationResponse.IsSuccessStatusCode)
+                return GitAuthResult.Failure($"验证GitHub App安装失败: {installationResponse.StatusCode}");
+
+            var authContext = new GitAuthContext
+            {
+                AuthType = GitAuthType.GitHubApp,
+                UserIdentifier = $"github-app-{appConfig.AppId}"
+            };
+
+            return GitAuthResult.Success(authContext);
+        }
+        catch (Exception ex)
+        {
+            return GitAuthResult.Failure($"GitHub App验证异常: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 获取安装令牌
+    /// </summary>
+    private async Task<string?> GetInstallationToken(GitHubAppConfig appConfig, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // 检查缓存
+            var cacheKey = $"{CacheKeyPrefix}token_{appConfig.AppId}_{appConfig.InstallationId}";
+            var cachedToken = await _cacheService.GetAsync<string>(cacheKey, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(cachedToken))
+                return cachedToken;
+
+            // 生成JWT令牌
+            var jwtToken = GenerateJwtToken(appConfig);
+            if (string.IsNullOrWhiteSpace(jwtToken))
+                return null;
+
+            // 获取安装令牌
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwtToken);
+
+            var requestContent = new StringContent("{}", Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync(
+                $"https://api.github.com/app/installations/{appConfig.InstallationId}/access_tokens",
+                requestContent, cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var responseContent = await response.Content.ReadAsStringAsync();
+                var tokenData = JsonSerializer.Deserialize<JsonElement>(responseContent);
+
+                if (tokenData.TryGetProperty("token", out var tokenElement))
+                {
+                    var installationToken = tokenElement.GetString();
+                    if (!string.IsNullOrWhiteSpace(installationToken))
+                    {
+                        // 缓存令牌
+                        await _cacheService.SetAsync(cacheKey, installationToken,
+                            TimeSpan.Parse(InstallationTokenCacheExpiry), cancellationToken);
+
+                        return installationToken;
+                    }
+                }
+            }
+
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 生成JWT令牌
+    /// </summary>
+    private static string? GenerateJwtToken(GitHubAppConfig appConfig)
+    {
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportFromPem(appConfig.PrivateKey);
+
+            var signingCredentials = new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256);
+
+            var now = DateTimeOffset.UtcNow;
+            var claims = new[]
+            {
+                new Claim("iat", now.ToUnixTimeSeconds().ToString()),
+                new Claim("exp", now.AddMinutes(10).ToUnixTimeSeconds().ToString()),
+                new Claim("iss", appConfig.AppId)
+            };
+
+            var token = new JwtSecurityToken(
+                claims: claims,
+                signingCredentials: signingCredentials);
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 检查安装权限
+    /// </summary>
+    private async Task<GitPermissionResult> CheckInstallationPermissions(GitHubAppConfig appConfig, string repositoryUrl, GitOperation operation, CancellationToken cancellationToken)
+    {
+        var requiredPermissions = operation switch
+        {
+            GitOperation.Clone or GitOperation.Pull or GitOperation.Fetch or GitOperation.Read => GitPermission.Read,
+            GitOperation.Push or GitOperation.Write => GitPermission.Write,
+            _ => GitPermission.Read
+        };
+
+        return await TestRepositoryAccessAsync(EncryptCredentialData(JsonSerializer.Serialize(appConfig)),
+            repositoryUrl, requiredPermissions, cancellationToken);
+    }
+
+    /// <summary>
+    /// 获取仓库权限
+    /// </summary>
+    private async Task<GitPermission> GetRepositoryPermissions(GitHubAppConfig appConfig, string repositoryUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var installationToken = await GetInstallationToken(appConfig, cancellationToken);
+            if (string.IsNullOrWhiteSpace(installationToken))
+                return GitPermission.None;
+
+            var repoInfo = ExtractRepositoryInfo(repositoryUrl);
+            if (repoInfo == null)
+                return GitPermission.None;
+
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", installationToken);
+
+            // 获取安装的仓库权限
+            var url = $"https://api.github.com/installation/repositories";
+            var response = await _httpClient.GetAsync(url, cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                var reposData = JsonSerializer.Deserialize<JsonElement>(content);
+
+                if (reposData.TryGetProperty("repositories", out var repositories))
+                {
+                    foreach (var repo in repositories.EnumerateArray())
+                    {
+                        if (repo.TryGetProperty("full_name", out var fullName) &&
+                            fullName.GetString() == $"{repoInfo.Value.Owner}/{repoInfo.Value.Repo}")
+                        {
+                            var permissions = GitPermission.None;
+
+                            if (repo.TryGetProperty("permissions", out var permissionsElement))
+                            {
+                                if (GetJsonPropertyBool(permissionsElement, "pull"))
+                                    permissions |= GitPermission.Read;
+                                if (GetJsonPropertyBool(permissionsElement, "push"))
+                                    permissions |= GitPermission.Write;
+                                if (GetJsonPropertyBool(permissionsElement, "admin"))
+                                    permissions |= GitPermission.Admin;
+                            }
+
+                            return permissions;
+                        }
+                    }
+                }
+            }
+
+            return GitPermission.None;
+        }
+        catch
+        {
+            return GitPermission.None;
+        }
+    }
+
+    /// <summary>
+    /// 提取仓库信息
+    /// </summary>
+    private static (string Owner, string Repo)? ExtractRepositoryInfo(string repositoryUrl)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(repositoryUrl))
+                return null;
+
+            var uri = new Uri(repositoryUrl);
+            var pathParts = uri.AbsolutePath.Trim('/').Split('/');
+
+            if (pathParts.Length >= 2)
+            {
+                var repo = pathParts[1];
+                if (repo.EndsWith(".git"))
+                    repo = repo[..^4];
+
+                return (pathParts[0], repo);
+            }
+
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 解密凭据数据
+    /// </summary>
+    private static string DecryptCredentialData(string encryptedData)
+    {
+        // TODO: 实现实际的解密逻辑
+        return encryptedData;
+    }
+
+    /// <summary>
+    /// 加密凭据数据
+    /// </summary>
+    private static string EncryptCredentialData(string plainData)
+    {
+        // TODO: 实现实际的加密逻辑
+        return plainData;
+    }
+
+    /// <summary>
+    /// 获取JSON布尔属性值
+    /// </summary>
+    private static bool GetJsonPropertyBool(JsonElement element, string propertyName)
+    {
+        if (element.TryGetProperty(propertyName, out var property))
+        {
+            return property.ValueKind == JsonValueKind.True;
+        }
+        return false;
+    }
+}

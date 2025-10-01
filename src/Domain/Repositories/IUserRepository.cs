@@ -52,4 +52,11 @@ public interface IUserRepository : IRepository<User>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>用户列表</returns>
     Task<List<User>> GetUsersAsync(UserStatus? status = null, int pageIndex = 0, int pageSize = 10, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取用户总数
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>用户总数</returns>
+    Task<int> GetTotalUsersAsync(CancellationToken cancellationToken = default);
 } 

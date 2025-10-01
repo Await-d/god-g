@@ -61,7 +61,8 @@ public class IpAccessControlService : IIpAccessControlService
                 existingControl.Update(existingControl.Description, expiresAt);
             }
 
-            return await _ipAccessControlRepository.UpdateAsync(existingControl, cancellationToken);
+            await _ipAccessControlRepository.UpdateAsync(existingControl, cancellationToken);
+            return existingControl;
         }
 
         // 创建新的白名单记录
@@ -109,7 +110,8 @@ public class IpAccessControlService : IIpAccessControlService
                 existingControl.Update(existingControl.Description, expiresAt);
             }
 
-            return await _ipAccessControlRepository.UpdateAsync(existingControl, cancellationToken);
+            await _ipAccessControlRepository.UpdateAsync(existingControl, cancellationToken);
+            return existingControl;
         }
 
         // 创建新的黑名单记录
@@ -235,7 +237,8 @@ public class IpAccessControlService : IIpAccessControlService
         }
 
         record.Update(reason, expiresAt);
-        return await _ipAccessControlRepository.UpdateAsync(record, cancellationToken);
+        await _ipAccessControlRepository.UpdateAsync(record, cancellationToken);
+        return record;
     }
 
     /// <inheritdoc />
@@ -250,7 +253,8 @@ public class IpAccessControlService : IIpAccessControlService
         }
 
         record.Enable();
-        return await _ipAccessControlRepository.UpdateAsync(record, cancellationToken);
+        await _ipAccessControlRepository.UpdateAsync(record, cancellationToken);
+        return record;
     }
 
     /// <inheritdoc />
@@ -265,7 +269,8 @@ public class IpAccessControlService : IIpAccessControlService
         }
 
         record.Disable();
-        return await _ipAccessControlRepository.UpdateAsync(record, cancellationToken);
+        await _ipAccessControlRepository.UpdateAsync(record, cancellationToken);
+        return record;
     }
 
     /// <inheritdoc />

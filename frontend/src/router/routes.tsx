@@ -15,7 +15,8 @@ import {
     LockOutlined,
     SafetyCertificateOutlined as ShieldOutlined,
     CrownOutlined,
-    KeyOutlined
+    KeyOutlined,
+    BarcodeOutlined
 } from '@ant-design/icons';
 import { Permission, UserRole } from '@/types/auth';
 import PermissionGuard from '@/components/PermissionGuard';
@@ -37,6 +38,8 @@ import RoutePage from '@/pages/route'; // 导入路由管理页面
 import SecurityManagement from '@/pages/admin/SecurityManagement'; // 导入安全管理页面
 import VipBenefitManagement from '@/pages/admin/VipBenefitManagement'; // 导入VIP权益管理页面
 import GitCredentialManagement from '@/pages/admin/GitCredentialManagement'; // 导入Git凭据管理页面
+import ActivationCodeManagement from '@/pages/admin/ActivationCodeManagement'; // 导入激活码管理页面
+import CodeActivation from '@/pages/activation/CodeActivation'; // 导入激活码激活页面
 
 // 导入配置页面组件
 import ConfigLayout from '@/pages/config/ConfigLayout';
@@ -206,6 +209,29 @@ const routes: RouteConfig[] = [
         ),
         permission: Permission.ADMIN_VIEW,
         role: UserRole.ADMIN // 只有管理员可以访问
+    },
+    {
+        path: '/activation-codes',
+        key: 'activation-codes',
+        label: '激活码管理',
+        icon: <BarcodeOutlined />,
+        element: (
+            <PermissionGuard permission={Permission.ACTIVATION_VIEW}>
+                <ActivationCodeManagement />
+            </PermissionGuard>
+        ),
+        permission: Permission.ACTIVATION_VIEW,
+        role: UserRole.ADMIN // 只有管理员可以访问
+    },
+    {
+        path: '/activate',
+        key: 'activate',
+        label: '激活权益',
+        icon: <KeyOutlined />,
+        element: <CodeActivation />,
+        isPublic: true,
+        noLayout: true, // 激活页面使用独立布局
+        hideInMenu: true // 不在菜单中显示
     },
     {
         path: '/config',

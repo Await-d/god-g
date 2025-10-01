@@ -9,6 +9,7 @@
 
 using System;
 using System.Collections.Generic;
+using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 using GodApi.Domain.Models.Access;
 using GodApi.Domain.Models.Technical;
 
@@ -38,7 +39,9 @@ public class CustomRoute : Entity, IAuditableEntity
         int cacheSeconds = 0,
         string? accessPassword = null,
         int accessLimit = 0,
-        bool isActive = true)
+        bool isActive = true,
+        bool isFreeRoute = false,
+        string? requiredRole = null)
     {
         Id = Guid.NewGuid();
         Name = name;
@@ -52,10 +55,12 @@ public class CustomRoute : Entity, IAuditableEntity
         ResponseTemplate = responseTemplate;
         IsRandom = isRandom;
         CacheSeconds = cacheSeconds;
-        AccessPassword = accessPassword;
+        SetAccessPassword(accessPassword);
+        RequiredRole = requiredRole;
         AccessLimit = accessLimit;
         AccessCount = 0;
         IsActive = isActive;
+        IsFreeRoute = isFreeRoute;
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
     }
@@ -112,6 +117,11 @@ public class CustomRoute : Entity, IAuditableEntity
     public bool IsActive { get; private set; }
 
     /// <summary>
+    /// 是否为免费路由
+    /// </summary>
+    public bool IsFreeRoute { get; private set; }
+
+    /// <summary>
     /// 创建者ID
     /// </summary>
     public Guid UserId { get; private set; }
@@ -125,6 +135,10 @@ public class CustomRoute : Entity, IAuditableEntity
     /// 访问控制
     /// </summary>
     public RouteAccessControl AccessControl { get; private set; } = RouteAccessControl.Public;
+    /// <summary>
+    /// 所需角色（用于角色访问控制）
+    /// </summary>
+    public string? RequiredRole { get; private set; }
 
     /// <summary>
     /// 访问密码
@@ -162,6 +176,11 @@ public class CustomRoute : Entity, IAuditableEntity
     public CustomRouteResponseStrategy? ResponseStrategy { get; private set; }
 
     /// <summary>
+    /// 免费路由配额配置
+    /// </summary>
+    public virtual FreeRouteQuota? FreeRouteQuota { get; private set; }
+
+    /// <summary>
     /// 创建时间
     /// </summary>
     public DateTime CreatedAt { get; set; }
@@ -187,7 +206,9 @@ public class CustomRoute : Entity, IAuditableEntity
         int cacheSeconds,
         string? accessPassword,
         int accessLimit,
-        bool isActive)
+        bool isActive,
+        bool? isFreeRoute = null,
+        string? requiredRole = null)
     {
         Name = name;
         Path = path;
@@ -199,9 +220,12 @@ public class CustomRoute : Entity, IAuditableEntity
         ResponseTemplate = responseTemplate;
         IsRandom = isRandom;
         CacheSeconds = cacheSeconds;
-        AccessPassword = accessPassword;
+        SetAccessPassword(accessPassword);
+        RequiredRole = requiredRole;
         AccessLimit = accessLimit;
         IsActive = isActive;
+        if (isFreeRoute.HasValue)
+            IsFreeRoute = isFreeRoute.Value;
         UpdatedAt = DateTime.UtcNow;
     }
 
@@ -417,5 +441,136 @@ public class CustomRoute : Entity, IAuditableEntity
 
         UpdatedAt = DateTime.UtcNow;
         return strategy;
+    }
+
+    /// <summary>
+    /// 设置免费路由状态
+    /// </summary>
+    /// <param name="isFreeRoute">是否为免费路由</param>
+    public void SetFreeRouteStatus(bool isFreeRoute)
+    {
+        IsFreeRoute = isFreeRoute;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// 验证免费路由配置
+    /// </summary>
+    /// <returns>验证是否通过</returns>
+    public bool ValidateFreeRouteConfiguration()
+    {
+        if (!IsFreeRoute)
+            return true;
+
+        // 免费路由必须是公共访问
+        if (AccessControl != RouteAccessControl.Public)
+            return false;
+
+        // 免费路由不应该有访问密码
+        if (!string.IsNullOrEmpty(AccessPassword))
+            return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// 设置访问密码（安全存储）
+    /// </summary>
+    /// <param name="password">明文密码</param>
+    public void SetAccessPassword(string? password)
+    {
+        if (string.IsNullOrEmpty(password))
+        {
+            AccessPassword = null;
+        }
+        else
+        {
+            AccessPassword = HashPassword(password);
+        }
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// 验证访问密码
+    /// </summary>
+    /// <param name="password">明文密码</param>
+    /// <returns>密码是否正确</returns>
+    public bool VerifyAccessPassword(string password)
+    {
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(AccessPassword))
+        {
+            return false;
+        }
+
+        return VerifyPassword(password, AccessPassword);
+    }
+
+    /// <summary>
+    /// 检查是否设置了访问密码
+    /// </summary>
+    /// <returns>是否设置了密码</returns>
+    public bool HasAccessPassword => !string.IsNullOrEmpty(AccessPassword);
+
+    /// <summary>
+    /// 生成密码哈希（使用PBKDF2）
+    /// </summary>
+    /// <param name="password">明文密码</param>
+    /// <returns>密码哈希</returns>
+    private static string HashPassword(string password)
+    {
+        if (string.IsNullOrEmpty(password))
+            throw new ArgumentException("密码不能为空", nameof(password));
+
+        // 生成随机盐值
+        var salt = new byte[32];
+        using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(salt);
+        }
+
+        // 使用PBKDF2进行哈希
+        string hashed = Convert.ToBase64String(Microsoft.AspNetCore.Cryptography.KeyDerivation.KeyDerivation.Pbkdf2(
+            password: password,
+            salt: salt,
+            prf: Microsoft.AspNetCore.Cryptography.KeyDerivation.KeyDerivationPrf.HMACSHA256,
+            iterationCount: 10000,
+            numBytesRequested: 256 / 8));
+
+        return $"PBKDF2:10000:{Convert.ToBase64String(salt)}:{hashed}";
+    }
+
+    /// <summary>
+    /// 验证密码哈希
+    /// </summary>
+    /// <param name="password">明文密码</param>
+    /// <param name="passwordHash">密码哈希</param>
+    /// <returns>验证是否通过</returns>
+    private static bool VerifyPassword(string password, string passwordHash)
+    {
+        try
+        {
+            var parts = passwordHash.Split(':');
+            if (parts.Length != 4 || parts[0] != "PBKDF2")
+            {
+                return false;
+            }
+
+            var iterations = int.Parse(parts[1]);
+            var salt = Convert.FromBase64String(parts[2]);
+            var originalHashedBytes = Convert.FromBase64String(parts[3]);
+
+            var hashBytes = Microsoft.AspNetCore.Cryptography.KeyDerivation.KeyDerivation.Pbkdf2(
+                password: password,
+                salt: salt,
+                prf: Microsoft.AspNetCore.Cryptography.KeyDerivation.KeyDerivationPrf.HMACSHA256,
+                iterationCount: iterations,
+                numBytesRequested: 256 / 8);
+
+            return Convert.ToBase64String(hashBytes) == parts[3];
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

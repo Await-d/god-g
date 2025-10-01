@@ -26,6 +26,7 @@ public class CustomRouteConfiguration : IEntityTypeConfiguration<CustomRoute>
         builder.HasIndex(x => x.UserId);
         builder.HasIndex(x => x.CategoryId);
         builder.HasIndex(x => x.IsActive);
+        builder.HasIndex(x => x.IsFreeRoute);
         builder.HasIndex(x => x.AccessControl);
 
         // 属性配置
@@ -44,6 +45,7 @@ public class CustomRouteConfiguration : IEntityTypeConfiguration<CustomRoute>
         builder.Property(x => x.AccessLimit).IsRequired().HasDefaultValue(0);
         builder.Property(x => x.AccessCount).IsRequired().HasDefaultValue(0);
         builder.Property(x => x.IsActive).IsRequired().HasDefaultValue(true);
+        builder.Property(x => x.IsFreeRoute).IsRequired().HasDefaultValue(false);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.UpdatedAt);
 
@@ -71,6 +73,11 @@ public class CustomRouteConfiguration : IEntityTypeConfiguration<CustomRoute>
         builder.HasMany(x => x.Parameters)
             .WithOne(x => x.Route)
             .HasForeignKey(x => x.RouteId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.FreeRouteQuota)
+            .WithOne(x => x.Route)
+            .HasForeignKey<FreeRouteQuota>(x => x.RouteId)
             .OnDelete(DeleteBehavior.Cascade);
 
         // 忽略不映射的属性

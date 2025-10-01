@@ -24,6 +24,8 @@ using GodApi.Domain.Services.Cache;
 using System.IO;
 using System.Text;
 using System.Web;
+using GodApi.Domain.Services.Security;
+using GodApi.Domain.Services.Access;
 
 namespace GodApi.Application.Content.Services;
 
@@ -37,6 +39,9 @@ public class RouteExecutionService : IRouteExecutionService
     private readonly ICustomRouteService _customRouteService;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<RouteExecutionService> _logger;
+    private readonly IRouteTokenService _tokenService;
+    private readonly IIpAccessControlService _ipAccessControlService;
+    private readonly IAuthService _authService;
 
     /// <summary>
     /// 构造函数
@@ -44,14 +49,23 @@ public class RouteExecutionService : IRouteExecutionService
     /// <param name="customRouteService">自定义路由服务</param>
     /// <param name="httpContextAccessor">HTTP上下文访问器</param>
     /// <param name="logger">日志服务</param>
+    /// <param name="tokenService">令牌验证服务</param>
+    /// <param name="ipAccessControlService">IP访问控制服务</param>
+    /// <param name="authService">认证服务</param>
     public RouteExecutionService(
         ICustomRouteService customRouteService,
         IHttpContextAccessor httpContextAccessor,
-        ILogger<RouteExecutionService> logger)
+        ILogger<RouteExecutionService> logger,
+        IRouteTokenService tokenService,
+        IIpAccessControlService ipAccessControlService,
+        IAuthService authService)
     {
         _customRouteService = customRouteService;
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
+        _tokenService = tokenService;
+        _ipAccessControlService = ipAccessControlService;
+        _authService = authService;
     }
 
     /// <summary>
@@ -187,10 +201,35 @@ public class RouteExecutionService : IRouteExecutionService
                         return false;
                     }
 
-                    // TODO: 实现密码验证逻辑
-                    // 需要与路由实体中存储的密码哈希进行比对
-                    // 例如：return route.VerifyPassword(accessPassword);
-                    return true; // 简化处理，待完善
+                    // 实现密码验证逻辑
+                    try
+                    {
+                        var isPasswordValid = route.VerifyAccessPassword(accessPassword);
+                        if (!isPasswordValid)
+                        {
+                            _logger.LogWarning("访问检查失败：密码错误 {RouteId}", routeId);
+                            
+                            // 记录安全事件 - 密码错误尝试
+                            var securityEvent = new
+                            {
+                                EventType = "PasswordVerificationFailed",
+                                RouteId = routeId,
+                                Timestamp = DateTime.UtcNow,
+                                IpAddress = _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString(),
+                                UserAgent = _httpContextAccessor.HttpContext?.Request?.Headers["User-Agent"].ToString()
+                            };
+                            _logger.LogWarning("安全事件：密码验证失败 {@SecurityEvent}", securityEvent);
+                            return false;
+                        }
+
+                        _logger.LogInformation("密码验证成功 {RouteId}", routeId);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "密码验证过程中发生错误 {RouteId}", routeId);
+                        return false;
+                    }
 
                 case RouteAccessControl.Token:
                     // 需要令牌访问
@@ -200,10 +239,48 @@ public class RouteExecutionService : IRouteExecutionService
                         return false;
                     }
 
-                    // TODO: 实现令牌验证逻辑
-                    // 需要验证令牌的有效性、过期时间和是否匹配当前路由
-                    // 例如：return await _tokenService.ValidateTokenAsync(accessToken, routeId);
-                    return true; // 简化处理，待完善
+                    // 实现令牌验证逻辑
+                    try
+                    {
+                        var tokenValidationResult = await _tokenService.ValidateTokenAsync(accessToken, routeId, cancellationToken);
+                        if (!tokenValidationResult.IsValid)
+                        {
+                            _logger.LogWarning("访问检查失败：令牌验证失败 {RouteId} 原因:{Reason}", 
+                                routeId, tokenValidationResult.FailureReason);
+                            
+                            // 记录安全事件 - 令牌验证失败
+                            var securityEvent = new
+                            {
+                                EventType = "TokenValidationFailed",
+                                RouteId = routeId,
+                                FailureReason = tokenValidationResult.FailureReason,
+                                Timestamp = DateTime.UtcNow,
+                                IpAddress = _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString(),
+                                UserAgent = _httpContextAccessor.HttpContext?.Request?.Headers["User-Agent"].ToString()
+                            };
+                            _logger.LogWarning("安全事件：令牌验证失败 {@SecurityEvent}", securityEvent);
+                            return false;
+                        }
+
+                        // 验证成功，记录访问信息
+                        _logger.LogInformation("令牌验证成功 {RouteId} 令牌ID:{TokenId} 用户:{UserId}", 
+                            routeId, tokenValidationResult.TokenId, tokenValidationResult.UserId);
+
+                        // 可选：将用户信息添加到当前上下文中供后续使用
+                        if (tokenValidationResult.UserId.HasValue && _httpContextAccessor.HttpContext != null)
+                        {
+                            _httpContextAccessor.HttpContext.Items["TokenUserId"] = tokenValidationResult.UserId.Value;
+                            _httpContextAccessor.HttpContext.Items["TokenId"] = tokenValidationResult.TokenId;
+                            _httpContextAccessor.HttpContext.Items["TokenPermissions"] = tokenValidationResult.Permissions;
+                        }
+
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "令牌验证过程中发生错误 {RouteId}", routeId);
+                        return false;
+                    }
 
                 case RouteAccessControl.IpWhitelist:
                     // 需要特定IP访问
@@ -213,10 +290,50 @@ public class RouteExecutionService : IRouteExecutionService
                         return false;
                     }
 
-                    // TODO: 实现IP白名单验证逻辑
-                    // 需要检查IP地址是否在路由设置的白名单列表中
-                    // 例如：return route.IsIpAllowed(ipAddress);
-                    return true; // 简化处理，待完善
+                    // 实现IP白名单验证逻辑
+                    try
+                    {
+                        var ipValidationResult = await _ipAccessControlService.ValidateRouteIpAsync(ipAddress, routeId, cancellationToken);
+                        if (!ipValidationResult.IsAllowed)
+                        {
+                            _logger.LogWarning("访问检查失败：IP地址不在白名单中 {RouteId} IP:{IpAddress} 原因:{Reason}", 
+                                routeId, ipAddress, ipValidationResult.FailureReason);
+                            
+                            // 记录安全事件 - IP访问被拒绝
+                            var securityEvent = new
+                            {
+                                EventType = "IpAccessDenied",
+                                RouteId = routeId,
+                                IpAddress = ipAddress,
+                                NormalizedIp = ipValidationResult.NormalizedIp,
+                                FailureReason = ipValidationResult.FailureReason,
+                                Timestamp = DateTime.UtcNow,
+                                UserAgent = _httpContextAccessor.HttpContext?.Request?.Headers["User-Agent"].ToString(),
+                                Referrer = referrer
+                            };
+                            _logger.LogWarning("安全事件：IP访问被拒绝 {@SecurityEvent}", securityEvent);
+                            return false;
+                        }
+
+                        // IP验证成功
+                        _logger.LogInformation("IP白名单验证成功 {RouteId} IP:{IpAddress} 匹配规则:{MatchedRule} 类型:{IpType}", 
+                            routeId, ipAddress, ipValidationResult.MatchedRule, ipValidationResult.IpType);
+
+                        // 将IP信息添加到当前上下文中供后续使用
+                        if (_httpContextAccessor.HttpContext != null)
+                        {
+                            _httpContextAccessor.HttpContext.Items["ValidatedIp"] = ipValidationResult.NormalizedIp;
+                            _httpContextAccessor.HttpContext.Items["IpType"] = ipValidationResult.IpType;
+                            _httpContextAccessor.HttpContext.Items["IpWhitelistRule"] = ipValidationResult.MatchedRule;
+                        }
+
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "IP白名单验证过程中发生错误 {RouteId} IP:{IpAddress}", routeId, ipAddress);
+                        return false;
+                    }
 
                 case RouteAccessControl.Authenticated:
                     // 已登录用户可访问
@@ -232,12 +349,67 @@ public class RouteExecutionService : IRouteExecutionService
                         return false;
                     }
 
-                    // TODO: 实现角色权限验证逻辑
-                    // 需要检查用户是否具有访问此路由所需的角色
-                    // 需要：1. 获取路由所需角色信息 2. 验证用户是否具有该角色
-                    // 例如：return await _userService.UserHasRoleAsync(userId.Value, route.RequiredRole);
-                    _logger.LogWarning("角色检查暂未实现 {RouteId}", routeId);
-                    return false; // 禁止访问，直到实现角色验证
+                    // 实现角色权限验证逻辑
+                    try
+                    {
+                        // 检查路由是否配置了所需角色
+                        if (string.IsNullOrEmpty(route.RequiredRole))
+                        {
+                            _logger.LogWarning("访问检查失败：路由未配置所需角色 {RouteId}", routeId);
+                            return false;
+                        }
+
+                        // 获取用户信息
+                        var user = await _authService.GetUserByIdAsync(userId.Value, cancellationToken);
+                        if (user == null)
+                        {
+                            _logger.LogWarning("访问检查失败：无法找到用户 {RouteId} 用户ID:{UserId}", routeId, userId.Value);
+                            return false;
+                        }
+
+                        // 检查用户是否具有所需角色
+                        var hasRequiredRole = _authService.HasPermission(user, route.RequiredRole);
+                        if (!hasRequiredRole)
+                        {
+                            _logger.LogWarning("访问检查失败：用户缺少所需角色 {RouteId} 用户ID:{UserId} 所需角色:{RequiredRole}", 
+                                routeId, userId.Value, route.RequiredRole);
+                            
+                            // 记录安全事件 - 角色权限不足
+                            var securityEvent = new
+                            {
+                                EventType = "InsufficientRolePermission",
+                                RouteId = routeId,
+                                UserId = userId.Value,
+                                Username = user.Username,
+                                RequiredRole = route.RequiredRole,
+                                UserRoles = user.Roles?.Select(r => r.Name) ?? new List<string>(),
+                                Timestamp = DateTime.UtcNow,
+                                IpAddress = _httpContextAccessor.HttpContext?.Connection?.RemoteIpAddress?.ToString(),
+                                UserAgent = _httpContextAccessor.HttpContext?.Request?.Headers["User-Agent"].ToString()
+                            };
+                            _logger.LogWarning("安全事件：角色权限不足 {@SecurityEvent}", securityEvent);
+                            return false;
+                        }
+
+                        // 角色验证成功
+                        _logger.LogInformation("角色权限验证成功 {RouteId} 用户ID:{UserId} 用户名:{Username} 角色:{RequiredRole}", 
+                            routeId, userId.Value, user.Username, route.RequiredRole);
+
+                        // 将角色信息添加到当前上下文中供后续使用
+                        if (_httpContextAccessor.HttpContext != null)
+                        {
+                            _httpContextAccessor.HttpContext.Items["AuthorizedUser"] = user;
+                            _httpContextAccessor.HttpContext.Items["AuthorizedRole"] = route.RequiredRole;
+                            _httpContextAccessor.HttpContext.Items["UserRoles"] = user.Roles?.Select(r => r.Name).ToList() ?? new List<string>();
+                        }
+
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "角色权限验证过程中发生错误 {RouteId} 用户ID:{UserId}", routeId, userId.Value);
+                        return false;
+                    }
 
                 default:
                     _logger.LogWarning("访问检查失败：未知的访问控制类型 {RouteId}, {AccessControl}",

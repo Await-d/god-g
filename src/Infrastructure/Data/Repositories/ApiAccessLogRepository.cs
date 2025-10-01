@@ -261,4 +261,78 @@ public class ApiAccessLogRepository : RepositoryBase<ApiAccessLog>, IApiAccessLo
 
         return query.ToDictionary(x => x.StatusCode, x => x.Count);
     }
+
+    /// <inheritdoc />
+    public async Task<List<IpAccessStatDto>> GetIpAccessStatsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var query = await DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate)
+            .GroupBy(log => log.IpAddress)
+            .Select(g => new IpAccessStatDto
+            {
+                IpAddress = g.Key,
+                RequestCount = g.Count()
+            })
+            .OrderByDescending(x => x.RequestCount)
+            .ToListAsync(cancellationToken);
+
+        return query;
+    }
+
+    /// <inheritdoc />
+    public async Task<List<HourlyAccessStatDto>> GetHourlyAccessStatsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var query = await DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate)
+            .GroupBy(log => log.Timestamp.Hour)
+            .Select(g => new HourlyAccessStatDto
+            {
+                Hour = g.Key,
+                RequestCount = g.Count()
+            })
+            .OrderBy(x => x.Hour)
+            .ToListAsync(cancellationToken);
+
+        return query;
+    }
+
+    /// <inheritdoc />
+    public async Task<List<UserAgentStatDto>> GetUserAgentStatsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var query = await DbSet
+            .Where(log => log.Timestamp >= startDate && log.Timestamp <= endDate)
+            .GroupBy(log => log.UserAgent)
+            .Select(g => new UserAgentStatDto
+            {
+                UserAgent = g.Key ?? "Unknown",
+                RequestCount = g.Count()
+            })
+            .OrderByDescending(x => x.RequestCount)
+            .ToListAsync(cancellationToken);
+
+        return query;
+    }
+
+    /// <inheritdoc />
+    public async Task<List<ApiAccessLog>> GetFailedRequestsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbSet
+            .Where(log => log.Timestamp >= startDate && 
+                         log.Timestamp <= endDate && 
+                         !log.IsSuccess)
+            .OrderByDescending(log => log.Timestamp)
+            .ToListAsync(cancellationToken);
+    }
 }

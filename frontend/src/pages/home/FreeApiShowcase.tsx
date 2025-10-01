@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Card, Row, Col, Typography, Button, Spin, Badge, Tag, Space, Tooltip, Divider } from 'antd';
+import { Card, Row, Col, Typography, Button, Spin, Badge, Tag, Space, Tooltip, Divider, Input, Alert } from 'antd';
 import {
     ThunderboltOutlined,
     ApiOutlined,
@@ -13,8 +13,11 @@ import {
     FireOutlined,
     SecurityScanOutlined,
     UserOutlined,
-    RocketOutlined
+    RocketOutlined,
+    SearchOutlined
 } from '@ant-design/icons';
+import portalService from '../../services/portalService';
+import type { PublicAPI } from '../../types/portal';
 import './FreeApiShowcase.css';
 
 const { Title, Paragraph, Text } = Typography;
@@ -29,17 +32,24 @@ interface ApiCardProps {
     responseTime: string;
     popularity: number;
     icon: React.ReactNode;
+    status: 'active' | 'maintenance' | 'deprecated';
+    errorRate: number;
+    requestsToday: number;
+    documentation: string;
 }
 
 const FreeApiShowcase: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [activeCategory, setActiveCategory] = useState('全部');
     const [showParticles, setShowParticles] = useState(false);
+    const [realApiData, setRealApiData] = useState<PublicAPI[]>([]);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [error, setError] = useState<string | null>(null);
     const particlesRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
 
-    // 模拟API数据
-    const apiData: ApiCardProps[] = [
+    // 后备模拟API数据（当真实数据加载失败时使用）
+    const fallbackApiData: ApiCardProps[] = [
         {
             id: 'weather',
             title: '天气预报API',
@@ -49,7 +59,11 @@ const FreeApiShowcase: React.FC = () => {
             requestsLimit: '1000次/天',
             responseTime: '~200ms',
             popularity: 4.8,
-            icon: <CloudOutlined />
+            icon: <CloudOutlined />,
+            status: 'active',
+            errorRate: 0.01,
+            requestsToday: 850,
+            documentation: '/docs/weather-api'
         },
         {
             id: 'translation',
@@ -60,7 +74,11 @@ const FreeApiShowcase: React.FC = () => {
             requestsLimit: '1500次/天',
             responseTime: '~150ms',
             popularity: 4.9,
-            icon: <GlobalOutlined />
+            icon: <GlobalOutlined />,
+            status: 'active',
+            errorRate: 0.005,
+            requestsToday: 1200,
+            documentation: '/docs/translation-api'
         },
         {
             id: 'news',
@@ -71,7 +89,11 @@ const FreeApiShowcase: React.FC = () => {
             requestsLimit: '2000次/天',
             responseTime: '~180ms',
             popularity: 4.6,
-            icon: <FireOutlined />
+            icon: <FireOutlined />,
+            status: 'active',
+            errorRate: 0.02,
+            requestsToday: 1600,
+            documentation: '/docs/news-api'
         },
         {
             id: 'currency',
@@ -152,13 +174,80 @@ const FreeApiShowcase: React.FC = () => {
         }
     ];
 
+    // 转换真实API数据为组件需要的格式
+    const convertApiData = (apis: PublicAPI[]): ApiCardProps[] => {
+        return apis.map(api => ({
+            id: api.id,
+            title: api.name,
+            description: api.description,
+            category: api.category,
+            tags: [`${api.status === 'active' ? '服务中' : api.status === 'maintenance' ? '维护中' : '已弃用'}`, `热度${api.popularity.toFixed(1)}`],
+            requestsLimit: api.usage.rateLimit,
+            responseTime: `~${api.usage.averageResponseTime}ms`,
+            popularity: api.popularity,
+            icon: getCategoryIcon(api.category),
+            status: api.status,
+            errorRate: api.usage.errorRate,
+            requestsToday: api.usage.requestsToday,
+            documentation: api.documentation
+        }));
+    };
+
+    // 根据类别获取对应图标
+    const getCategoryIcon = (category: string): React.ReactNode => {
+        const iconMap: Record<string, React.ReactNode> = {
+            '气象': <CloudOutlined />,
+            '语言': <GlobalOutlined />,
+            '内容': <FireOutlined />,
+            '金融': <ThunderboltOutlined />,
+            '多媒体': <CodeOutlined />,
+            '地图': <GlobalOutlined />,
+            'AI': <RocketOutlined />,
+            '通讯': <SecurityScanOutlined />,
+            '安全': <UserOutlined />,
+            '演示': <ApiOutlined />
+        };
+        return iconMap[category] || <ApiOutlined />;
+    };
+
+    // 获取当前显示的API数据
+    const currentApiData = realApiData.length > 0 ? convertApiData(realApiData) : fallbackApiData;
+
+    // 搜索过滤
+    const searchFilteredApis = searchTerm
+        ? currentApiData.filter(api =>
+            api.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            api.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            api.category.toLowerCase().includes(searchTerm.toLowerCase())
+          )
+        : currentApiData;
+
     // 所有API类别
-    const categories = ['全部', ...Array.from(new Set(apiData.map(api => api.category)))];
+    const categories = ['全部', ...Array.from(new Set(currentApiData.map(api => api.category)))];
+
+    // 加载真实API数据
+    useEffect(() => {
+        loadApiData();
+        setShowParticles(true);
+    }, []);
+
+    const loadApiData = async () => {
+        try {
+            setLoading(true);
+            setError(null);
+            const apis = await portalService.getAvailableAPIs();
+            setRealApiData(apis);
+        } catch (err) {
+            console.error('Failed to load API data:', err);
+            setError('API数据加载失败，显示演示数据');
+            // 使用fallback数据，不设置错误状态
+        } finally {
+            setLoading(false);
+        }
+    };
 
     // 创建动态背景效果
     useEffect(() => {
-        setLoading(false);
-        setShowParticles(true);
 
         const createParticles = () => {
             if (!particlesRef.current) return;
@@ -201,8 +290,8 @@ const FreeApiShowcase: React.FC = () => {
 
     // 根据类别筛选API
     const filteredApis = activeCategory === '全部'
-        ? apiData
-        : apiData.filter(api => api.category === activeCategory);
+        ? searchFilteredApis
+        : searchFilteredApis.filter(api => api.category === activeCategory);
 
     // 点击API卡片，导航到详情页
     const handleApiClick = (apiId: string) => {
@@ -270,27 +359,38 @@ const FreeApiShowcase: React.FC = () => {
                     </div>
                     <div className="hero-stats">
                         <div className="stat-item">
-                            <div className="stat-value">10+</div>
+                            <div className="stat-value">{currentApiData.length}+</div>
                             <div className="stat-label">免费API</div>
                         </div>
                         <div className="stat-item">
-                            <div className="stat-value">99.9%</div>
+                            <div className="stat-value">{(currentApiData.filter(api => api.status === 'active').length / currentApiData.length * 100).toFixed(1)}%</div>
                             <div className="stat-label">可用性</div>
                         </div>
                         <div className="stat-item">
-                            <div className="stat-value">~180ms</div>
+                            <div className="stat-value">~{Math.round(currentApiData.reduce((acc, api) => acc + parseInt(api.responseTime.replace(/[^0-9]/g, '')), 0) / currentApiData.length)}ms</div>
                             <div className="stat-label">响应速度</div>
                         </div>
                         <div className="stat-item">
-                            <div className="stat-value">5000+</div>
+                            <div className="stat-value">{currentApiData.reduce((acc, api) => acc + api.requestsToday, 0).toLocaleString()}+</div>
                             <div className="stat-label">日调用量</div>
                         </div>
                     </div>
                 </div>
             </section>
 
-            {/* API分类过滤 */}
+            {/* API分类过滤和搜索 */}
             <section className="api-categories">
+                <div className="search-container" style={{ marginBottom: '16px', textAlign: 'center' }}>
+                    <Input
+                        size="large"
+                        placeholder="搜索API..."
+                        prefix={<SearchOutlined />}
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="api-search"
+                        style={{ maxWidth: '300px' }}
+                    />
+                </div>
                 <div className="category-container">
                     {categories.map(category => (
                         <Button
@@ -303,6 +403,16 @@ const FreeApiShowcase: React.FC = () => {
                         </Button>
                     ))}
                 </div>
+                {error && (
+                    <Alert
+                        message={error}
+                        type="warning"
+                        showIcon
+                        style={{ margin: '16px 0' }}
+                        closable
+                        onClose={() => setError(null)}
+                    />
+                )}
                 <Divider className="category-divider" />
             </section>
 

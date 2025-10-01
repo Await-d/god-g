@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using GodApi.Api.Attributes;
 using GodApi.Application.Analytics.DTOs;
 using GodApi.Application.Analytics.Interfaces;
+using GodApi.Application.Security.DTOs;
+using GodApi.Application.Security.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -20,10 +22,14 @@ namespace GodApi.Api.Controllers.Analytics;
 public class AnalyticsController : ControllerBase
 {
     private readonly IAnalyticsService _analyticsService;
+    private readonly ISecurityAnalyticsService _securityAnalyticsService;
 
-    public AnalyticsController(IAnalyticsService analyticsService)
+    public AnalyticsController(
+        IAnalyticsService analyticsService,
+        ISecurityAnalyticsService securityAnalyticsService)
     {
         _analyticsService = analyticsService ?? throw new ArgumentNullException(nameof(analyticsService));
+        _securityAnalyticsService = securityAnalyticsService ?? throw new ArgumentNullException(nameof(securityAnalyticsService));
     }
 
     /// <summary>
@@ -243,4 +249,116 @@ public class AnalyticsController : ControllerBase
 
         return Ok(names);
     }
+
+    #region 安全统计端点
+
+    /// <summary>
+    /// 获取威胁分析结果
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>威胁分析结果</returns>
+    [HttpGet("security/threat-analysis")]
+    [ProducesResponseType(typeof(ThreatAnalysisDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [AuthorizeRoles("Admin")]
+    public async Task<ActionResult<ThreatAnalysisDto>> GetThreatAnalysis(
+        [FromQuery] DateTime startDate,
+        [FromQuery] DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var analysis = await _securityAnalyticsService.DetectAnomalousAccessPatternsAsync(
+            startDate, endDate, cancellationToken);
+
+        return Ok(analysis);
+    }
+
+    /// <summary>
+    /// 获取安全事件报告
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>安全事件报告</returns>
+    [HttpGet("security/event-report")]
+    [ProducesResponseType(typeof(SecurityEventReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [AuthorizeRoles("Admin")]
+    public async Task<ActionResult<SecurityEventReportDto>> GetSecurityEventReport(
+        [FromQuery] DateTime startDate,
+        [FromQuery] DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var report = await _securityAnalyticsService.GenerateSecurityEventReportAsync(
+            startDate, endDate, cancellationToken);
+
+        return Ok(report);
+    }
+
+    /// <summary>
+    /// 获取实时威胁监控数据
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>实时威胁监控数据</returns>
+    [HttpGet("security/real-time-monitor")]
+    [ProducesResponseType(typeof(RealTimeThreatMonitorDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [AuthorizeRoles("Admin")]
+    public async Task<ActionResult<RealTimeThreatMonitorDto>> GetRealTimeThreatMonitor(
+        CancellationToken cancellationToken = default)
+    {
+        var monitor = await _securityAnalyticsService.GetRealTimeThreatMonitorAsync(cancellationToken);
+
+        return Ok(monitor);
+    }
+
+    /// <summary>
+    /// 获取安全事件报告（过去24小时）
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>过去24小时的安全事件报告</returns>
+    [HttpGet("security/daily-report")]
+    [ProducesResponseType(typeof(SecurityEventReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [AuthorizeRoles("Admin")]
+    public async Task<ActionResult<SecurityEventReportDto>> GetDailySecurityReport(
+        CancellationToken cancellationToken = default)
+    {
+        var endDate = DateTime.UtcNow;
+        var startDate = endDate.AddHours(-24);
+
+        var report = await _securityAnalyticsService.GenerateSecurityEventReportAsync(
+            startDate, endDate, cancellationToken);
+
+        return Ok(report);
+    }
+
+    /// <summary>
+    /// 获取威胁分析结果（过去7天）
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>过去7天的威胁分析结果</returns>
+    [HttpGet("security/weekly-threat-analysis")]
+    [ProducesResponseType(typeof(ThreatAnalysisDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [AuthorizeRoles("Admin")]
+    public async Task<ActionResult<ThreatAnalysisDto>> GetWeeklyThreatAnalysis(
+        CancellationToken cancellationToken = default)
+    {
+        var endDate = DateTime.UtcNow;
+        var startDate = endDate.AddDays(-7);
+
+        var analysis = await _securityAnalyticsService.DetectAnomalousAccessPatternsAsync(
+            startDate, endDate, cancellationToken);
+
+        return Ok(analysis);
+    }
+
+    #endregion
 }

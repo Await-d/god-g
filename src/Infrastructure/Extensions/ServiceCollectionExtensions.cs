@@ -33,7 +33,10 @@ using Microsoft.Extensions.Logging;
 using GodApi.Infrastructure.Repositories;
 using GodApi.Domain.Repositories.Access;
 using GodApi.Domain.Repositories.Git;
+using GodApi.Domain.Repositories.License;
+using GodApi.Domain.Services.License;
 using GodApi.Infrastructure.Services.Git;
+using GodApi.Infrastructure.Security;
 
 // using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
@@ -101,6 +104,56 @@ public static class ServiceCollectionExtensions
 
         // 注册Git认证应用服务 (简化版本，仅支持SSH)
         services.AddScoped<GitAuthApplicationService>();
+
+        // 注册激活码加密服务
+        services.AddScoped<IActivationCodeCryptographyService, ActivationCodeCryptographyService>();
+
+        // 注册通用加密服务
+        services.AddScoped<ICryptographicService, CryptographicService>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// 添加激活码系统配置
+    /// </summary>
+    /// <param name="services">服务集合</param>
+    /// <param name="configuration">配置</param>
+    /// <returns>服务集合</returns>
+    public static IServiceCollection AddActivationCodeConfiguration(this IServiceCollection services, IConfiguration configuration)
+    {
+        // 配置激活码加密选项
+        services.Configure<ActivationCodeCryptographyOptions>(options =>
+        {
+            configuration.GetSection("ActivationCode:Cryptography").Bind(options);
+        });
+
+        return services;
+    }
+
+    /// <summary>
+    /// 添加通用加密服务配置
+    /// </summary>
+    /// <param name="services">服务集合</param>
+    /// <param name="configuration">配置</param>
+    /// <returns>服务集合</returns>
+    public static IServiceCollection AddCryptographicServiceConfiguration(this IServiceCollection services, IConfiguration configuration)
+    {
+        // 配置加密服务选项
+        services.Configure<CryptographicServiceOptions>(options =>
+        {
+            configuration.GetSection("Cryptography").Bind(options);
+
+            // 验证配置
+            try
+            {
+                options.Validate();
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"加密服务配置无效: {ex.Message}", ex);
+            }
+        });
 
         return services;
     }
@@ -341,6 +394,9 @@ public static class ServiceCollectionExtensions
 
         // 注册Git认证配置仓储
         services.AddScoped<IGitAuthConfigurationRepository, GitAuthConfigurationRepository>();
+
+        // 注册激活码仓储
+        services.AddScoped<IActivationCodeRepository, ActivationCodeRepository>();
 
         return services;
     }

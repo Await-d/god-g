@@ -161,4 +161,125 @@ public interface IRouteService
     /// <param name="dto">路由结果DTO</param>
     /// <returns>响应模型</returns>
     RouteExecuteResponseVo MapRouteResultToResponseObject(RouteResultDto dto);
+
+    #region 免费路由管理功能
+
+    /// <summary>
+    /// 配置路由为免费路由
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="userId">操作用户ID</param>
+    /// <param name="createDto">免费路由配额配置</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>配置后的免费路由配额</returns>
+    Task<FreeRouteQuotaDto> ConfigureFreeRouteAsync(
+        Guid routeId,
+        Guid userId,
+        CreateFreeRouteQuotaDto createDto,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 更新免费路由配额设置
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="userId">操作用户ID</param>
+    /// <param name="updateDto">更新配额DTO</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>更新后的配额配置</returns>
+    Task<FreeRouteQuotaDto> UpdateFreeRouteQuotaAsync(
+        Guid routeId,
+        Guid userId,
+        UpdateFreeRouteQuotaDto updateDto,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 移除免费路由配置
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="userId">操作用户ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>是否移除成功</returns>
+    Task<bool> RemoveFreeRouteConfigurationAsync(
+        Guid routeId,
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 获取免费路由配置信息
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>免费路由配额配置</returns>
+    Task<FreeRouteQuotaDto?> GetFreeRouteConfigurationAsync(
+        Guid routeId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 检查免费路由访问配额
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="ipAddress">访问IP地址</param>
+    /// <param name="userId">用户ID（可选）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>配额检查结果</returns>
+    Task<QuotaCheckResultDto> CheckFreeRouteQuotaAsync(
+        Guid routeId,
+        string ipAddress,
+        Guid? userId = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 记录免费路由使用情况
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="ipAddress">访问IP地址</param>
+    /// <param name="requestMethod">请求方法</param>
+    /// <param name="requestPath">请求路径</param>
+    /// <param name="responseStatus">响应状态码</param>
+    /// <param name="responseTime">响应时间（毫秒）</param>
+    /// <param name="userAgent">用户代理</param>
+    /// <param name="userId">用户ID（可选）</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    Task RecordFreeRouteUsageAsync(
+        Guid routeId,
+        string ipAddress,
+        string requestMethod,
+        string requestPath,
+        int responseStatus,
+        long responseTime,
+        string? userAgent = null,
+        Guid? userId = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取免费路由使用统计
+    /// </summary>
+    /// <param name="routeId">路由ID</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>使用统计信息</returns>
+    Task<RouteUsageStatisticsDto> GetFreeRouteUsageStatisticsAsync(
+        Guid routeId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// 获取所有免费路由列表
+    /// </summary>
+    /// <param name="isActive">是否仅查询激活的路由</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>免费路由列表</returns>
+    Task<IEnumerable<FreeRouteQuotaDto>> GetAllFreeRoutesAsync(
+        bool? isActive = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取免费路由使用历史记录
+    /// </summary>
+    /// <param name="queryDto">查询条件</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>使用记录分页结果</returns>
+    Task<PagedResultDto<FreeRouteUsageDto>> GetFreeRouteUsageHistoryAsync(
+        FreeRouteUsageQueryDto queryDto,
+        CancellationToken cancellationToken);
+
+    #endregion
 }

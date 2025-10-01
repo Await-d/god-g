@@ -148,7 +148,7 @@ namespace GodApi.Api.Controllers.Analytics.Monitor
         /// <param name="cancellationToken">取消令牌</param>
         /// <returns>系统告警历史记录</returns>
         [HttpGet("alerts")]
-        [ProducesResponseType(typeof(ApiResult<GodApi.Application.Responses.PagedResult<SystemAlertDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResult<Application.Responses.PagedResult<SystemAlertDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResult), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResult), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ApiResult), StatusCodes.Status403Forbidden)]

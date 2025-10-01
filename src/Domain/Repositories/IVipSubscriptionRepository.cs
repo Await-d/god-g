@@ -70,4 +70,18 @@ public interface IVipSubscriptionRepository: IRepository<VipSubscription>
     /// <param name="id">订阅ID</param>
     /// <returns>操作是否成功</returns>
     Task<bool> DeleteAsync(Guid id);
+
+    /// <summary>
+    /// 获取指定时间段内的订阅
+    /// </summary>
+    /// <param name="startDate">开始日期</param>
+    /// <param name="endDate">结束日期</param>
+    /// <returns>订阅列表</returns>
+    Task<List<VipSubscription>> GetSubscriptionsInPeriodAsync(DateTime startDate, DateTime endDate);
+
+    /// <summary>
+    /// 获取所有活跃订阅
+    /// </summary>
+    /// <returns>活跃订阅列表</returns>
+    Task<List<VipSubscription>> GetActiveSubscriptionsAsync();
 } 

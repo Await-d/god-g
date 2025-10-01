@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using GodApi.Domain.Models.Analytics;
 using GodApi.Domain.Repositories;
 using GodApi.Domain.Repositories.Analytics;
+using GodApi.Domain.Services.Cache;
 using GodApi.Infrastructure.Data;
+using GodApi.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
@@ -15,78 +17,209 @@ using Microsoft.Extensions.Logging;
 namespace GodApi.Infrastructure.Data.Repositories;
 
 /// <summary>
-/// 频率限制仓储实现
+/// 频率限制仓储实现 - 继承RepositoryBase并实现高性能缓存
 /// </summary>
-public class RateLimitRepository : IRateLimitRepository
+public class RateLimitRepository : RepositoryBase<RateLimitRule>, IRateLimitRepository
 {
-    private readonly GodApiDbContext _context;
-    private readonly IMemoryCache _cache;
+    private readonly IMemoryCache _memoryCache;
+    private readonly ICacheService _cacheService;
     private readonly ILogger<RateLimitRepository> _logger;
+    
+    private const string RulesCacheKey = "RateLimitRules:All";
+    private const string CounterCachePrefix = "RateLimit:Counter:";
+    private const string ResetTimeCachePrefix = "RateLimit:ResetTime:";
+    private static readonly TimeSpan DefaultCacheExpiration = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// 构造函数
+    /// 构造函数 - 继承RepositoryBase模式并集成缓存服务
     /// </summary>
     /// <param name="context">数据库上下文</param>
-    /// <param name="cache">内存缓存</param>
+    /// <param name="memoryCache">内存缓存（用于高频计数器操作）</param>
+    /// <param name="cacheService">缓存服务（用于规则缓存）</param>
     /// <param name="logger">日志记录器</param>
-    public RateLimitRepository(GodApiDbContext context, IMemoryCache cache, ILogger<RateLimitRepository> logger)
+    public RateLimitRepository(
+        GodApiDbContext context, 
+        IMemoryCache memoryCache,
+        ICacheService cacheService, 
+        ILogger<RateLimitRepository> logger)
+        : base(context)
     {
-        _context = context;
-        _cache = cache;
-        _logger = logger;
+        _memoryCache = memoryCache ?? throw new ArgumentNullException(nameof(memoryCache));
+        _cacheService = cacheService ?? throw new ArgumentNullException(nameof(cacheService));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     #region IRateLimitRepository 特定方法
 
     /// <summary>
-    /// 获取频率限制规则
+    /// 获取频率限制规则 - 优化缓存策略和错误处理
     /// </summary>
     public async Task<RateLimitRule> GetRuleAsync(Guid ruleId, CancellationToken cancellationToken = default)
     {
-        return await _context.RateLimitRules.FirstOrDefaultAsync(r => r.Id == ruleId, cancellationToken);
+        try
+        {
+            _logger.LogDebug("获取频率限制规则 {RuleId}", ruleId);
+            
+            // 先尝试从缓存获取规则列表，然后在内存中查找
+            var cachedRules = await _cacheService.GetAsync<List<RateLimitRule>>(RulesCacheKey, cancellationToken);
+            if (cachedRules != null && cachedRules.Any())
+            {
+                var cachedRule = cachedRules.FirstOrDefault(r => r.Id == ruleId);
+                if (cachedRule != null)
+                {
+                    _logger.LogDebug("从缓存获取到频率限制规则 {RuleId}", ruleId);
+                    return cachedRule;
+                }
+            }
+
+            // 缓存未命中，从数据库查询
+            var rule = await DbSet
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == ruleId, cancellationToken);
+                
+            if (rule != null)
+            {
+                _logger.LogDebug("从数据库获取到频率限制规则 {RuleId}", ruleId);
+            }
+            else
+            {
+                _logger.LogWarning("频率限制规则不存在 {RuleId}", ruleId);
+            }
+                
+            return rule;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取频率限制规则失败 {RuleId}", ruleId);
+            throw;
+        }
     }
 
     /// <summary>
-    /// 获取所有频率限制规则
+    /// 获取所有频率限制规则 - 实现智能缓存策略优化查询性能
     /// </summary>
     public async Task<List<RateLimitRule>> GetAllRulesAsync(CancellationToken cancellationToken = default)
     {
-        return await _context.RateLimitRules.ToListAsync(cancellationToken);
+        try
+        {
+            // 尝试从缓存获取
+            var cachedRules = await _cacheService.GetAsync<List<RateLimitRule>>(RulesCacheKey, cancellationToken);
+            if (cachedRules != null && cachedRules.Any())
+            {
+                _logger.LogDebug("从缓存获取到 {Count} 条频率限制规则", cachedRules.Count);
+                return cachedRules.Where(r => r.IsEnabled).OrderBy(r => r.Priority).ThenBy(r => r.CreatedAt).ToList();
+            }
+
+            _logger.LogDebug("缓存未命中，从数据库查询频率限制规则");
+            
+            // 从数据库查询所有启用的规则，按优先级排序
+            var rules = await DbSet
+                .AsNoTracking()
+                .Where(r => r.IsEnabled)
+                .OrderBy(r => r.Priority)
+                .ThenBy(r => r.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            // 缓存结果以提高后续查询性能
+            if (rules.Any())
+            {
+                await _cacheService.SetAsync(RulesCacheKey, rules, DefaultCacheExpiration, cancellationToken);
+                _logger.LogDebug("已缓存 {Count} 条频率限制规则", rules.Count);
+            }
+
+            return rules;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取所有频率限制规则失败");
+            throw;
+        }
     }
 
     /// <summary>
-    /// 添加频率限制规则
+    /// 添加频率限制规则 - 确保缓存一致性
     /// </summary>
     public async Task<RateLimitRule> AddRuleAsync(RateLimitRule rule, CancellationToken cancellationToken = default)
     {
-        _context.RateLimitRules.Add(rule);
-        await _context.SaveChangesAsync(cancellationToken);
-        return rule;
+        try
+        {
+            _logger.LogDebug("添加频率限制规则 {RuleName}", rule.Name);
+            
+            await DbSet.AddAsync(rule, cancellationToken);
+            await DbContext.SaveChangesAsync(cancellationToken);
+
+            // 清除缓存以确保一致性
+            await _cacheService.RemoveAsync(RulesCacheKey, cancellationToken);
+            
+            _logger.LogInformation("成功添加频率限制规则 {RuleName} (ID: {RuleId})", rule.Name, rule.Id);
+            return rule;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "添加频率限制规则失败 {RuleName}", rule.Name);
+            throw;
+        }
     }
 
     /// <summary>
-    /// 更新频率限制规则
+    /// 更新频率限制规则 - 确保缓存一致性
     /// </summary>
     public async Task<RateLimitRule> UpdateRuleAsync(RateLimitRule rule, CancellationToken cancellationToken = default)
     {
-        _context.RateLimitRules.Update(rule);
-        await _context.SaveChangesAsync(cancellationToken);
-        return rule;
+        try
+        {
+            _logger.LogDebug("更新频率限制规则 {RuleName} (ID: {RuleId})", rule.Name, rule.Id);
+            
+            DbContext.Entry(rule).State = EntityState.Modified;
+            await DbContext.SaveChangesAsync(cancellationToken);
+
+            // 清除缓存以确保一致性
+            await _cacheService.RemoveAsync(RulesCacheKey, cancellationToken);
+            
+            _logger.LogInformation("成功更新频率限制规则 {RuleName} (ID: {RuleId})", rule.Name, rule.Id);
+            return rule;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "更新频率限制规则失败 {RuleName} (ID: {RuleId})", rule.Name, rule.Id);
+            throw;
+        }
     }
 
     /// <summary>
-    /// 删除频率限制规则
+    /// 删除频率限制规则 - 确保缓存一致性
     /// </summary>
     public async Task<bool> DeleteRuleAsync(Guid ruleId, CancellationToken cancellationToken = default)
     {
-        var rule = await GetRuleAsync(ruleId, cancellationToken);
-        if (rule != null)
+        try
         {
-            _context.RateLimitRules.Remove(rule);
-            await _context.SaveChangesAsync(cancellationToken);
-            return true;
+            _logger.LogDebug("删除频率限制规则 {RuleId}", ruleId);
+            
+            var rule = await GetRuleAsync(ruleId, cancellationToken);
+            if (rule == null)
+            {
+                _logger.LogWarning("要删除的频率限制规则不存在 {RuleId}", ruleId);
+                return false;
+            }
+
+            DbSet.Remove(rule);
+            var affected = await DbContext.SaveChangesAsync(cancellationToken);
+
+            if (affected > 0)
+            {
+                // 清除缓存以确保一致性
+                await _cacheService.RemoveAsync(RulesCacheKey, cancellationToken);
+                _logger.LogInformation("成功删除频率限制规则 {RuleId}", ruleId);
+                return true;
+            }
+
+            return false;
         }
-        return false;
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "删除频率限制规则失败 {RuleId}", ruleId);
+            throw;
+        }
     }
 
     /// <summary>
@@ -94,17 +227,28 @@ public class RateLimitRepository : IRateLimitRepository
     /// </summary>
     public async Task<TimeSpan> GetCounterResetTimeAsync(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, CancellationToken cancellationToken = default)
     {
-        var rule = await GetRuleAsync(ruleId, cancellationToken);
-        if (rule == null)
-            return TimeSpan.Zero;
-
-        return rule.PolicyType switch
+        try
         {
-            RateLimitPolicyType.FixedWindow => GetFixedWindowResetTime(ruleId, ipAddress, apiTokenId, requestPath, rule.GetTimeWindowInSeconds()),
-            RateLimitPolicyType.SlidingWindow => TimeSpan.FromSeconds(rule.GetTimeWindowInSeconds()), // 滑动窗口始终为完整窗口时间
-            RateLimitPolicyType.TokenBucket => GetTokenBucketResetTime(ruleId, ipAddress, apiTokenId, requestPath, rule.MaxRequests, rule.GetTimeWindowInSeconds()),
-            _ => TimeSpan.FromSeconds(rule.GetTimeWindowInSeconds())
-        };
+            var rule = await GetRuleAsync(ruleId, cancellationToken);
+            if (rule == null)
+            {
+                _logger.LogWarning("无法获取规则 {RuleId} 的重置时间，规则不存在", ruleId);
+                return TimeSpan.Zero;
+            }
+
+            return rule.PolicyType switch
+            {
+                RateLimitPolicyType.FixedWindow => GetFixedWindowResetTime(ruleId, ipAddress, apiTokenId, requestPath, rule.GetTimeWindowInSeconds()),
+                RateLimitPolicyType.SlidingWindow => TimeSpan.FromSeconds(rule.GetTimeWindowInSeconds()), // 滑动窗口始终为完整窗口时间
+                RateLimitPolicyType.TokenBucket => GetTokenBucketResetTime(ruleId, ipAddress, apiTokenId, requestPath, rule.MaxRequests, rule.GetTimeWindowInSeconds()),
+                _ => TimeSpan.FromSeconds(rule.GetTimeWindowInSeconds())
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取计数器重置时间失败 RuleId: {RuleId}, IP: {IpAddress}", ruleId, ipAddress);
+            return TimeSpan.Zero;
+        }
     }
 
     /// <summary>
@@ -128,9 +272,9 @@ public class RateLimitRepository : IRateLimitRepository
                 var slidingKey = GetSlidingWindowKey(rule.Id, ipAddress, apiTokenId, "*");
                 var bucketKey = GetTokenBucketKey(rule.Id, ipAddress, apiTokenId, "*");
                 
-                _cache.Remove(counterKey);
-                _cache.Remove(slidingKey);
-                _cache.Remove(bucketKey);
+                _memoryCache.Remove(counterKey);
+                _memoryCache.Remove(slidingKey);
+                _memoryCache.Remove(bucketKey);
             }
             
             _logger.LogInformation("Reset rate limit counters for IP: {IpAddress}, TokenId: {TokenId}", 
@@ -147,11 +291,28 @@ public class RateLimitRepository : IRateLimitRepository
     }
 
     /// <summary>
-    /// 添加频率限制违规记录
+    /// 添加频率限制违规记录 - 增强错误处理和日志记录
     /// </summary>
     public async Task<RateLimitViolation> AddViolationAsync(RateLimitViolation violation, CancellationToken cancellationToken = default)
     {
-        return await LogViolationAsync(violation, cancellationToken);
+        try
+        {
+            _logger.LogDebug("添加频率限制违规记录 IP: {IpAddress}, Path: {Path}", 
+                violation.IpAddress, violation.RequestPath);
+
+            await DbContext.RateLimitViolations.AddAsync(violation, cancellationToken);
+            await DbContext.SaveChangesAsync(cancellationToken);
+
+            _logger.LogWarning("记录频率限制违规 - IP: {IpAddress}, Path: {Path}, Count: {Count}/{Limit}",
+                violation.IpAddress, violation.RequestPath, violation.CurrentCount, violation.LimitCount);
+
+            return violation;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "添加频率限制违规记录失败 IP: {IpAddress}", violation.IpAddress);
+            throw;
+        }
     }
 
     /// <summary>
@@ -199,78 +360,143 @@ public class RateLimitRepository : IRateLimitRepository
     }
 
     /// <summary>
-    /// 获取活跃的频率限制规则
+    /// 获取活跃的频率限制规则 - 优化查询性能
     /// </summary>
     public async Task<List<RateLimitRule>> GetActiveRulesAsync(string endpoint = null, string method = null, CancellationToken cancellationToken = default)
     {
-        var query = _context.RateLimitRules.Where(r => r.IsEnabled);
-        
-        if (!string.IsNullOrEmpty(endpoint))
+        try
         {
-            query = query.Where(r => r.PathPattern == endpoint || r.PathPattern == "*");
+            _logger.LogDebug("获取活跃的频率限制规则 Endpoint: {Endpoint}, Method: {Method}", endpoint, method);
+            
+            var query = DbSet.AsNoTracking().Where(r => r.IsEnabled);
+            
+            if (!string.IsNullOrEmpty(endpoint))
+            {
+                query = query.Where(r => r.PathPattern == endpoint || r.PathPattern == "*");
+            }
+            
+            if (!string.IsNullOrEmpty(method))
+            {
+                query = query.Where(r => r.HttpMethod == method || r.HttpMethod == "*");
+            }
+            
+            var rules = await query
+                .OrderBy(r => r.Priority)
+                .ThenBy(r => r.CreatedAt)
+                .ToListAsync(cancellationToken);
+                
+            _logger.LogDebug("找到 {Count} 条匹配的活跃规则", rules.Count);
+            return rules;
         }
-        
-        if (!string.IsNullOrEmpty(method))
+        catch (Exception ex)
         {
-            query = query.Where(r => r.HttpMethod == method || r.HttpMethod == "*");
+            _logger.LogError(ex, "获取活跃的频率限制规则失败 Endpoint: {Endpoint}, Method: {Method}", endpoint, method);
+            throw;
         }
-        
-        return await query.ToListAsync(cancellationToken);
     }
 
     /// <summary>
-    /// 记录频率限制违规
+    /// 记录频率限制违规 - 增强的违规记录方法
     /// </summary>
     public async Task<RateLimitViolation> LogViolationAsync(RateLimitViolation violation, CancellationToken cancellationToken = default)
     {
-        _context.RateLimitViolations.Add(violation);
-        await _context.SaveChangesAsync(cancellationToken);
-        return violation;
+        try
+        {
+            _logger.LogDebug("记录频率限制违规 IP: {IpAddress}, Path: {Path}", violation.IpAddress, violation.RequestPath);
+            
+            DbContext.RateLimitViolations.Add(violation);
+            await DbContext.SaveChangesAsync(cancellationToken);
+            
+            _logger.LogWarning("频率限制违规已记录 - IP: {IpAddress}, Rule: {RuleId}, Path: {Path}", 
+                violation.IpAddress, violation.RateLimitRuleId, violation.RequestPath);
+                
+            return violation;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "记录频率限制违规失败 IP: {IpAddress}", violation.IpAddress);
+            throw;
+        }
     }
 
     /// <summary>
-    /// 获取违规记录
+    /// 获取违规记录 - 增强查询性能和参数验证
     /// </summary>
     public async Task<List<RateLimitViolation>> GetViolationsAsync(string ipAddress = null, Guid? ruleId = null, DateTime? startTime = null, DateTime? endTime = null, CancellationToken cancellationToken = default)
     {
-        var query = _context.RateLimitViolations.AsQueryable();
-        
-        if (!string.IsNullOrEmpty(ipAddress))
+        try
         {
-            query = query.Where(v => v.IpAddress == ipAddress);
+            _logger.LogDebug("查询频率限制违规记录 IP: {IpAddress}, RuleId: {RuleId}, StartTime: {StartTime}, EndTime: {EndTime}", 
+                ipAddress, ruleId, startTime, endTime);
+
+            var query = DbContext.RateLimitViolations.AsNoTracking();
+            
+            if (!string.IsNullOrEmpty(ipAddress))
+            {
+                query = query.Where(v => v.IpAddress == ipAddress);
+            }
+            
+            if (ruleId.HasValue)
+            {
+                query = query.Where(v => v.RateLimitRuleId == ruleId.Value);
+            }
+            
+            if (startTime.HasValue)
+            {
+                query = query.Where(v => v.ViolationTime >= startTime.Value);
+            }
+            
+            if (endTime.HasValue)
+            {
+                query = query.Where(v => v.ViolationTime <= endTime.Value);
+            }
+            
+            var violations = await query
+                .OrderByDescending(v => v.ViolationTime)
+                .Take(1000) // 限制结果数量以防止性能问题
+                .ToListAsync(cancellationToken);
+                
+            _logger.LogDebug("找到 {Count} 条违规记录", violations.Count);
+            return violations;
         }
-        
-        if (ruleId.HasValue)
+        catch (Exception ex)
         {
-            query = query.Where(v => v.RateLimitRuleId == ruleId.Value);
+            _logger.LogError(ex, "获取频率限制违规记录失败");
+            throw;
         }
-        
-        if (startTime.HasValue)
-        {
-            query = query.Where(v => v.ViolationTime >= startTime.Value);
-        }
-        
-        if (endTime.HasValue)
-        {
-            query = query.Where(v => v.ViolationTime <= endTime.Value);
-        }
-        
-        return await query.OrderByDescending(v => v.ViolationTime).ToListAsync(cancellationToken);
     }
 
     /// <summary>
-    /// 清理过期的违规记录
+    /// 清理过期的违规记录 - 批量清理优化性能
     /// </summary>
     public async Task CleanupExpiredViolationsAsync(DateTime cutoffTime, CancellationToken cancellationToken = default)
     {
-        var expiredViolations = await _context.RateLimitViolations
-            .Where(v => v.ViolationTime < cutoffTime)
-            .ToListAsync(cancellationToken);
-            
-        if (expiredViolations.Any())
+        try
         {
-            _context.RateLimitViolations.RemoveRange(expiredViolations);
-            await _context.SaveChangesAsync(cancellationToken);
+            _logger.LogDebug("清理过期的违规记录，截止时间: {CutoffTime}", cutoffTime);
+            
+            var expiredViolations = await DbContext.RateLimitViolations
+                .Where(v => v.ViolationTime < cutoffTime)
+                .ToListAsync(cancellationToken);
+                
+            if (expiredViolations.Any())
+            {
+                _logger.LogInformation("清理 {Count} 条过期违规记录", expiredViolations.Count);
+                
+                DbContext.RateLimitViolations.RemoveRange(expiredViolations);
+                await DbContext.SaveChangesAsync(cancellationToken);
+                
+                _logger.LogInformation("成功清理 {Count} 条过期违规记录", expiredViolations.Count);
+            }
+            else
+            {
+                _logger.LogDebug("未找到过期的违规记录");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "清理过期违规记录失败，截止时间: {CutoffTime}", cutoffTime);
+            throw;
         }
     }
 
@@ -313,13 +539,23 @@ public class RateLimitRepository : IRateLimitRepository
     }
 
     /// <summary>
-    /// 重置请求计数器
+    /// 重置请求计数器 - 清理内存缓存
     /// </summary>
     public Task ResetRequestCounterAsync(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, CancellationToken cancellationToken = default)
     {
-        var counterKey = GetCounterKey(ruleId, ipAddress, apiTokenId, requestPath);
-        _cache.Remove(counterKey);
-        return Task.CompletedTask;
+        try
+        {
+            var counterKey = GetCounterKey(ruleId, ipAddress, apiTokenId, requestPath);
+            _memoryCache.Remove(counterKey);
+            
+            _logger.LogDebug("重置请求计数器 {CounterKey}", counterKey);
+            return Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "重置请求计数器失败 RuleId: {RuleId}, IP: {IpAddress}", ruleId, ipAddress);
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>
@@ -332,11 +568,19 @@ public class RateLimitRepository : IRateLimitRepository
     }
 
     /// <summary>
-    /// 获取计数器值
+    /// 获取计数器值 - 使用内存缓存优化性能
     /// </summary>
     private int GetCounterValue(string counterKey)
     {
-        return _cache.Get<int?>(counterKey) ?? 0;
+        try
+        {
+            return _memoryCache.Get<int?>(counterKey) ?? 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "获取计数器值失败，使用默认值 Key: {CounterKey}", counterKey);
+            return 0;
+        }
     }
 
     #region 策略具体实现
@@ -358,12 +602,12 @@ public class RateLimitRepository : IRateLimitRepository
             Priority = CacheItemPriority.Normal
         };
         
-        _cache.Set(counterKey, currentCount, options);
+        _memoryCache.Set(counterKey, currentCount, options);
         
         // 设置重置时间（只在第一次设置时写入）
-        if (!_cache.TryGetValue(resetTimeKey, out _))
+        if (!_memoryCache.TryGetValue(resetTimeKey, out _))
         {
-            _cache.Set(resetTimeKey, DateTime.UtcNow.AddSeconds(expirySeconds), options);
+            _memoryCache.Set(resetTimeKey, DateTime.UtcNow.AddSeconds(expirySeconds), options);
         }
         
         return Task.FromResult(currentCount);
@@ -379,7 +623,7 @@ public class RateLimitRepository : IRateLimitRepository
         var windowStart = now.AddSeconds(-windowSeconds);
 
         // 获取现有时间戳列表
-        var timestamps = _cache.Get<List<DateTime>>(timestampsKey) ?? new List<DateTime>();
+        var timestamps = _memoryCache.Get<List<DateTime>>(timestampsKey) ?? new List<DateTime>();
         
         // 移除过期的时间戳
         timestamps = timestamps.Where(t => t > windowStart).ToList();
@@ -394,7 +638,7 @@ public class RateLimitRepository : IRateLimitRepository
             Priority = CacheItemPriority.Normal
         };
         
-        _cache.Set(timestampsKey, timestamps, options);
+        _memoryCache.Set(timestampsKey, timestamps, options);
         return Task.FromResult(timestamps.Count);
     }
 
@@ -407,7 +651,7 @@ public class RateLimitRepository : IRateLimitRepository
         var now = DateTime.UtcNow;
         
         // 获取或创建令牌桶状态
-        var bucketState = _cache.Get<TokenBucketState>(bucketKey) ?? new TokenBucketState
+        var bucketState = _memoryCache.Get<TokenBucketState>(bucketKey) ?? new TokenBucketState
         {
             Tokens = maxTokens,
             LastRefill = now,
@@ -438,7 +682,7 @@ public class RateLimitRepository : IRateLimitRepository
             Priority = CacheItemPriority.Normal
         };
         
-        _cache.Set(bucketKey, bucketState, options);
+        _memoryCache.Set(bucketKey, bucketState, options);
         
         // 返回当前使用的令牌数（用于限流判断）
         return Task.FromResult(maxTokens - bucketState.Tokens);
@@ -462,7 +706,7 @@ public class RateLimitRepository : IRateLimitRepository
         var now = DateTime.UtcNow;
         var windowStart = now.AddSeconds(-windowSeconds);
 
-        var timestamps = _cache.Get<List<DateTime>>(timestampsKey) ?? new List<DateTime>();
+        var timestamps = _memoryCache.Get<List<DateTime>>(timestampsKey) ?? new List<DateTime>();
         return timestamps.Count(t => t > windowStart);
     }
 
@@ -474,7 +718,7 @@ public class RateLimitRepository : IRateLimitRepository
         var bucketKey = GetTokenBucketKey(ruleId, ipAddress, apiTokenId, requestPath);
         var now = DateTime.UtcNow;
         
-        var bucketState = _cache.Get<TokenBucketState>(bucketKey) ?? new TokenBucketState
+        var bucketState = _memoryCache.Get<TokenBucketState>(bucketKey) ?? new TokenBucketState
         {
             Tokens = maxTokens,
             LastRefill = now,
@@ -521,7 +765,7 @@ public class RateLimitRepository : IRateLimitRepository
         var counterKey = GetCounterKey(ruleId, ipAddress, apiTokenId, requestPath);
         var resetTimeKey = $"{counterKey}_reset";
         
-        if (_cache.TryGetValue(resetTimeKey, out DateTime resetTime))
+        if (_memoryCache.TryGetValue(resetTimeKey, out DateTime resetTime))
         {
             var remaining = resetTime - DateTime.UtcNow;
             return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
@@ -536,7 +780,7 @@ public class RateLimitRepository : IRateLimitRepository
     private TimeSpan GetTokenBucketResetTime(Guid ruleId, string ipAddress, Guid? apiTokenId, string requestPath, int maxTokens, int refillIntervalSeconds)
     {
         var bucketKey = GetTokenBucketKey(ruleId, ipAddress, apiTokenId, requestPath);
-        var bucketState = _cache.Get<TokenBucketState>(bucketKey);
+        var bucketState = _memoryCache.Get<TokenBucketState>(bucketKey);
         
         if (bucketState == null || bucketState.Tokens >= maxTokens)
         {
@@ -565,83 +809,221 @@ public class RateLimitRepository : IRateLimitRepository
 
     #region IRepository<RateLimitRule> 实现
 
-    IQueryable<RateLimitRule> IRepository<RateLimitRule>.Query() => _context.RateLimitRules;
+    IQueryable<RateLimitRule> IRepository<RateLimitRule>.Query() => DbContext.RateLimitRules;
 
     async Task<RateLimitRule> IRepository<RateLimitRule>.GetByIdAsync(Guid id, CancellationToken cancellationToken)
-        => await _context.RateLimitRules.FindAsync(new object[] { id }, cancellationToken);
+        => await DbContext.RateLimitRules.FindAsync(new object[] { id }, cancellationToken);
 
     async Task<RateLimitRule> IRepository<RateLimitRule>.FirstOrDefaultAsync(Expression<Func<RateLimitRule, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitRules.FirstOrDefaultAsync(predicate, cancellationToken);
+        => await DbContext.RateLimitRules.FirstOrDefaultAsync(predicate, cancellationToken);
 
     async Task<List<RateLimitRule>> IRepository<RateLimitRule>.GetAllAsync(CancellationToken cancellationToken)
-        => await _context.RateLimitRules.ToListAsync(cancellationToken);
+        => await DbContext.RateLimitRules.ToListAsync(cancellationToken);
 
     async Task<List<RateLimitRule>> IRepository<RateLimitRule>.FindAsync(Expression<Func<RateLimitRule, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitRules.Where(predicate).ToListAsync(cancellationToken);
+        => await DbContext.RateLimitRules.Where(predicate).ToListAsync(cancellationToken);
 
     async Task IRepository<RateLimitRule>.AddAsync(RateLimitRule entity, CancellationToken cancellationToken)
     {
-        await _context.RateLimitRules.AddAsync(entity, cancellationToken);
+        await DbContext.RateLimitRules.AddAsync(entity, cancellationToken);
     }
 
     async Task IRepository<RateLimitRule>.AddRangeAsync(IEnumerable<RateLimitRule> entities, CancellationToken cancellationToken)
-        => await _context.RateLimitRules.AddRangeAsync(entities, cancellationToken);
+        => await DbContext.RateLimitRules.AddRangeAsync(entities, cancellationToken);
 
     void IRepository<RateLimitRule>.Update(RateLimitRule entity)
-        => _context.RateLimitRules.Update(entity);
+        => DbContext.RateLimitRules.Update(entity);
 
     void IRepository<RateLimitRule>.Remove(RateLimitRule entity)
-        => _context.RateLimitRules.Remove(entity);
+        => DbContext.RateLimitRules.Remove(entity);
 
     void IRepository<RateLimitRule>.RemoveRange(IEnumerable<RateLimitRule> entities)
-        => _context.RateLimitRules.RemoveRange(entities);
+        => DbContext.RateLimitRules.RemoveRange(entities);
 
     async Task<bool> IRepository<RateLimitRule>.ExistsAsync(Expression<Func<RateLimitRule, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitRules.AnyAsync(predicate, cancellationToken);
+        => await DbContext.RateLimitRules.AnyAsync(predicate, cancellationToken);
 
     async Task<int> IRepository<RateLimitRule>.CountAsync(Expression<Func<RateLimitRule, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitRules.CountAsync(predicate, cancellationToken);
+        => await DbContext.RateLimitRules.CountAsync(predicate, cancellationToken);
+
+    async Task<IQueryable<RateLimitRule>> IRepository<RateLimitRule>.GetQueryableAsync(CancellationToken cancellationToken)
+        => await Task.FromResult(DbContext.RateLimitRules.AsQueryable());
+
+    async Task IRepository<RateLimitRule>.UpdateAsync(RateLimitRule entity, CancellationToken cancellationToken)
+    {
+        DbContext.Entry(entity).State = EntityState.Modified;
+        await DbContext.SaveChangesAsync(cancellationToken);
+    }
 
     #endregion
 
     #region IRepository<RateLimitViolation> 实现
 
-    IQueryable<RateLimitViolation> IRepository<RateLimitViolation>.Query() => _context.RateLimitViolations;
+    IQueryable<RateLimitViolation> IRepository<RateLimitViolation>.Query() => DbContext.RateLimitViolations;
 
     async Task<RateLimitViolation> IRepository<RateLimitViolation>.GetByIdAsync(Guid id, CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.FindAsync(new object[] { id }, cancellationToken);
+        => await DbContext.RateLimitViolations.FindAsync(new object[] { id }, cancellationToken);
 
     async Task<RateLimitViolation> IRepository<RateLimitViolation>.FirstOrDefaultAsync(Expression<Func<RateLimitViolation, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.FirstOrDefaultAsync(predicate, cancellationToken);
+        => await DbContext.RateLimitViolations.FirstOrDefaultAsync(predicate, cancellationToken);
 
     async Task<List<RateLimitViolation>> IRepository<RateLimitViolation>.GetAllAsync(CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.ToListAsync(cancellationToken);
+        => await DbContext.RateLimitViolations.ToListAsync(cancellationToken);
 
     async Task<List<RateLimitViolation>> IRepository<RateLimitViolation>.FindAsync(Expression<Func<RateLimitViolation, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.Where(predicate).ToListAsync(cancellationToken);
+        => await DbContext.RateLimitViolations.Where(predicate).ToListAsync(cancellationToken);
 
     async Task IRepository<RateLimitViolation>.AddAsync(RateLimitViolation entity, CancellationToken cancellationToken)
     {
-        await _context.RateLimitViolations.AddAsync(entity, cancellationToken);
+        await DbContext.RateLimitViolations.AddAsync(entity, cancellationToken);
     }
 
     async Task IRepository<RateLimitViolation>.AddRangeAsync(IEnumerable<RateLimitViolation> entities, CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.AddRangeAsync(entities, cancellationToken);
+        => await DbContext.RateLimitViolations.AddRangeAsync(entities, cancellationToken);
 
     void IRepository<RateLimitViolation>.Update(RateLimitViolation entity)
-        => _context.RateLimitViolations.Update(entity);
+        => DbContext.RateLimitViolations.Update(entity);
 
     void IRepository<RateLimitViolation>.Remove(RateLimitViolation entity)
-        => _context.RateLimitViolations.Remove(entity);
+        => DbContext.RateLimitViolations.Remove(entity);
 
     void IRepository<RateLimitViolation>.RemoveRange(IEnumerable<RateLimitViolation> entities)
-        => _context.RateLimitViolations.RemoveRange(entities);
+        => DbContext.RateLimitViolations.RemoveRange(entities);
 
     async Task<bool> IRepository<RateLimitViolation>.ExistsAsync(Expression<Func<RateLimitViolation, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.AnyAsync(predicate, cancellationToken);
+        => await DbContext.RateLimitViolations.AnyAsync(predicate, cancellationToken);
 
     async Task<int> IRepository<RateLimitViolation>.CountAsync(Expression<Func<RateLimitViolation, bool>> predicate, CancellationToken cancellationToken)
-        => await _context.RateLimitViolations.CountAsync(predicate, cancellationToken);
+        => await DbContext.RateLimitViolations.CountAsync(predicate, cancellationToken);
+
+    async Task<IQueryable<RateLimitViolation>> IRepository<RateLimitViolation>.GetQueryableAsync(CancellationToken cancellationToken)
+        => await Task.FromResult(DbContext.RateLimitViolations.AsQueryable());
+
+    async Task IRepository<RateLimitViolation>.UpdateAsync(RateLimitViolation entity, CancellationToken cancellationToken)
+    {
+        DbContext.Entry(entity).State = EntityState.Modified;
+        await DbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    #endregion
+
+    #region 安全分析扩展方法
+
+    /// <inheritdoc />
+    public async Task<List<ViolationStatDto>> GetViolationStatsByTimeRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var violations = await DbContext.RateLimitViolations
+                .Where(v => v.ViolationTime >= startDate && v.ViolationTime <= endDate)
+                .GroupBy(v => v.RateLimitRuleId)
+                .Select(g => new ViolationStatDto
+                {
+                    ViolationType = g.FirstOrDefault().RateLimitRuleId.ToString(), // 使用RateLimitRuleId作为类型标识
+                    ViolationCount = g.Count()
+                })
+                .ToListAsync(cancellationToken);
+
+            return violations;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取违规统计失败");
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> GetViolationCountAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string ipAddress = null,
+        Guid? ruleId = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var query = DbContext.RateLimitViolations
+                .Where(v => v.ViolationTime >= startDate && v.ViolationTime <= endDate);
+
+            if (!string.IsNullOrEmpty(ipAddress))
+                query = query.Where(v => v.IpAddress == ipAddress);
+
+            if (ruleId.HasValue)
+                query = query.Where(v => v.RateLimitRuleId == ruleId.Value);
+
+            return await query.CountAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取违规计数失败");
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<List<RateLimitViolation>> GetViolationsByTimeRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        string ipAddress = null,
+        Guid? ruleId = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var query = DbContext.RateLimitViolations
+                .Where(v => v.ViolationTime >= startDate && v.ViolationTime <= endDate);
+
+            if (!string.IsNullOrEmpty(ipAddress))
+                query = query.Where(v => v.IpAddress == ipAddress);
+
+            if (ruleId.HasValue)
+                query = query.Where(v => v.RateLimitRuleId == ruleId.Value);
+
+            return await query
+                .OrderByDescending(v => v.ViolationTime)
+                .ToListAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取违规记录失败");
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<List<IpViolationStatDto>> GetTopViolationIpsAsync(
+        DateTime startDate,
+        DateTime endDate,
+        int count,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var topIps = await DbContext.RateLimitViolations
+                .Where(v => v.ViolationTime >= startDate && v.ViolationTime <= endDate)
+                .GroupBy(v => v.IpAddress)
+                .Select(g => new IpViolationStatDto
+                {
+                    IpAddress = g.Key,
+                    ViolationCount = g.Count(),
+                    LastViolation = g.Max(v => v.ViolationTime)
+                })
+                .OrderByDescending(s => s.ViolationCount)
+                .Take(count)
+                .ToListAsync(cancellationToken);
+
+            return topIps;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取最高违规IP列表失败");
+            throw;
+        }
+    }
 
     #endregion
 }

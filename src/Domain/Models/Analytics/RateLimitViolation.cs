@@ -14,6 +14,11 @@ public class RateLimitViolation : Entity
     public Guid RateLimitRuleId { get; private set; }
 
     /// <summary>
+    /// 关联的频率限制规则（导航属性）
+    /// </summary>
+    public RateLimitRule Rule { get; private set; }
+
+    /// <summary>
     /// API令牌ID（可选）
     /// </summary>
     public Guid? ApiTokenId { get; private set; }
@@ -42,6 +47,21 @@ public class RateLimitViolation : Entity
     /// 违规时间
     /// </summary>
     public DateTime ViolationTime { get; private set; }
+
+    /// <summary>
+    /// 发生时间（OccurredAt是ViolationTime的别名）
+    /// </summary>
+    public DateTime OccurredAt => ViolationTime;
+
+    /// <summary>
+    /// 创建时间
+    /// </summary>
+    public DateTime CreatedAt { get; private set; }
+
+    /// <summary>
+    /// 解封时间（如果已被阻止）
+    /// </summary>
+    public DateTime? UnblockedAt { get; private set; }
 
     /// <summary>
     /// 违规类型
@@ -115,6 +135,7 @@ public class RateLimitViolation : Entity
         CurrentCount = currentCount;
         LimitCount = limitCount;
         ViolationTime = DateTime.UtcNow;
+        CreatedAt = DateTime.UtcNow;
     }
 
     /// <summary>
@@ -168,5 +189,23 @@ public class RateLimitViolation : Entity
     public bool IsInTimeRange(DateTime startTime, DateTime endTime)
     {
         return ViolationTime >= startTime && ViolationTime <= endTime;
+    }
+
+    /// <summary>
+    /// 设置解封时间
+    /// </summary>
+    /// <param name="unblockedAt">解封时间</param>
+    public void SetUnblockedAt(DateTime? unblockedAt)
+    {
+        UnblockedAt = unblockedAt;
+    }
+
+    /// <summary>
+    /// 检查是否已被阻止
+    /// </summary>
+    /// <returns>是否被阻止</returns>
+    public bool IsBlocked()
+    {
+        return UnblockedAt.HasValue && UnblockedAt.Value > DateTime.UtcNow;
     }
 }

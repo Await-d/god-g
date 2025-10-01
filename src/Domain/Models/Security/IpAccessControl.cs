@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GodApi.Domain.Models.Technical;
 
 namespace GodApi.Domain.Models.Security;
@@ -65,9 +66,17 @@ public class IpAccessControl : Entity
     public DateTime LastUpdatedAt { get; private set; }
 
     /// <summary>
+    /// 关联的CIDR范围集合（导航属性）
+    /// </summary>
+    public List<IpCidrRange> CidrRanges { get; private set; }
+
+    /// <summary>
     /// 为ORM提供的保护构造函数
     /// </summary>
-    protected IpAccessControl() { }
+    protected IpAccessControl() 
+    { 
+        CidrRanges = new List<IpCidrRange>();
+    }
 
     /// <summary>
     /// 创建新的IP访问控制记录
@@ -95,6 +104,7 @@ public class IpAccessControl : Entity
         LastUpdatedAt = DateTime.UtcNow;
         ExpiresAt = expiresAt;
         CreatedById = createdById;
+        CidrRanges = new List<IpCidrRange>();
     }
 
     /// <summary>

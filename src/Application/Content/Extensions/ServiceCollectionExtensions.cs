@@ -1,5 +1,6 @@
 using GodApi.Application.Content.Interfaces;
 using GodApi.Application.Content.Services;
+using GodApi.Application.Analytics.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GodApi.Application.Content.Extensions
@@ -18,6 +19,12 @@ namespace GodApi.Application.Content.Extensions
         {
             // 注册路由服务
             services.AddScoped<IRouteService, RouteService>();
+            
+            // 注册免费路由应用服务
+            services.AddScoped<IFreeRouteApplicationService, FreeRouteApplicationService>();
+            
+            // 注册免费路由分析服务
+            services.AddScoped<IFreeRouteAnalyticsService, FreeRouteAnalyticsService>();
 
             return services;
         }

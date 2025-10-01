@@ -71,6 +71,13 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("RequireAdminRole", policy => policy.RequireRole("admin"));
     options.AddPolicy("RequireUserRole", policy => policy.RequireRole("user"));
+
+    // Git认证相关策略
+    options.AddPolicy("GIT_VIEW", policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy("GIT_CREATE", policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy("GIT_EDIT", policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy("GIT_DELETE", policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy("GIT_TEST", policy => policy.RequireAuthenticatedUser());
 });
 
 // 添加数据库服务
@@ -81,9 +88,9 @@ builder.Services.AddRepositories();
 
 // 添加领域事件服务
 builder.Services.AddDomainEvents(
-    typeof(GodApi.Domain.Class1).Assembly,  // 领域层程序集
-    typeof(GodApi.Application.Class1).Assembly,  // 应用层程序集
-    typeof(GodApi.Infrastructure.Class1).Assembly  // 基础设施层程序集
+    typeof(GodApi.Domain.Models.Technical.Entity).Assembly,  // 领域层程序集
+    typeof(GodApi.Application.DependencyInjection).Assembly,  // 应用层程序集
+    typeof(GodApi.Infrastructure.Extensions.ServiceCollectionExtensions).Assembly  // 基础设施层程序集
 );
 
 // 添加领域服务
@@ -101,17 +108,29 @@ builder.Services.AddIpAccessControl(builder.Configuration);
 // 添加频率限制中间件配置
 builder.Services.AddRateLimit(builder.Configuration);
 
+// 添加免费路由配额中间件配置
+builder.Services.AddFreeRouteQuota(builder.Configuration);
+
 // 添加CQRS服务
 builder.Services.AddCqrs(
-    typeof(GodApi.Domain.Class1).Assembly,  // 领域层程序集
-    typeof(GodApi.Application.Class1).Assembly,  // 应用层程序集
-    typeof(GodApi.Infrastructure.Class1).Assembly  // 基础设施层程序集
+    typeof(GodApi.Domain.Models.Technical.Entity).Assembly,  // 领域层程序集
+    typeof(GodApi.Application.DependencyInjection).Assembly,  // 应用层程序集
+    typeof(GodApi.Infrastructure.Extensions.ServiceCollectionExtensions).Assembly  // 基础设施层程序集
 );
 
 // 添加Application层服务
 builder.Services.AddApplication();
 
+// 添加激活码系统配置
+builder.Services.AddActivationCodeConfiguration(builder.Configuration);
+
+// 添加通用加密服务配置
+builder.Services.AddCryptographicServiceConfiguration(builder.Configuration);
+
 builder.Services.AddHttpContextAccessor();
+
+// 注册HttpClient服务（Git认证提供者需要）
+builder.Services.AddHttpClient();
 
 // 注册后台服务
 builder.Services.AddHostedService<SystemMetricsCollectorService>();
@@ -165,6 +184,9 @@ app.UseIpAccessControl();
 // 添加频率限制中间件
 app.UseRateLimit();
 
+// 添加免费路由配额中间件
+app.UseFreeRouteQuota();
+
 // 映射控制器路由
 app.MapControllers();
 
@@ -175,3 +197,8 @@ app.UseDynamicRoutes();
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+/// <summary>
+/// Make Program class accessible for testing
+/// </summary>
+public partial class Program { }

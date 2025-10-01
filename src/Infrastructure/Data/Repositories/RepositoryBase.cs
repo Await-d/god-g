@@ -31,6 +31,11 @@ public abstract class RepositoryBase<TEntity> : IRepository<TEntity> where TEnti
         return DbContext.Set<TEntity>();
     }
 
+    public virtual async Task<IQueryable<TEntity>> GetQueryableAsync(CancellationToken cancellationToken = default)
+    {
+        return await Task.FromResult(DbContext.Set<TEntity>());
+    }
+
     public virtual async Task<TEntity> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await DbSet.FindAsync(new object[] { id }, cancellationToken);
@@ -67,6 +72,12 @@ public abstract class RepositoryBase<TEntity> : IRepository<TEntity> where TEnti
     {
         DbContext.Entry(entity).State = EntityState.Modified;
         DbContext.SaveChanges();
+    }
+
+    public virtual async Task UpdateAsync(TEntity entity, CancellationToken cancellationToken = default)
+    {
+        DbContext.Entry(entity).State = EntityState.Modified;
+        await DbContext.SaveChangesAsync(cancellationToken);
     }
 
     public virtual void Remove(TEntity entity)

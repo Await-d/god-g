@@ -59,7 +59,7 @@ public interface IIpAccessControlRepository : IRepository<IpAccessControl>, IRep
     /// <param name="ipAccessControl">IP访问控制记录</param>
     /// <param name="cancellationToken">取消令牌</param>
     /// <returns>更新的记录</returns>
-    Task<IpAccessControl> UpdateAsync(IpAccessControl ipAccessControl, CancellationToken cancellationToken = default);
+    new Task UpdateAsync(IpAccessControl ipAccessControl, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 删除IP访问控制记录

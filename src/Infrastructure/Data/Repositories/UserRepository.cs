@@ -112,4 +112,14 @@ public class UserRepository : Repository<User>, IUserRepository
             .Take(pageSize)
             .ToListAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// 获取用户总数
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>用户总数</returns>
+    public async Task<int> GetTotalUsersAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.CountAsync(cancellationToken);
+    }
 } 
